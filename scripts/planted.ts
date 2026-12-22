@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path';
 
 type Bug = [name: string, file: string, good: string, bad: string, test: string];
 const LIFE = 'tests/sim/life.test.ts', WALL = 'tests/sim/wall.test.ts', MODEL = 'tests/unit/model.test.ts', PARSER = 'tests/unit/parser.test.ts', READING = 'tests/sim/reading.test.ts';
+const GRADE = 'tests/unit/grade.test.ts', SOLVE = 'tests/unit/solve.test.ts', BOOKS = 'tests/unit/money.test.ts', BODY = 'tests/unit/hercules.test.ts', DREAMS = 'tests/unit/life.test.ts', ZEUS = 'tests/unit/zeus.test.ts', LIVES = 'tests/sim/zeus.test.ts';
+const G = 'src/agents/zeus/grade.ts', PLAN = 'src/agents/zeus/plan.ts', COND = 'src/agents/zeus/conditions.ts', NOTE = 'src/agents/zeus/notices.ts', REPORT = 'src/agents/zeus/report.ts', MONEY = 'src/agents/money/books.ts', LIFES = 'src/agents/life/life.ts', HERC = 'src/agents/hercules/hercules.ts', BODYS = 'src/agents/hercules/body.ts', TYPES = 'src/agents/types.ts', HABITS = 'src/agents/zeus/habits.ts';
 const READ = 'src/parser/read.ts', UNDERSTAND = 'src/parser/understand.ts';
 const BUGS: Bug[] = [
   ['forgetting goes backwards', 'simlab/mind.ts', '** -(P.forgettingPower', '** (P.forgettingPower', LIFE],
@@ -51,6 +53,45 @@ const BUGS: Bug[] = [
   ['a drunk uncle counts as me', READ, 'function wasDrunk(g: Group, w: readonly string[]): boolean {', 'function wasDrunk(g: Group, w: readonly string[]): boolean {\n  if (g && w) return true;', PARSER],
   ['others had beers, so did I', READ, '{ g.other = true; break; }', '{ break; }', PARSER],
   ['times one hour late', 'src/parser/place.ts', 'if (said.start !== null) start = said.start; if', 'if (said.start !== null) start = said.start + 60; if', READING],
+  // --- step 4: the agents and Zeus ---
+  ['a slip counts once, however often', G, '** times }', '** 1 }', GRADE],
+  ['a missing day is a zero', G, "if (!d?.told) return { grade: null, why: 'no-log' };", '', ZEUS],
+  ['more time than planned gives more points', G, 'Math.min(1, m / wanted[i]!.minutes)', 'Math.min(1.5, m / wanted[i]!.minutes)', GRADE],
+  ['the advice part forgotten', G, 'o * objectives + (1 - o) * followed', 'objectives', GRADE],
+  ['a sick day is graded', G, "if (d.sick || world.period(day, 'sick')) return { grade: null, why: 'sick' };", '', GRADE],
+  ['the same hour told twice counts twice', G, 'b.end - Math.max(b.start, until.get(name) ?? 0)', 'b.end - b.start', GRADE],
+  ['the planner ignores the least length', 'src/agents/zeus/solve.ts', 'RULES.over * Math.max(0, minutes)', '0 * Math.max(0, minutes)', SOLVE],
+  ['revenue counted as a cost', MONEY, "else if (e.type === 'cost') cost += e.cents; else revenue += e.cents;", 'else cost += e.cents;', BOOKS],
+  ['doubles not seen', MONEY, "if (seen.has(same)) add('twice'", "if (false) add('twice'", BOOKS],
+  ['a gap in my cash not seen', MONEY, 'if (gap > Math.max(20_000,', 'if (gap > Math.max(2e12,', BOOKS],
+  ['a forecast from nothing', MONEY, 'weeks < 8 || list.length < 8', 'weeks < 1 || list.length < 1', BOOKS],
+  ['dead business never told', 'src/agents/money/money.ts', 'if (quiet >= 45 && a.silent >= 1200)', 'if (quiet >= 4500 && a.silent >= 1200)', BOOKS],
+  ['a tired muscle works again', HERC, 'export function options(world: World): Option[] {', 'export function options(world: World): Option[] {\n  if (world.days.length > 0) return [];', BODY],
+  ['pain forgotten', HERC, 'const words = [...new Set([...world.last(7)', 'const words = [...new Set([...world.last(0).slice(0, 0)', BODY],
+  ['the jump of training not seen', COND, 'if (body.jump > 1.6 &&', 'if (body.jump > 16 &&', BODY],
+  ['wrong estimated max', BODYS, 'kg * (1 + reps / 30)', 'kg * (1 + reps / 20)', BODY],
+  ['alcohol is good for the test', 'src/agents/hercules/index.ts', 'parts.alcohol = clamp(1 - ', 'parts.alcohol = clamp(', BODY],
+  ['a dream waits for nothing', LIFES, 'const missing = d.prerequisites.filter((p) => known.has(p) && !done.has(p)).length', 'const missing = 0', DREAMS],
+  ['the preparation of a dream forgotten', LIFES, '- d.prepDays : null', ': null', DREAMS],
+  ['a link after one week', LIFES, 'export function links(world: World): Link[] {', 'export function links(world: World): Link[] {\n  if (world.days.length < 21) return [{ what: \'x\', change: 1, days: 1, label: LINK }];', DREAMS],
+  ['silence counts as days without fun', LIFES, 'Math.round((7 * minutes) / last.length)', 'minutes', DREAMS],
+  ['maximum minutes ignored', TYPES, 'if (p.what.rest || limit >= p.minutes.max) return [p];', 'return [p];', ZEUS],
+  ['a forbidden muscle works', TYPES, "c.kind === 'forbidTag' && p.tags.includes(c.params.tag!)", 'false', ZEUS],
+  ['rest ordered, work proposed', TYPES, 'if (rest && !p.what.rest) return [];', '', ZEUS],
+  ['orders that contradict each other', COND, 'if (!against && !same) kept.push(c);', 'if (!same) kept.push(c);', ZEUS],
+  ['appointments forgotten in the plan', PLAN, "for (const e of world.all('fixedEvent')) if (e.day === day)", "for (const e of world.all('fixedEvent')) if (e.day === 'never')", ZEUS],
+  ['a second training the same day', PLAN, "if (before.some((b) => b.activity === 'sport'))", 'if (false)', ZEUS],
+  ['ill, but the usual day', COND, "now?.sick || before?.sick || world.period(day, 'sick') ? 'sick'", "false ? 'sick'", ZEUS],
+  ['bed later than my target', HABITS, 'export function bedtime(world: World, day: Day): { bed: number; why: \'target\' | \'early\' | \'debt\' | \'exam\' } {', 'export function bedtime(world: World, day: Day): { bed: number; why: \'target\' | \'early\' | \'debt\' | \'exam\' } {\n  if (day) return { bed: world.me.bed + 45, why: \'target\' };', ZEUS],
+  ['a new plan every morning', PLAN, 'return given && given.basis === basisOf(world, day) ? null :', 'return', ZEUS],
+  ['the same words every day', 'src/agents/zeus/voice.ts', "daysBetween('2020-01-01', day) + ", '', ZEUS],
+  ['missing days hidden in the week', REPORT, 'missing = days.filter((d) => !world.day(d)?.told).length', 'missing = 0', ZEUS],
+  ['five notifications', NOTE, 'export const MOST = 4', 'export const MOST = 9', ZEUS],
+  ['a notification during a class', NOTE, '!in_(minute) && ', '', ZEUS],
+  ['done, but still reminded', NOTE, 'return done < 0.8 * n.about!.minutes;', 'return true;', ZEUS],
+  ['a value the log refuses', 'src/core/model/kinds.ts', 'weight: number(0, 1e6, 1), rest', 'weight: number(0, 40, 1), rest', LIVES],
+  ['heavy work two days in a row', HERC, '(body.lastHard >= 2 || body.readiness >= 55) && body.days6 < 5', 'true', LIVES],
+  ['revision for an exam that is over', 'src/agents/job/job.ts', 'const nextExam = (world: World, s: Subject) => world.comingExams(s)[0];', 'const nextExam = (world: World, s: Subject) => world.exams.find((e) => e.subject === s);', LIVES],
 ];
 const only = process.argv[2]; // part of a name, to run just that one
 const root = resolve('.');

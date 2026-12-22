@@ -36,7 +36,9 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
     const value = concave(POINTS.map((m) => [m, worth(m)]));
     // The best length: until a quarter brings much less than the first one.
     const first = value[0]![1] / 15, ideal = [...value].reverse().find(([m, v], i, l) => { const before = l[i + 1] ?? [0, 0]; return (v - before[1]) / (m - before[0]) >= 0.45 * first; })?.[0] ?? 45;
-    if (first > 0) out.push({
+    // The eve of an exam, a subject with homework for the days after gets only its homework.
+    const busy = eve && days !== 1 && tasks.some((t) => t.subject === s && t.due && t.due > world.today && daysBetween(world.today, t.due) <= 2);
+    if (first > 0 && !busy) out.push({
       id: `job/${s}`, agent: 'job', title: focus.length && !focus[0]!.id.startsWith('all/') ? `${name}: ${focus.map((t) => t.title).join(', ')}` : name, tags: ['study', s, exam ? 'exam' : 'programme'], minutes: { min: eve && days === 1 ? 45 : 25, ideal: eve && days !== 1 ? 30 : clamp(ideal, 45 * Number(eve && days === 1), 90), max: eve && days !== 1 ? 30 : 120 },
       value, energy: HARD[s], confidence: known / 3, ...(exam ? { deadline: exam.day } : {}),
       reason: exam && f ? { code: (study.usual[s] ?? 0) < 4 ? 'job/exam-start' : 'job/exam', data: { subject: name, left: workHours(f.left), days: inDays(days), usual: duration(study.usual[s] ?? 0), grade: grade(f.grade), target: grade(world.target(s).target) } } : { code: (study.usual[s] ?? 0) < 4 ? 'job/again' : 'job/programme', data: { subject: name, usual: duration(study.usual[s] ?? 0) } },

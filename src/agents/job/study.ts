@@ -10,7 +10,7 @@ import { learningHours, speedOf } from './work.ts';
 type Exam = RowOf<'exam'>;
 interface Topic extends Memory { subject: Subject; since: number; needs: string[]; title: string }
 /** From what I know (0-1) to a grade out of 20: the first guess, before my real grades correct it. Tuned on training lives only. */
-export const GRADES = { floor: 1.2, scale: 17.2, power: 0.65, noise: 2.6, offset: 1.7, common: 1.8, yield: 0.1 };
+export const GRADES = { floor: 1.2, scale: 17.2, power: 0.65, noise: 2.6, offset: 1.7, common: 1.8, yield: 0.1, /** The doubts overlap: added up as if they were separate, they give a range too wide. Measured on training lives. */ range: 0.78 };
 const toGrade = (known: number): number => GRADES.floor + GRADES.scale * clamp(known) ** GRADES.power;
 
 export interface Forecast { grade: number; low: number; high: number; /** Chance to reach my target. */ chance: number; /** Hours of work left before I master the programme of this exam. */ left: number }
@@ -178,8 +178,9 @@ export function studyOf(world: World): Study {
         const z = luck.normal(), base = z < 0 ? paces[1]! + z * (paces[1]! - paces[0]!) : paces[1]! + z * (paces[2]! - paces[1]!);
         draws.push(clamp(base + luck.normal(off.value, off.sd) + luck.normal(0, noise), 0, 20));
       }
+      const middle = median(draws); draws.forEach((g, i) => { draws[i] = clamp(middle + GRADES.range * (g - middle), 0, 20); });
       const target = world.target(exam.subject).target;
-      return { grade: median(draws), low: quantile(draws, 0.1), high: quantile(draws, 0.9), chance: draws.filter((g) => g >= target).length / draws.length, left: mine.reduce((s, t) => s + t.need * Math.max(0, 1 - t.known / 0.85), 0) };
+      return { grade: middle, low: quantile(draws, 0.1), high: quantile(draws, 0.9), chance: draws.filter((g) => g >= target).length / draws.length, left: mine.reduce((s, t) => s + t.need * Math.max(0, 1 - t.known / 0.85), 0) };
     };
     return {
       yield: gives, topics, program, past, offset, noise, usual: usualNow, forecast,

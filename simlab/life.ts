@@ -30,7 +30,7 @@ type Duty = Omit<TrueBlock, 'advised'> & { event?: SimEvent; exam?: SimExam };
 
 const HOME = 'Europe/Paris';
 export const DAY_LIMIT = 27 * 60 + 30;
-/** Somebody who follows the advice to study also takes the advised topic, this often. Assumption. */
+/** Somebody who follows the advice to study or to train also takes the advised topic, sport and session, this often. Assumption. */
 const FOLLOWS_TOPIC = 0.75;
 
 export class Life {
@@ -164,11 +164,13 @@ export class Life {
       }
       list.push({ activity: 'anki', subject: r.pick(SUBJECTS), title: 'flashcards', minutes: r.lognormal(16, 0.35), pull: -2.4 + 1.9 * person.diligence - tired - (sick ? 2 : 0) });
       if (t >= 8 * 60 && t < 21 * 60 && !trainedToday && room >= 45) {
-        const sport = trip ? 'running' : r.pick(person.sports);
+        // Somebody who follows an advice to train does the advised sport, not another one picked by chance. Same luck with or without advice.
+        const own = trip ? 'running' : r.pick(person.sports), advised = left.find((l) => l.minutes >= 10 && l.item.activity === 'sport' && l.item.sport && (trip ? l.item.sport === 'running' : person.sports.includes(l.item.sport)))?.item, follows = r.fork(`${slot}/coach`).chance(FOLLOWS_TOPIC);
+        const sport = advised && follows ? advised.sport! : own;
         const spec = SPORTS[sport]!;
         const sessions = spec.sessions ? Object.entries(spec.sessions).filter(([, w]) => !body.hurts(w)).sort((a, b) => body.freshness(b[1]) - body.freshness(a[1])) : [];
         if (spec.sessions ? sessions.length : !body.hurts(spec.work)) {
-          const session = sessions[0]?.[0];
+          const session = advised && follows && sessions.some(([k]) => k === advised.action) ? advised.action : sessions[0]?.[0];
           list.push({ activity: 'sport', sport, title: session ?? sport, ...(session ? { session } : {}), minutes: spec.minutes * r.lognormal(1, 0.18), effort: Math.round(clamp(r.normal(spec.effort, 1), 3, 10)),
             pull: -3.1 + 2.9 * person.sportiness + 0.42 * Math.min(4, i - this.#lastSport - 1) - 0.12 * body.sleepDebt - (sick ? 6 : 0) - 0.8 * tired });
         }

@@ -1,7 +1,6 @@
 # Progress
 
-**Step 3 of 9 finished.** Gates 1, 2 and 3: OPEN since 22 December 2026.
-**Step 4 starts at the next "go".**
+**Step 4 of 9 in progress.** Gates 1, 2 and 3: OPEN since 22 December 2026.
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -11,9 +10,14 @@
 - Step 3: Zeus reads the text (`src/parser/`): times, negation, corrections, other people, own words, learning, questions, distress
 - Gate 3 checks: 140 tests pass, 43/43 planted bugs caught, new locked seeds pass (reading 9/9, lives 22/22), 6 real-server tests, Mac + iPhone browser tests, night job, real Safari in the simulator (green on its second try: the first froze before opening the page)
 
+## Step 4, written and running
+- The four agents (`src/agents/job|hercules|money|life`), planner, conditions, grade, questions, voice, reports, notifications (`src/agents/zeus`)
+- SimLab: judge, 3 rivals, critic with 56 rules. `CRITIC=1 SHORT=1 node scripts/sim-zeus.ts training 1 90` (env: SEEDS, WHO, RIVALS, WORKERS)
+
 ## Exact next action
-1. Step 4: the four agents + Zeus (plan, grade, conditions, reports), pure engines, no screens. Start with the grade: its worked days are in the specification
-2. Connect them to SimLab through `simlab/window.ts` (`AppUnderTest`), then compare with the rivals
+1. Targets still open, on training lives: grade fairness 0.77 (0.80), right subject 70% counting near ties (80%), exam range too wide (94%, wanted 70-90%)
+2. Unit and property tests of the agents (contracts, books to the cent, muscles, dreams, missing days, conditions, notifications)
+3. Confirm against the 3 rivals on a full year, validation then locked seeds. Planted bugs for step 4. Then gate 4
 
 ## Known bugs / risks
 - Tricky words: about 1 hard trap sentence in 20 can still fool Zeus. So a bad habit must be shown with "not me" before it counts (D34), step 5

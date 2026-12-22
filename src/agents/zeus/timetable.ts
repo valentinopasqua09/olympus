@@ -33,7 +33,7 @@ export function answer(u: Understood, q: Question, value: number | string | bool
     case 'activity': { const b = u.blocks[q.block]; return b ? fix(u, q.block, { activity: value as Right['activity'], subject: b.subject, sport: b.sport }) : u; }
     case 'subject': return at(q.block, { subject: value as Right['subject'] });
     case 'slip': return value !== true ? u : q.block !== null && HABIT_BLOCKS.has(q.habit) && u.blocks[q.block] ? fix(u, q.block, { activity: q.habit as Right['activity'], subject: null, sport: null }) : { ...u, slips: { ...u.slips, [q.habit]: Math.max(1, u.slips[q.habit] ?? 0) } };
-    case 'habit': return value === true ? { ...u, slips: { ...u.slips, [q.habit]: Math.max(1, u.slips[q.habit] ?? 0) } } : u;
+    case 'habit': return typeof value === 'number' && value > (u.slips[q.habit] ?? 0) ? { ...u, slips: { ...u.slips, [q.habit]: value } } : u;
     case 'done': {
       const part = Number(value); if (!(part > 0)) return { ...u, notDone: [...u.notDone, { activity: q.activity, subject: q.subject, sport: q.sport, why: 'denied' }] };
       const minutes = Math.round((q.minutes * Math.min(1, part)) / 5) * 5;

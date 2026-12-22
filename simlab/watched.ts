@@ -17,7 +17,7 @@ export class Watched extends Olympus {
   constructor(person: Person) { super(); this.critic = new Critic(person); }
   override guide(now: number, tz: string, day: string): Guidance {
     const guidance = super.guide(now, tz, day), world = this.world(now, tz, day), plan = world.plans.get(day)!;
-    this.critic.morning(day, this.state, plan, plan.advice.map((a) => ({ code: a.code, about: a.title, text: say(a.code, a.data, day, a.title) })), this.life?.history ?? []);
+    this.critic.morning(day, this.state, plan, plan.advice.map((a) => ({ code: a.code, about: a.title, text: say(a.code, a.data, day) })), this.life?.history ?? []);
     this.obeyed(day, plan);
     // The queue of the next days is checked twice a week: it is the same code every day.
     if (weekday(day) === 1 || weekday(day) === 5) { const list = prepare(world, 'olympus'); this.notices += list.length; this.critic.alerts(day, this.state, list, plan); }

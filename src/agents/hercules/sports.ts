@@ -26,7 +26,7 @@ squash|Squash|45|7|235235436746|2268737|games won
 golf|Golf|180|3|233114443211|1132139|holes,score,handicap
 boxing|Boxing|60|8|558364733426|3368736|rounds,sparring,bag
 kickboxing|Kickboxing|60|8|447353836756|3368746|rounds,sparring,pads
-judo|Judo|80|7|475638665644|6456448|throws,randori,ground
+judo|Judo|80|7|475638665643|6456448|throws,randori,ground
 karate|Karate|70|6|335242635645|3265658|kata,kumite
 mma|MMA|70|8|566546755644|5467548|rounds,striking,ground
 jiu-jitsu|Jiu-jitsu|75|7|474638755553|5445358|rolls,technique
@@ -34,7 +34,7 @@ wrestling|Wrestling|70|8|576647777754|7677547|rounds,takedowns
 taekwondo|Taekwondo|70|7|122111636766|3266778|kicks,sparring
 fencing|Fencing|60|6|125234326745|1155749|touches,weapon
 climbing|Climbing|90|6|285729632323|7643258|grade,routes,boulder or rope
-gymnastics|Gymnastics|80|7|678566855544|8763489|apparatus,skills
+gymnastics|Gymnastics|80|7|678566855543|8763489|apparatus,skills
 yoga|Yoga|45|3|233122543342|2211195|style,poses
 pilates|Pilates|45|4|122111845331|4321175|mat or machine
 dance|Dance|70|5|122111435546|1236468|style,choreography

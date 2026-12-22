@@ -45,12 +45,12 @@ export function trueQuality(truth: TrueDay, asked: readonly GuidanceItem[], pers
   return (all ? got / all : 1) * harm;
 }
 /** What a life was worth, in each area, once it is lived. */
-export interface Outcome { /** Average exam grade, by coefficient. */ grades: number; /** Strength and heart, end of the year, 0-100. */ body: number; /** Money earned, in euros. */ euros: number; mood: number; sleep: number; exams: number }
+export interface Outcome { /** Average exam grade, by coefficient. */ grades: number; /** Strength and heart, end of the year, 0-100. */ body: number; /** Money earned, in euros. */ euros: number; mood: number; sleep: number; exams: number; /** Days with an injury. */ hurt: number }
 export function outcome(life: Life): Outcome {
   const h = life.history, end = h.slice(-Math.max(30, Math.round(h.length / 4))), avg = (l: readonly number[]) => l.reduce((s, x) => s + x, 0) / Math.max(1, l.length), c = life.results.reduce((s, r) => s + r.exam.coefficient, 0);
   return {
     grades: life.results.reduce((s, r) => s + r.grade * r.exam.coefficient, 0) / Math.max(1e-9, c), exams: life.results.length, body: 100 * avg(end.map((d) => (d.strength + d.cardio) / 2)),
-    euros: h.reduce((s, d) => s + d.money.reduce((a, m) => a + (m.type === 'revenue' ? m.cents : -m.cents), 0), 0) / 100, mood: avg(h.map((d) => d.mood)), sleep: avg(h.map((d) => d.sleepHours)),
+    euros: h.reduce((s, d) => s + d.money.reduce((a, m) => a + (m.type === 'revenue' ? m.cents : -m.cents), 0), 0) / 100, mood: avg(h.map((d) => d.mood)), sleep: avg(h.map((d) => d.sleepHours)), hurt: h.filter((d) => d.injured).length,
   };
 }
 /** One unit in each area = the usual difference between two people without any app. Measured once on training lives (see scripts/sim-zeus.ts units). */

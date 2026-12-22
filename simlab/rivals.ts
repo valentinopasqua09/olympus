@@ -5,6 +5,7 @@ import type { World } from '../src/agents/world.ts';
 import { minutesOf } from '../src/agents/world.ts';
 import type { Guidance, GuidanceItem } from './life.ts';
 import { asked, Olympus } from './olympus.ts';
+import { Rng } from './rng.ts';
 
 abstract class Rival extends Olympus {
   /** What to do with this much time, most important first. */
@@ -37,5 +38,16 @@ export class NearestDeadline extends Rival {
     const out: Omit<GuidanceItem, 'start'>[] = []; let left = minutes;
     for (const x of due) { const m = Math.min(left, x.most), same = out.find((o) => o.subject === x.subject); if (m < 10) break; if (same) same.minutes += m; else out.push({ activity: 'study', subject: x.subject, minutes: m, priority: 4 }); left -= m; }
     return out;
+  }
+}
+/** Zeus, but Hercules is replaced by dice: any of my sports, any session, any day, any length. The same total time as Hercules asks, never more. */
+export class RandomTraining extends Olympus {
+  #time = 0;
+  override guide(now: number, tz: string, day: string): Guidance {
+    const g = super.guide(now, tz, day), world = this.world(now, tz, day), sports = world.all('mySport').filter((s) => s.active).map((s) => s.sport).sort(), dice = new Rng(`dice/${day}`), items = g.items.filter((i) => i.activity !== 'sport');
+    this.#time += g.items.filter((i) => i.activity === 'sport').reduce((s, i) => s + i.minutes, 0);
+    const minutes = Math.min(this.#time, 5 * dice.int(6, 20)); if (!sports.length || minutes < 20 || !dice.chance(0.6)) return { ...g, items };
+    this.#time -= minutes; const sport = dice.pick(sports);
+    return { ...g, items: [...items, { activity: 'sport', sport, minutes, start: 1080, priority: 4, ...(sport === 'gym' ? { action: dice.pick(['push', 'pull', 'legs', 'full body']) } : {}) }] };
   }
 }

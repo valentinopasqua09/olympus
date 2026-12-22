@@ -10,7 +10,7 @@ import { hormoneIndex } from './index.ts';
 import { MUSCLES, PAIN, SESSIONS, SPORTS, type Map12, type Muscle } from './sports.ts';
 
 /** Tuned on training lives only. Weekly goals: hours of hard work per muscle, minutes of heart work, sessions. */
-export const HERCULES = { muscleWeek: 1.6, cardioWeek: 150, sessions: 4, scale: 2.4, more: 1.12, heart: 0.7 };
+export const HERCULES = { muscleWeek: 1.6, /** Middle of the WHO range, 150 to 300 minutes. */ cardioWeek: 225, sessions: 5, scale: 4, more: 1.25, heart: 2.4, /** Worth of the shortest useful session, and of a longer one than ideal. */ short: 0.86, long: 1.12, /** The shortest session worth proposing, as a share of the best length. */ least: 0.85 };
 /** A sport I do often, or that I chose. */
 export function mySports(world: World): string[] {
   const chosen = world.all('mySport').filter((s) => s.active && SPORTS[s.sport]).map((s) => s.sport);
@@ -50,11 +50,11 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
     const most = clamp(room / o.effort, 0, Math.max(o.usual * 1.25, SPORTS[o.sport]!.minutes * 0.8)), ideal = Math.round(Math.min(o.usual * (body.readiness >= 60 ? HERCULES.more : body.readiness >= 45 ? 1 : 0.75), most) / 5) * 5;
     if (ideal < 20 || !rested) continue;
     // Much shorter than my usual session is not worth getting changed for.
-    const least = Math.max(20, Math.round((0.7 * ideal) / 5) * 5);
+    const least = Math.max(20, Math.round((HERCULES.least * ideal) / 5) * 5);
     const top = 100 * (1 - Math.exp(-HERCULES.scale * o.gain * (0.5 + body.readiness / 140) * (1 - 0.6 * often)));
     out.push({
       id: `hercules/${o.sport}${o.session ? `/${o.session}` : ''}`, agent: 'hercules', title: o.name, tags: tagsOf(o), minutes: { min: least, ideal, max: Math.round(Math.max(ideal, most) / 5) * 5 },
-      value: concave([[least, top * 0.8], [ideal, top], [Math.max(ideal + 5, most), top * 1.05]]), energy: o.effort >= 6 ? 'high' : 'medium', confidence: known / 3,
+      value: concave([[least, top * HERCULES.short], [ideal, top], [Math.max(ideal + 5, most), top * HERCULES.long]]), energy: o.effort >= 6 ? 'high' : 'medium', confidence: known / 3,
       reason: { code: body.count7 === 0 ? 'hercules/none' : o.targets.length ? 'hercules/muscles' : 'hercules/heart', data: { sport: o.name, muscles: o.targets.join(', ') || 'heart', days: plural(Math.min(28, Math.max(1, ...o.targets.map((m) => (body.since[m] === 99 ? 28 : body.since[m])))), 'day'), sessions: body.count7, readiness: body.readiness } },
       what: { ...nothing, activity: 'sport', sport: o.sport, action: o.session ?? '' },
     });

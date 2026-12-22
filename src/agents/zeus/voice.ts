@@ -33,6 +33,8 @@ export const LINES = {
   'win/all': ['Everything planned is done.', 'The whole plan. Done.', 'All of it. As ordered.'],
   'win/clean': ['No bad habit today.', 'Clean day. Not one slip.', 'You held: no bad habit.'],
   'win/record': ['New best: {what}, {value}.', 'Record. {what}: {value}.', '{what}: {value}. Never higher.'],
+  'win/no-log': ['This day was not told.', 'Nothing told that day.', 'No words for this day. Tell the next one.'],
+  'win/sick': ['Ill: this day is not graded.', 'No grade while you are ill. Rest.', 'You are ill. The grade waits.'],
   'win/told': ['You told your day. That is the start.', 'You looked at the day as it was. Keep that.', 'You are here, and you said it. Good.'],
   'problem/task': ['{what} was left behind: {points} points.', 'Missing: {what}. {points} points.', '{what} did not happen. {points} points.'],
   'problem/habit': ['{what} cost you {points} points.', '{points} points lost to {what}.', '{what}: {points} points. Look at it.'],
@@ -48,10 +50,11 @@ export const LINES = {
 export type Code = keyof typeof LINES;
 const hash = (s: string): number => { let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; return h; };
 
-/** Says it. The variant turns every day, so the same words never come back the next day. */
-export function say(code: string, data: Data, day: Day, about = ''): string {
+/** Says it. The variant turns every day, so the same words never come back the next day. It depends on the subject or the business, which stay,
+ * and not on the title, which changes from day to day. */
+export function say(code: string, data: Data, day: Day): string {
   const all: readonly string[] | undefined = LINES[code as Code]; if (!all) return '';
-  const line = all[(((daysBetween('2020-01-01', day) + hash(code + about)) % all.length) + all.length) % all.length]!;
+  const line = all[(((daysBetween('2020-01-01', day) + hash(`${code}/${data.subject ?? data.business ?? ''}`)) % all.length) + all.length) % all.length]!;
   const text = line.replace(/\{(\w+)\}/g, (_, k: string) => String(data[k] ?? '')).replace(/\s+([.,:])/g, '$1').replace(/([.:])\s*\1/g, '$1').trim();
   return text ? text[0]!.toUpperCase() + text.slice(1) : '';
 }

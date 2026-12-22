@@ -72,24 +72,29 @@ export function problemOf(world: World, day: Day, busy: readonly Busy[], proposa
 /** What the plan rests on. If it changes during the night, the plan is made again; if not, the evening's word is kept. */
 export function basisOf(world: World, day: Day): string {
   const soon = addDays(day, 6);
-  return JSON.stringify([conditionsFor(world, day).map((c) => `${c.agent}/${c.kind}/${c.code}`).sort(), busyOf(world, day).map((b) => [b.start, b.end]), world.exams.filter((e) => e.day > day && e.day <= soon).map((e) => e.key), world.all('studyTask').filter((t) => !t.done && t.due && t.due > day && t.due <= soon).map((t) => t.key).sort(), world.businesses.filter((b) => b.status === 'active').map((b) => b.key).sort()]);
+  return [conditionsFor(world, day).map((c) => `${c.agent}/${c.kind}/${c.code}`).sort(), busyOf(world, day).map((b) => [b.start, b.end]), world.exams.filter((e) => e.day > day && e.day <= soon).map((e) => e.key), world.all('studyTask').filter((t) => !t.done && t.due && t.due > day && t.due <= soon).map((t) => t.key).sort(), world.businesses.filter((b) => b.status === 'active').map((b) => b.key).sort()].map((x) => hash(JSON.stringify(x))).join('.');
 }
+/** Why the plan is not the one of the evening before: said to me, so a broken promise is never a mystery. Same order as `basisOf`. */
+const CHANGES = ['your body comes first', 'a new appointment', 'a new exam', 'new homework', 'a business changed'] as const;
 /** The plan of a day that starts: the one I received the evening before, if it still holds. */
 export function morningPlan(world: World, day: Day, seed: string): DayPlan | null {
   const given = world.plans.get(day);
-  return given && given.basis === hash(basisOf(world, day)) ? null : planDay(world, day, seed, given ? { promised: given } : {});
+  return given && given.basis === basisOf(world, day) ? null : planDay(world, day, seed, given ? { promised: given } : {});
 }
 const hash = (s: string): string => { let a = 7, b = 11; for (let i = 0; i < s.length; i++) { a = (Math.imul(a, 31) + s.charCodeAt(i)) >>> 0; b = (Math.imul(b, 37) + s.charCodeAt(i)) >>> 0; } return `${a.toString(36)}${b.toString(36)}`; };
 export function planDay(world: World, day: Day, seed: string, options: { from?: number; now?: number; /** What I was told the evening before. */ promised?: Plan } = {}): DayPlan {
   const conditions = conditionsFor(world, day), light = lightDay(world, day), bed = bedtime(world, day).bed, before = options.from === undefined ? [] : (world.day(day)?.blocks ?? []);
   const busy = busyOf(world, day, before), start = options.from ?? Math.max(world.me.wake, usualWake(world)) + 30, room = capacity(world, day);
   const did = before.filter((b) => USEFUL.includes(b.activity)).reduce((s, b) => s + minutesOf(b), 0), trip = world.period(day, 'trip');
-  const promise = new Map<string, number>();
+  const promise = new Map<string, number>(), basis = basisOf(world, day), parts = basis.split('.'), old = options.promised?.basis.split('.') ?? parts;
   let proposals = (['job', 'hercules', 'money', 'life'] as const).flatMap((a) => MINDS[a].propose(world, conditions, seed));
   if (before.some((b) => b.activity === 'sport')) proposals = proposals.filter((p) => !p.tags.includes('sport')); // one training a day is enough
   if (trip) proposals = proposals.filter((p) => p.agent !== 'money' && !(p.agent === 'hercules' && ['gym', 'swimming', 'climbing'].includes(p.what.sport ?? '')));
   // What was announced keeps its name, and the first thing announced stays if it still makes sense.
   if (options.promised) { const said = options.promised.blocks, first = said.find((b) => !b.rest && b.agent !== 'life') ?? said.find((b) => !b.rest); proposals = proposals.map((p) => { const b = said.find((x) => x.agent === p.agent && x.activity === p.what.activity && x.subject === p.what.subject && x.business === p.what.business && (x.sport ?? null) === p.what.sport && x.action === p.what.action && p.id.startsWith('job/task') === (x.concepts.length === 0 && x.activity === 'study' && x.title === p.title)); return !b ? p : { ...p, title: b.title, what: { ...p.what, concepts: b.concepts }, }; }); if (first) for (const p of proposals) if (p.title === first.title && p.agent === first.agent) promise.set(p.id, PROMISE); }
+  // The eve of an exam: that subject first, before anything announced.
+  const eve = world.exams.filter((e) => e.day === addDays(day, 1) && e.grade === null).map((e) => `job/${e.subject}`);
+  if (eve.length && !light) { promise.clear(); for (const id of eve) promise.set(id, 2 * PROMISE); }
   // A travel day or an exam day asks for less.
   const today = room.minutes * (trip ? 0.35 : light ? 0.2 : busy.some((b) => b.kind === 'exam') ? 0.7 : 1), valued = proposals.map((p) => (promise.has(p.id) ? { ...p, value: p.value.map(([m, v]) => [m, v + promise.get(p.id)!] as [number, number]) } : p)), problem = problemOf(world, day, busy, shortlist(valued, world.weights), conditions, start, bed, clamp(today - did, 0, 900)), best = solve(problem);
   const byId = new Map(proposals.map((p) => [p.id, p])), totals = new Map<string, number>(), pieces = piecesOf(problem, best.day);
@@ -103,7 +108,7 @@ export function planDay(world: World, day: Day, seed: string, options: { from?: 
   const advice = ranked.map(({ p, minutes, v }): FieldsOf<'plan'>['advice'][number] => ({ agent: p.agent, title: p.title, priority: clamp(Math.round((5 * v) / ranked[0]!.v), 1, 5), activity: p.what.activity, subject: p.what.subject, sport: p.what.sport, minutes, code: p.reason.code, data: p.reason.data }));
   return {
     busy, proposals, conditions, worth: best.worth, capacity: problem.capacity,
-    fields: { day, madeAt: options.now ?? world.now, blocks, advice, conditions: conditions.filter((c) => day >= c.from && day <= c.until).map((c) => ({ agent: c.agent, kind: c.kind, from: c.from, until: c.until, code: c.code, data: { ...c.data, why: c.why, ...Object.fromEntries(Object.entries(c.params).filter(([, v]) => v !== undefined)) } as Record<string, string | number> })), bed, light: light !== null, basis: hash(basisOf(world, day)) },
+    fields: { day, madeAt: options.now ?? world.now, blocks, advice, conditions: conditions.filter((c) => day >= c.from && day <= c.until).map((c) => ({ agent: c.agent, kind: c.kind, from: c.from, until: c.until, code: c.code, data: { ...c.data, why: c.why, ...Object.fromEntries(Object.entries(c.params).filter(([, v]) => v !== undefined)) } as Record<string, string | number> })), bed, light: light !== null, basis, changed: CHANGES[parts.findIndex((x, i) => x !== old[i])] ?? '' },
   };
 }
 /** I am late or the day changed: a new plan for the hours that are left. What is done stays done. */

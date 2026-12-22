@@ -6,7 +6,7 @@ import { clamp, mean, median, quantile } from '../stats.ts';
 import { doneOf } from './grade.ts';
 
 /** Tuned on training lives only. */
-export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6 };
+export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6, most: 1.6 };
 export const USEFUL: readonly Activity[] = ['study', 'anki', 'sport', 'business'];
 export const usefulMinutes = (d: DayRecord): number => doneOf(d.blocks).filter((b) => USEFUL.includes(b.activity)).reduce((s, b) => s + b.minutes, 0);
 
@@ -21,12 +21,17 @@ export function completion(world: World, day: Day): number | null {
 }
 /** Minutes of real work I can do on a day like this one. Classes take energy, so school days are counted apart. */
 export function capacity(world: World, day: Day): { minutes: number; usual: number; days: number; done: number | null } {
-  const school = world.classesOn(day).length > 0, like = world.last(42).filter((d) => !d.sick && !d.distress && !world.period(d.day, 'trip') && world.classesOn(d.day).length > 0 === school).slice(-16), first = school ? PACE.school : PACE.free;
+  const school = world.classesOn(day).length > 0, normal = world.last(42).filter((d) => !d.sick && !d.distress && !world.period(d.day, 'trip'));
+  const like = normal.filter((d) => world.classesOn(d.day).length > 0 === school).slice(-16), other = normal.filter((d) => world.classesOn(d.day).length > 0 !== school).slice(-16);
+  // First guess: most people, corrected by what I do on the other kind of day.
+  const [guess, theirs] = school ? [PACE.school, PACE.free] : [PACE.free, PACE.school], pace = other.length ? (quantile(other.map(usefulMinutes), PACE.share) * other.length + theirs * PACE.weight) / (other.length + PACE.weight) / theirs : 1, first = guess * clamp(pace, 0.4, 1.1);
   const real = like.length ? quantile(like.map(usefulMinutes), PACE.share) : first, usual = (real * like.length + first * PACE.weight) / (like.length + PACE.weight);
   const shares = world.last(21).map((d) => completion(world, d.day)).filter((x) => x !== null), done = shares.length >= 4 ? mean(shares) : null;
   // Doing almost everything: a bit more. Doing half: ask for less, but never give up.
   const trust = done === null ? 1 : clamp(0.72 + 0.42 * done, 0.8, 1.12);
-  return { minutes: clamp(usual * PACE.challenge * trust, 45, 540), usual, days: like.length, done };
+  // Whatever the day, never close to twice what I usually manage.
+  const all = world.last(28).map(usefulMinutes), most = all.length >= 7 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : 540; // the planner may go 30 minutes over
+  return { minutes: clamp(usual * PACE.challenge * trust, 45, most), usual, days: like.length, done };
 }
 /** How long I usually do something, from the days when I said it. */
 export const usualLength = (world: World) => (b: { activity: Activity; subject: string | null; sport: string | null }): number | null => {

@@ -54,7 +54,10 @@ describe('the wall around the truth', () => {
   it('every number of the virtual human has a source or says "assumption"', () => {
     for (const [name, p] of Object.entries(PARAMS)) expect(p.why, name).toMatch(/^assumption$|https:\/\/|doi /);
   });
+  it('the critic judges from outside: it takes nothing from the agents', () => {
+    for (const f of ['simlab/absurd.ts', 'simlab/judge.ts']) for (const line of readFileSync(f, 'utf8').split('\n')) if (/from '/.test(line)) expect(line, f).not.toMatch(/src\/agents|olympus|watched/);
+  });
   it('engines have no hidden clock and no hidden luck', () => {
-    for (const f of [...files('simlab'), ...files('src/core/model'), ...files('src/core/log')]) if (!f.endsWith('store.ts')) expect(readFileSync(f, 'utf8'), f).not.toMatch(/Math\.random|Date\.now|new Date\(\)/);
+    for (const f of [...files('simlab'), ...files('src/core/model'), ...files('src/core/log'), ...files('src/agents'), ...files('src/parser')]) if (!f.endsWith('store.ts')) expect(readFileSync(f, 'utf8'), f).not.toMatch(/Math\.random|Date\.now|new Date\(\)/);
   });
 });

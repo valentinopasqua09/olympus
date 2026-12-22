@@ -22,11 +22,11 @@ const nameOf = (b: { activity: Activity; subject: Subject | null; sport: string 
 export interface DayReport { day: Day; result: DayGrade; blocks: Block[]; win: string; problem: string; order: string; /** For a hard moment: only these lines. */ calm: readonly string[] | null; codes: { win: string; problem: string; order: string } }
 export function dayReport(world: World, day: Day, tomorrow: Plan | null): DayReport {
   const result = gradeDay(world, day), d = world.day(day), blocks = d?.blocks ?? [], codes = { win: 'win/told', problem: 'problem/none', order: 'order/rest' };
-  const speak = (part: 'win' | 'problem' | 'order', code: string, data: Record<string, string | number> = {}) => { codes[part] = code; return say(code, data, day, part); };
+  const speak = (part: 'win' | 'problem' | 'order', code: string, data: Record<string, string | number> = {}) => { codes[part] = code; return say(code, data, day); };
   const first = tomorrow?.blocks.find((b) => !b.rest && b.agent !== 'life') ?? tomorrow?.blocks.find((b) => !b.rest), g = result.grade;
   const order = d?.bed === null && first === undefined && tomorrow?.bed ? speak('order', 'order/sleep', { time: clock(tomorrow.bed) }) : first ? speak('order', 'order/first', { time: clock(first.start), what: first.title, minutes: duration(minutesOf(first)) }) : speak('order', 'order/rest');
   if (result.why === 'distress') return { day, result, blocks, win: '', problem: '', order: '', calm: CALM, codes: { win: 'calm', problem: 'calm', order: 'calm' } };
-  if (!g) return { day, result, blocks, win: result.why === 'no-log' ? 'This day was not told.' : result.why === 'sick' ? 'Ill: this day is not graded.' : speak('win', 'win/told'), problem: '', order, calm: null, codes };
+  if (!g) return { day, result, blocks, win: speak('win', result.why === 'no-log' ? 'win/no-log' : result.why === 'sick' ? 'win/sick' : 'win/told'), problem: '', order, calm: null, codes };
 
   // --- one win ---
   const best = [...performances(world)].flatMap(([what, list]) => { const today = list.find((p) => p.day === day), before = list.filter((p) => p.day < day); return today && before.length >= 4 && today.value > Math.max(...before.map((p) => p.value)) * 1.005 ? [{ what, value: what.endsWith('speed') ? `${today.value.toFixed(1)} km/h` : `${Math.round(today.value)} kg` }] : []; })[0];

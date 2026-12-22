@@ -80,7 +80,11 @@ function answers(questions: readonly Question[], lines: readonly Line[], truth: 
       case 'minutes': { const b = near(q.block, (x) => x.activity === lines[q.block]?.activity); if (b) out.push({ question, value: Math.max(10, quarter(b.end - b.start)) }); break; }
       case 'subject': { const b = near(q.block, (x) => (x.activity === 'study' || x.activity === 'anki') && x.subject !== undefined); if (b) out.push({ question, value: b.subject! }); break; }
       case 'activity': { const b = near(q.block, (x) => !['other', 'transport'].includes(x.activity)); if (b) out.push({ question, value: b.activity }); break; }
-      case 'habit': { const real = q.habit === 'alcohol' ? truth.drinks > 0 : truth.blocks.some((b) => b.activity === q.habit); out.push({ question, value: real && !r.chance(person.optimism * 0.45) }); break; }
+      case 'habit': {
+        // Short times are forgotten, and an optimist leaves some out.
+        const times = q.habit === 'alcohol' ? Number(truth.drinks > 0 && !r.chance(person.optimism * 0.45)) : truth.blocks.filter((b) => b.activity === q.habit && r.chance(b.end - b.start >= 20 ? 0.95 : 0.6) && !r.chance(person.optimism * 0.45)).length;
+        out.push({ question, value: Math.max(q.options[0]!, Math.min(q.options.at(-1)!, times)) }); break;
+      }
       case 'done': {
         const fun = (a: string) => (['hobby', 'social', 'family'].includes(a) ? 'fun' : a), minutes = truth.blocks.filter((b) => fun(b.activity) === fun(q.activity) && (!q.subject || b.subject === q.subject) && (!q.sport || b.sport === q.sport)).reduce((s, b) => s + b.end - b.start, 0), share = minutes / q.minutes;
         const real = share >= 0.8 ? 1 : share >= 0.3 ? 0.5 : 0; out.push({ question, value: real < 1 && r.chance(person.optimism * 0.45) ? real + 0.5 : real }); break;

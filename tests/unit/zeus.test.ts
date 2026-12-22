@@ -1,0 +1,102 @@
+// Zeus: his orders are obeyed, his reports hold with missing days, and his words change every day.
+import * as fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { hercules } from '../../src/agents/hercules/hercules.ts';
+import { job } from '../../src/agents/job/job.ts';
+import { life } from '../../src/agents/life/life.ts';
+import { money } from '../../src/agents/money/money.ts';
+import { valueAt, type Condition, type ConditionKind } from '../../src/agents/types.ts';
+import { minutesOf, type Plan, type World } from '../../src/agents/world.ts';
+import { conditionsFor, settle } from '../../src/agents/zeus/conditions.ts';
+import { bedtime } from '../../src/agents/zeus/habits.ts';
+import { MOST, noticesOf, prepare, useful } from '../../src/agents/zeus/notices.ts';
+import { morningPlan, planDay, replan } from '../../src/agents/zeus/plan.ts';
+import { dayReport, monthReport, weekReport } from '../../src/agents/zeus/report.ts';
+import { CALM, LINES, say } from '../../src/agents/zeus/voice.ts';
+import { addDays } from '../../src/core/day.ts';
+import { AGENTS } from '../../src/core/model/kinds.ts';
+import { ago, Desk, TODAY } from './world.ts';
+
+const MINDS = { job, hercules, money, life };
+const student = (days = 30) => new Desk().usual(days).put('business', 'shop', { title: 'Tutoring', type: 'service', status: 'active', budget: 5000 }).put('exam', 'm', { subject: 'maths', title: 'Test', day: addDays(TODAY, 9), start: 600 }).put('dream', 'sea', { title: 'See the sea', deadlineAge: 25, importance: 4, cost: 3000 });
+const planOf = (w: World, day = w.today): Plan => ({ key: day, ...planDay(w, day, 's').fields }) as Plan;
+const bad = /\{|\}|NaN|undefined|null|Infinity|\[object/;
+
+describe('contracts', () => {
+  const KINDS: ConditionKind[] = ['requireRest', 'blockedWindow', 'forbidTag', 'maxMinutes', 'minMinutes'];
+  const some = fc.array(fc.record({ agent: fc.constantFrom(...AGENTS), kind: fc.constantFrom(...KINDS), minutes: fc.integer({ min: 0, max: 200 }), start: fc.integer({ min: 480, max: 1300 }), tag: fc.constantFrom('muscle:thighs', 'muscle:chest', 'sport', 'maths', 'shop'), rank: fc.constantFrom(1 as const, 2 as const, 3 as const, 4 as const), from: fc.integer({ min: -3, max: 3 }), length: fc.integer({ min: 0, max: 6 }) }), { maxLength: 7 });
+  const real = (list: { agent: Condition['agent']; kind: ConditionKind; minutes: number; start: number; tag: string; rank: 1 | 2 | 3 | 4; from: number; length: number }[]): Condition[] => list.map((c) => ({ agent: c.agent, kind: c.kind, rank: c.rank, from: addDays(TODAY, c.from), until: addDays(TODAY, c.from + c.length), why: 'test', code: 'test', data: {}, params: c.kind === 'maxMinutes' ? { minutes: c.minutes } : c.kind === 'minMinutes' ? { minutes: c.minutes } : c.kind === 'forbidTag' ? { tag: c.tag } : c.kind === 'blockedWindow' ? { start: c.start, end: c.start + 120 } : {} }));
+  it('an agent never breaks an order, whatever the orders', () => {
+    const w = student().world();
+    return fc.assert(fc.property(some, (list) => {
+      const all = real(list), now = (a: string, k: ConditionKind) => all.filter((c) => c.agent === a && c.kind === k && c.from <= TODAY && c.until >= TODAY);
+      for (const a of AGENTS) for (const p of MINDS[a].propose(w, all, 's')) {
+        if (now(a, 'requireRest').length) expect(p.what.rest).toBe(true);
+        for (const c of now(a, 'forbidTag')) expect(p.tags).not.toContain(c.params.tag);
+        if (!p.what.rest) for (const c of now(a, 'maxMinutes')) expect(p.minutes.max).toBeLessThanOrEqual(c.params.minutes!);
+      }
+    }), { numRuns: 120 });
+  });
+  it('two orders kept together never contradict each other, and health always stays', () => fc.assert(fc.property(some, (list) => {
+    const all = real(list), kept = settle(all);
+    for (const a of kept) for (const b of kept) if (a.agent === b.agent && a.kind === 'minMinutes' && a.from <= b.until && b.from <= a.until) { expect(b.kind).not.toBe('requireRest'); if (b.kind === 'maxMinutes') expect(b.params.minutes!).toBeGreaterThanOrEqual(a.params.minutes!); }
+    const first = Math.min(...all.map((c) => c.rank)); for (const c of all.filter((x) => x.rank === first && x.kind === 'requireRest')) if (!all.some((x) => x.agent === c.agent && x.rank === first && x.kind === 'minMinutes')) expect(kept.some((k) => k.agent === c.agent && k.kind === 'requireRest')).toBe(true);
+  }), { numRuns: 200 }));
+  it('proposals make sense: concave value, limits in order, a number behind each advice', () => {
+    for (const d of [student(), student(3), new Desk().me(), student(60)]) { const w = d.world(); for (const a of AGENTS) for (const p of MINDS[a].propose(w, conditionsFor(w), 's')) {
+      expect(p.agent).toBe(a); expect(p.minutes.min).toBeLessThanOrEqual(p.minutes.ideal); expect(p.minutes.ideal).toBeLessThanOrEqual(p.minutes.max); expect(p.confidence).toBeGreaterThan(0); expect(p.confidence).toBeLessThanOrEqual(1);
+      let slope = Infinity, m0 = 0, v0 = 0; for (const [m, v] of p.value) { const s = (v - v0) / (m - m0); expect(s, p.id).toBeGreaterThanOrEqual(-1e-9); expect(s, p.id).toBeLessThanOrEqual(slope + 1e-6); slope = s; m0 = m; v0 = v; }
+      expect(valueAt(p, p.minutes.max), p.id).toBeLessThanOrEqual(110); expect(Object.keys(LINES), p.reason.code).toContain(p.reason.code); expect(say(p.reason.code, p.reason.data, TODAY), p.reason.code).not.toMatch(bad);
+    }
+    for (const a of AGENTS) { const r = MINDS[a].assess(w, { from: ago(7), until: ago(1) }, 's'); expect(r.advice.length).toBeGreaterThan(5); expect(r.advice).not.toMatch(bad); expect(r.score).toBeGreaterThanOrEqual(0); expect(r.score).toBeLessThanOrEqual(100); for (const e of r.evidence) expect(Number.isFinite(e.value), `${a} ${e.label}`).toBe(true); for (const l of MINDS[a].learn(w)) expect(Number.isFinite(l.value), l.label).toBe(true); } }
+  });
+  it('same log, same seed, same plan', () => { const a = planDay(student().world(), TODAY, 's').fields, b = planDay(student().world(), TODAY, 's').fields; expect(a).toEqual(b); });
+  it('forget all: an agent starts again from zero', () => {
+    const d = student(40); for (let i = 2; i < 30; i += 3) d.block(ago(i), 'business', 900, { business: 'shop', part: 'clients', action: 'flyers' }).put('moneyEntry', `r${i}`, { business: 'shop', type: 'revenue', cents: 3000, day: ago(i) });
+    expect(money.learn(d.world()).length).toBeGreaterThan(0); d.put('setting', 'forget/money', { value: TODAY }); expect(money.learn(d.world())).toEqual([]);
+  });
+});
+
+describe('the plan', () => {
+  const fits = (w: World, p: Plan, from = 0) => { const list = [...p.blocks].sort((a, b) => a.start - b.start); list.forEach((b, i) => { expect(b.start).toBeGreaterThanOrEqual(from); expect(b.end).toBeLessThanOrEqual(p.bed!); if (i) expect(b.start).toBeGreaterThanOrEqual(list[i - 1]!.end); for (const c of w.classesOn(p.day)) expect(b.end <= c.start || b.start >= c.end).toBe(true); }); };
+  it('stays out of classes, appointments and the night', () => { const d = student().put('classBlock', 'c1', { weekday: 4, start: 500, end: 620 }).put('classBlock', 'c2', { weekday: 4, start: 840, end: 1000 }).put('fixedEvent', 'e', { day: TODAY, start: 1080, end: 1140, title: 'Dentist' }), w = d.world(), p = planOf(w); fits(w, p); expect(p.blocks.length).toBeGreaterThan(1); for (const b of p.blocks) expect(b.end <= 1080 || b.start >= 1140).toBe(true); });
+  it('late at 17:00: only what is left, and what is done stays done', () => {
+    const d = student().told(TODAY).block(TODAY, 'sport', 600, { sport: 'gym', minutes: 70 }), w = d.world(17 * 60), p = { key: TODAY, ...replan(w, 's').fields } as Plan; fits(w, p, 17 * 60); expect(p.blocks.some((b) => b.activity === 'sport')).toBe(false); expect(p.blocks.length).toBeGreaterThan(0);
+  });
+  it('ill or in distress: almost nothing', () => { for (const f of [{ sick: true }, { distress: true }]) { const w = student().told(ago(1), f).world(), p = planOf(w); expect(p.light).toBe(true); expect(p.blocks.filter((b) => !b.rest && b.agent !== 'life').reduce((s, b) => s + minutesOf(b), 0)).toBeLessThanOrEqual(30); expect(p.blocks.some((b) => b.activity === 'sport' && !b.rest)).toBe(false); } });
+  it('never takes sleep: bedtime is my target or earlier', () => { for (const wake of [360, 450, 600]) { const d = student().put('profile', 'me', { wake }).put('classBlock', 'c', { weekday: 5, start: 480, end: 600 }), w = d.world(), b = bedtime(w, TODAY).bed; expect(b).toBeLessThanOrEqual(w.me.bed); expect(b).toBeGreaterThanOrEqual(1230); } });
+  it('the word of the evening is kept, until something changes', () => {
+    const d = student(), eve = addDays(TODAY, 1), night = d.world(300, eve), given = planDay(night, eve, 's'); d.put('plan', eve, given.fields);
+    expect(morningPlan(d.world(450, eve), eve, 's')).toBeNull(); d.put('fixedEvent', 'new', { day: eve, start: 600, end: 700, title: 'Doctor' }); expect(morningPlan(d.world(450, eve), eve, 's')).not.toBeNull();
+  });
+  it('what is written is what is read back', () => { const d = student(), p = planDay(d.world(), TODAY, 's').fields; d.put('plan', TODAY, p); expect(d.world().plans.get(TODAY)).toEqual({ key: TODAY, ...p }); });
+});
+
+describe('words', () => {
+  it('tomorrow is said differently', () => {
+    const data = { subject: 'Maths', what: 'Maths', muscles: 'Back', sport: 'Gym', readiness: 80, days: '3 days', left: '4 h', usual: '40 min', business: 'Tutoring', action: 'flyers', chance: '40%', time: '18:00', n: '4 things', points: '2.0', minutes: '1 h', task: 'Sheet', done: '1 h', step: 'Call', idea: 'Lessons', why: 'Cheap', channel: 'flyers', text: 'Stop.', value: '60 kg', title: 'Sea', dream: 'Sea', hours: '3 h', perHour: '€9', forgotten: '30%', grade: '12.0', target: '14.0', wanted: '4 h' };
+    for (const [code, lines] of Object.entries(LINES)) { expect(lines.length, code).toBeGreaterThanOrEqual(3); let before = ''; for (let i = 0; i < 12; i++) { const now = say(code, data, addDays(TODAY, i)); expect(now, code).not.toBe(before); expect(now, code).not.toMatch(bad); before = now; } }
+  });
+  it('a report also holds with missing days', () => {
+    for (const holes of [[], [2, 3], [1, 2, 3, 4, 5, 6, 7], [1, 4, 6, 9, 10, 11, 12, 15, 20]]) {
+      const d = new Desk().usual(40); for (let i = 1; i <= 35; i++) d.put('plan', ago(i), { day: ago(i), madeAt: 0, blocks: [{ start: 1000, end: 1090, agent: 'job', title: 'Maths', activity: 'study', subject: 'maths', sport: null, business: null, part: null, action: '', concepts: [], weight: 10, rest: false }], advice: [], conditions: [], bed: 1380, light: false });
+      for (const h of holes) d.put('dayFacts', ago(h), { told: false });
+      const w = d.world(), week = weekReport(w, ago(1), 's'), gone = holes.filter((h) => h <= 7).length, month = monthReport(w, ago(1), 's');
+      expect(week.missing).toBe(gone); expect(week.grades.filter((g) => g === null).length).toBe(gone); if (gone) expect(week.lines.join(' ')).toContain(`${gone} day`); if (gone === 7) { expect(week.average).toBeNull(); expect(week.lines[0]).toBe('No grade this week.'); }
+      expect(month.missing).toBe(holes.length); for (const t of [...week.lines, ...Object.values(week.verdicts).map((v) => v.advice), month.decision.text, ...month.records, ...Object.values(month.progress)]) expect(t).not.toMatch(bad);
+      expect(dayReport(w, ago(1), null).result.grade === null).toBe(holes.includes(1));
+    }
+  });
+  it('distress: no grade, no order, a number to call', () => { const d = student().told(TODAY, { distress: true }), r = dayReport(d.world(), TODAY, null); expect(r.result.grade).toBeNull(); expect(r.calm).toBe(CALM); expect(CALM.join(' ')).toMatch(/3114/); expect(r.win + r.problem + r.order).toBe(''); });
+});
+
+describe('notifications', () => {
+  it('at most 4 a day, never in class or at night, each with a length', () => {
+    const d = student().put('classBlock', 'c1', { weekday: 4, start: 480, end: 720 }).put('classBlock', 'c2', { weekday: 5, start: 600, end: 960 }), w = d.world(300), all = prepare(w, 's'); expect(all.length).toBeGreaterThan(7);
+    for (let i = 0; i < 7; i++) { const day = addDays(TODAY, i), l = all.filter((n) => n.day === day); expect(l.length).toBeLessThanOrEqual(MOST); for (const n of l) { expect(n.minute).toBeGreaterThan(360); expect(n.minute).toBeLessThan(w.me.bed); for (const c of w.classesOn(day)) expect(n.minute < c.start || n.minute >= c.end).toBe(true); expect(`${n.title} ${n.body}`).toMatch(/\d ?(min|h)\b/); expect(n.body).not.toMatch(bad); } }
+  });
+  it('done already: cancelled', () => {
+    const d = student(), w = d.world(300), p = planOf(w), n = noticesOf(w, TODAY, p).find((x) => x.about)!; expect(useful(w, n)).toBe(true);
+    const b = p.blocks.find((x) => x.start === n.minute + 5)!; d.told(TODAY, { bed: null }).block(TODAY, b.activity, 460, { minutes: minutesOf(b), subject: b.subject, sport: b.sport }); expect(useful(d.world(400), n)).toBe(false);
+  });
+});
