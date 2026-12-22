@@ -1,0 +1,31 @@
+# Decisions
+Format: choice / reason / rejected alternative.
+
+**D01 Requirements file is reworded.** `REQUIREMENTS.md` uses the same IDs but neutral wording, because the repository is public and the specification is private. Rejected: copying the annex word for word.
+
+**D02 Neutral git identity.** Commits use a local "Olympus" identity. Reason: the Mac's normal git email would be public. Rejected: the global identity.
+
+**D03 Commit guard.** A hook refuses private files even if force-added, and CI repeats the check. Rejected: relying on .gitignore alone.
+
+**D04 No email account for sync.** A device joins with a short space code + the passphrase. The server stores a hash of a derived token. Reason: no personal data on the server. Rejected: email login.
+
+**D05 PBKDF2-SHA-256, 600,000 iterations.** Built into every browser. Rejected: Argon2id, which needs extra WebAssembly code and a looser security policy.
+
+**D06 Tables closed, functions open.** Row Level Security with no policy; the app only calls checked functions. The number of spaces is capped, so strangers cannot fill the database. Rejected: per-table policies.
+
+**D07 Notifications are unreadable by the server.** The service worker decrypts them on the device. Rejected: Declarative Web Push, which needs readable text on the server.
+
+**D08 Push signing key is created by the backend itself** and never leaves it. Rejected: a key generated on the Mac and copied by hand.
+
+**D09 Same web origin as another app.** GitHub Pages gives one origin per account, so browser storage is shared. All storage names start with `olympus-`, the service worker is limited to its own folder, and Olympus never clears storage it did not create. Rejected: a second GitHub account.
+
+**D10 iPhone simulator runs on GitHub's macOS runner.** Full Xcode is not installed on the Mac. Rejected: a very large local install.
+
+## Platform facts checked (22 December 2026)
+- iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/
+- Actions is free on public repositories with standard runners. https://docs.github.com/en/actions/reference/usage-limits-billing-and-administration
+- Scheduled jobs stop after 60 days without activity. https://docs.github.com/en/actions/using-workflows/disabling-and-enabling-a-workflow
+- Pages is available for public repositories on the free plan. https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages
+- Supabase Free: 2 active projects, paused after 1 week of inactivity. https://supabase.com/pricing
+- Supabase can call a function every minute. https://supabase.com/docs/guides/functions/schedule-functions
+- NOT yet checked: 7-day limit of free Apple signing; whether the every-minute job alone prevents the Supabase pause; free function quota (43,200 calls/month needed).

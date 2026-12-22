@@ -1,0 +1,6 @@
+#!/bin/sh
+# Refuses any commit that contains a private file, even if it was force-added.
+if git diff --cached --name-only | grep -iE '(^|/)(Life_tracker_.*|private/.*|\.env(\..*)?)$' | grep -v '\.env\.example$'; then
+  echo "Commit refused: private file staged (listed above)."
+  exit 1
+fi
