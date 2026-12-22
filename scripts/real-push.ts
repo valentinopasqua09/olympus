@@ -22,6 +22,16 @@ try {
   const states = () => page.locator('.row').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-state')} ${r.textContent}`));
   for (let i = 0; i < 30 && !(await states()).slice(2).every((t) => /^(ok|bad)/.test(t)); i++) await page.waitForTimeout(1_000);
   console.log((await states()).join('\n'));
+  // Like a locked iPhone: the record with the protected key cannot be read when the push arrives.
+  const removed = await page.evaluate(() => new Promise<Record<string, string>>((resolve, reject) => {
+    const o = indexedDB.open('olympus-keys');
+    o.onsuccess = () => {
+      const s = o.result.transaction('box', 'readwrite').objectStore('box');
+      const g = s.get('space');
+      g.onsuccess = () => { s.delete('space').onsuccess = () => { o.result.close(); resolve({ p_space: g.result.spaceId, p_token: g.result.authToken }); }; };
+      g.onerror = () => reject(g.error);
+    };
+  }));
   const start = Date.now();
   let notes: { title: string; body: string }[] = [];
   while (!notes.length && Date.now() - start < 130_000) {
@@ -31,10 +41,6 @@ try {
   }
   console.log('received:', JSON.stringify(notes), `after ${Math.round((Date.now() - start) / 1000)} s`);
   // Give the temporary space back.
-  const removed = await page.evaluate(() => new Promise((resolve) => {
-    const o = indexedDB.open('olympus-keys');
-    o.onsuccess = () => { const g = o.result.transaction('box').objectStore('box').get('space'); g.onsuccess = () => resolve(g.result && { p_space: g.result.spaceId, p_token: g.result.authToken }); };
-  }));
   if (removed) {
     const r = await fetch(`${process.env.VITE_BACKEND_URL}/rest/v1/rpc/delete_space`, {
       method: 'POST', headers: { apikey: process.env.VITE_BACKEND_KEY!, 'Content-Type': 'application/json' }, body: JSON.stringify(removed),

@@ -1,14 +1,16 @@
 // Step 1 technical checks: one real encrypted sync and one real push.
-import { createSpace, findSpace, pullMessages, pushMessages, replaceQueue, savePushSub, vapidPublicKey } from '../core/backend.ts';
-import { deriveKeys, fromBase64Url, open, seal, toBase64Url } from '../core/crypto.ts';
-import { loadMembership, saveMembership, type Membership } from '../core/keystore.ts';
+import { createSpace, deleteSpace, findSpace, pullMessages, pushMessages, replaceQueue, savePushSub, vapidPublicKey } from '../core/backend.ts';
+import { deriveKeys, fromBase64Url, importNoteKey, open, seal, toBase64Url } from '../core/crypto.ts';
+import { clearMembership, loadMembership, noteFromBox, saveMembership, type Membership, type NoteAccess } from '../core/keystore.ts';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const randomCode = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => LETTERS[b % 32]).join('');
 
-async function testSpace(): Promise<Membership> {
+async function testSpace(): Promise<{ member: Membership; note: NoteAccess }> {
   const known = await loadMembership();
-  if (known) return known;
+  const knownNote = await noteFromBox();
+  if (known && knownNote) return { member: known, note: knownNote };
+  if (known) { await deleteSpace(known); await clearMembership(); } // left by the first version of this test
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const passphrase = toBase64Url(crypto.getRandomValues(new Uint8Array(18)));
   const keys = await deriveKeys(passphrase, salt);
@@ -18,13 +20,15 @@ async function testSpace(): Promise<Membership> {
   const found = await findSpace(code);
   if (found?.id !== spaceId) throw new Error('The space was not found again.');
   const again = await deriveKeys(passphrase, fromBase64Url(found.salt));
-  const member: Membership = { spaceId, code, deviceId: crypto.randomUUID(), ...again };
-  await saveMembership(member);
-  return member;
+  const member: Membership = {
+    spaceId, code, deviceId: crypto.randomUUID(), authToken: again.authToken, dataKey: again.dataKey,
+  };
+  await saveMembership(member, again.noteKey);
+  return { member, note: { spaceId, noteKey: again.noteKey } };
 }
 
 export async function checkSync(): Promise<void> {
-  const member = await testSpace();
+  const { member } = await testSpace();
   const id = crypto.randomUUID();
   const secret = { hello: id };
   const body = await seal(member.dataKey, secret, `${member.spaceId}/${id}`);
@@ -62,11 +66,11 @@ export async function schedulePush(): Promise<Date> {
   });
   const { endpoint, keys } = subscription.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error('The browser gave an incomplete subscription.');
-  const member = await testSpace();
+  const { member, note: access } = await testSpace();
   await savePushSub(member, { endpoint, p256dh: keys.p256dh, auth: keys.auth });
   const at = new Date(Date.now() + 60_000);
   const id = crypto.randomUUID();
   const note = { title: 'Zeus', body: 'I can reach you. The test worked.' };
-  await replaceQueue(member, [{ id, send_at: at.toISOString(), body: await seal(member.dataKey, note, `${member.spaceId}/${id}`) }]);
+  await replaceQueue(member, [{ id, send_at: at.toISOString(), body: await seal(await importNoteKey(access.noteKey), note, `${member.spaceId}/${id}`) }]);
   return at;
 }

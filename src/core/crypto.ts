@@ -8,6 +8,8 @@ export type Bytes = Uint8Array<ArrayBuffer>;
 export interface SpaceKeys {
   /** AES-GCM 256, non-extractable: it can be stored in IndexedDB but never read out. */
   dataKey: CryptoKey;
+  /** Opens notifications only, never synced data. Raw bytes on purpose: see D13. */
+  noteKey: Bytes;
   /** Proves to the server that this device belongs to the space. Reveals nothing about dataKey. */
   authToken: string;
 }
@@ -44,9 +46,15 @@ export async function deriveKeys(passphrase: string, salt: Bytes): Promise<Space
   });
   const dataKey = await crypto.subtle.deriveKey(
     hkdf('olympus/data/v1'), root, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  const token = await crypto.subtle.deriveBits(hkdf('olympus/auth/v1'), root, 256);
-  return { dataKey, authToken: toBase64Url(new Uint8Array(token)) };
+  const [token, note] = await Promise.all([
+    crypto.subtle.deriveBits(hkdf('olympus/auth/v1'), root, 256),
+    crypto.subtle.deriveBits(hkdf('olympus/note/v1'), root, 256),
+  ]);
+  return { dataKey, noteKey: new Uint8Array(note), authToken: toBase64Url(new Uint8Array(token)) };
 }
+
+export const importNoteKey = (raw: Bytes): Promise<CryptoKey> =>
+  crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 
 /** `context` (space id + message id) is authenticated, so the server cannot swap two messages. */
 export async function seal(key: CryptoKey, value: unknown, context: string): Promise<string> {

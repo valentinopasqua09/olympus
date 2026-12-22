@@ -1,6 +1,6 @@
 // Service worker: the whole app offline, and notifications decrypted on the device.
-import { open } from './core/crypto.ts';
-import { loadMembership } from './core/keystore.ts';
+import { loadMembership, noteFromBox, noteFromCache } from './core/keystore.ts';
+import { errorName, limit, readNote } from './core/note.ts';
 
 declare const self: ServiceWorkerGlobalScope;
 declare const __FILES__: string[];
@@ -11,6 +11,8 @@ const PREFIX = 'olympus-app-';
 const CACHE = PREFIX + __VERSION__;
 
 self.addEventListener('install', (event) => {
+  // Step 1 only: the test page may update itself at once. The real app will ask first.
+  void self.skipWaiting();
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(__FILES__.map((f) => new Request(f, { cache: 'reload' })))));
 });
 
@@ -35,26 +37,23 @@ self.addEventListener('fetch', (event) => {
   })());
 });
 
-interface Note { title: string; body: string }
-
-async function readNote(event: PushEvent): Promise<Note> {
+async function show(event: PushEvent): Promise<void> {
+  let data: unknown = null;
+  try { data = event.data?.json(); } catch { /* unreadable push: the fallback text is shown */ }
+  const [{ note, trace }, key] = await Promise.all([
+    readNote(data, [['box', noteFromBox], ['cache', noteFromCache]]),
+    // Step 1 only: proves whether a locked iPhone can read a protected key.
+    limit(loadMembership, 4_000).then((m) => (m ? 'ok' : 'empty'), errorName),
+  ]);
+  const report = [...trace, `key ${key}`].join(' · ');
   // iPhone removes the permission if a push shows nothing, so there is always something to show.
-  const fallback = { title: 'Zeus', body: 'Something new is waiting for you.' };
-  try {
-    const { id, space, body } = event.data!.json() as { id: string; space: string; body: string };
-    const member = await loadMembership();
-    if (!member || member.spaceId !== space) return fallback;
-    return await open(member.dataKey, body, `${space}/${id}`) as Note;
-  } catch {
-    return fallback;
-  }
+  await self.registration.showNotification(note?.title ?? 'Zeus', {
+    body: `${note?.body ?? 'Something new is waiting for you.'}\n(${report})`,
+    icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+  });
 }
 
-self.addEventListener('push', (event) => {
-  event.waitUntil(readNote(event).then((n) => self.registration.showNotification(n.title, {
-    body: n.body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
-  })));
-});
+self.addEventListener('push', (event) => { event.waitUntil(show(event)); });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
