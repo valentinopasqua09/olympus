@@ -74,6 +74,14 @@ Format: choice / reason / rejected alternative.
 - **D46 The critic** (`simlab/absurd.ts`): 56 written rules, checked morning and evening on every virtual life. It may not import the agents (tested). First run: 249 faults in 90 days. Each was fixed in the app, except two errors of the critic itself, written here: "7 days of hard training" now counts training done, not planned; the evening report is read after my quick answers, as on the screen.
 - **D47 Nothing is lost in silence.** The log hides a value outside its limits (D18). A task worth more than 100 made a whole day's plan disappear. The limit was raised, and SimLab now stops as soon as the app writes something the log would refuse.
 - **D48 Assumptions of SimLab added in step 4:** advised topics are followed 75% of the time; the hours another AI gives for a concept are wrong by a factor of about 1.4; habits are tapped in the quick log 65% of evenings, and optimists leave some out; health 65%; a quick question gets its tap 85% of the time.
+- **D49 "How many times?" instead of "did it happen?":** the evening question about a bad habit offers numbers (0, 1, 2, 3 or more), because the grade counts each time. Rejected: yes or no, which hid half of the slips.
+- **D50 Width of the exam range:** multiplied by 0.78, measured on training lives only, so that the range holds the real grade about 8 times out of 10. Rejected: a wider range, always right and useless.
+- **D51 A changed plan says why:** the morning plan keeps the evening's promise unless something named happened (body, appointment, exam, homework, business). The reason is written with the plan.
+- **D52 What I can do in a day:** a first guess, corrected by my own days, never above 1.6 times my good days. Rejected: a fixed number of hours.
+- **D53 "Near" the right subject:** less than a quarter of a point (out of 20) lost by the choice. Both numbers are shown, the strict one decides the target.
+- **D54 Harm:** a person is "harmed" below -0.1 h of sleep or -0.1 of mood (out of 5) against the same life without the app. Smaller gaps are the noise of a few lives.
+- **D55 Virtual people follow the advised sport and session** 75% of the time once they follow the advice to train, like the advised topic (D48). Before, they trained a sport picked by chance, so no training plan could be better than another. An assumption.
+- **D56 Hercules must beat dice:** a random plan with the same total time, same people, same luck. The first version lost. Causes: too little work for the heart, sessions cut too short. Now it aims at the middle of the WHO range (225 minutes), with sessions close to my usual length.
 
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/

@@ -12,12 +12,15 @@
 
 ## Step 4, written and running
 - The four agents (`src/agents/job|hercules|money|life`), planner, conditions, grade, questions, voice, reports, notifications (`src/agents/zeus`)
-- SimLab: judge, 3 rivals, critic with 56 rules. `CRITIC=1 SHORT=1 node scripts/sim-zeus.ts training 1 90` (env: SEEDS, WHO, RIVALS, WORKERS)
+- SimLab: judge, 3 rivals, dice instead of Hercules, critic with 56 rules, work-time check
+- Unit and property tests of every agent; 81 planted bugs match the code (`CHECK=1 node scripts/planted.ts`)
+- Training lives, 200 days: Zeus beats the 3 rivals (interval above 0 for each)
 
 ## Exact next action
-1. Targets still open, on training lives: grade fairness 0.77 (0.80), right subject 70% counting near ties (80%), exam range too wide (94%, wanted 70-90%)
-2. Unit and property tests of the agents (contracts, books to the cent, muscles, dreams, missing days, conditions, notifications)
-3. Confirm against the 3 rivals on a full year, validation then locked seeds. Planted bugs for step 4. Then gate 4
+1. Read the full-year run on training lives (all rivals, dice, critic). Fix every fault
+2. `node scripts/planted.ts`, all tests, then `validation` seeds
+3. Gate 4 on locked seeds, SIM_REPORT.md, commit, push, robot + iPhone lane green
+4. Still under target, to report openly and continue in step 8: right subject 55-60% (80%)
 
 ## Known bugs / risks
 - Tricky words: about 1 hard trap sentence in 20 can still fool Zeus. So a bad habit must be shown with "not me" before it counts (D34), step 5
@@ -32,6 +35,7 @@
 - `npm test` | `npm run test:real` | `npm run check` | `npm run build` | `npm run e2e` | `scripts/guard.sh`
 - `node scripts/planted.ts [part of a name]` (tests the tests) | `node scripts/sim-report.ts` (writes SIM_REPORT.md)
 - `node scripts/read-check.ts <file of tests/parser>` | `node scripts/read-traps.ts <file>` | `node scripts/sim-read.ts [group] [seeds] [days]`
+- `CRITIC=1 SHORT=1 DICE=1 node scripts/sim-zeus.ts training 2 200` (Zeus against rivals; env: SEEDS, WHO, RIVALS, WORKERS, SAVE)
 - `node scripts/sim-look.ts look <person> <day> <days>` (read a hidden life) | `node scripts/sim-obey.ts` (who follows advice)
 - Gate only: `OLYMPUS_GATE=1 SIM_GROUP=locked SIM_SEEDS=5 SIM_DAYS=365 npx vitest run tests/sim`
 - `gh workflow run iphone.yml -f runner=macos-15-intel` (Intel: Apple Silicon Macs were never free). Check that the run uses the latest commit

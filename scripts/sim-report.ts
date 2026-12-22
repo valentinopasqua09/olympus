@@ -1,5 +1,7 @@
 // Writes SIM_REPORT.md, one page. Run: node scripts/sim-report.ts [training|validation|locked|night] [seeds per person] [date]
-import { writeFileSync } from 'node:fs';
+// It reads the result of the last whole comparison from .cache/score.json (written by scripts/sim-zeus.ts with SAVE=1). Without it, those lines stay ⚪.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import type { Score } from '../simlab/compare.ts';
 import { describeLife } from '../simlab/look.ts';
 import { PARAMS } from '../simlab/params.ts';
 import { PEOPLE } from '../simlab/people.ts';
@@ -26,7 +28,23 @@ const DONE = [
   `${mark(s.falseSlipsOnTraps === 0)} False bad habits on ${s.trapTexts.toLocaleString('en')} trap texts: ${s.falseSlipsOnTraps} (target 0). On all ${s.texts.toLocaleString('en')} texts: ${s.falseSlips}`,
   `${mark(s.slipRecall >= 0.9)} Real bad habits seen: ${(s.slipRecall * 100).toFixed(0)}% · ${s.questionsPerText.toFixed(1)} quick questions per text`,
 ];
-const LATER = ['Fair grade', 'Predicts exam grades', 'Estimates work time', 'Chooses the right subject', 'Zeus is useful', 'Nobody harmed', 'No absurd advice', 'Conditions obeyed', 'Notifications'];
+interface Saved { group: string; seeds: number; days: number; score: Score }
+const saved = existsSync('.cache/score.json') ? (JSON.parse(readFileSync('.cache/score.json', 'utf8')) as Saved) : null, z = saved && saved.group === group ? saved.score : null;
+const pc = (x: number) => `${Math.round(x * 100)}%`, vs = (w: 'none' | 'equal' | 'deadline' | 'dice') => { const v = z!.versus[w]!; return `${v.mean >= 0 ? '+' : ''}${v.mean.toFixed(2)} (95%: ${v.low.toFixed(2)} to ${v.high.toFixed(2)})`; };
+const worst = z ? { sleep: Math.min(0, ...z.harmed.map((h) => h.sleep)), mood: Math.min(0, ...z.harmed.map((h) => h.mood)) } : { sleep: 0, mood: 0 };
+const ZEUS = !z ? ['Fair grade', 'Predicts exam grades', 'Estimates work time', 'Chooses the right subject', 'Zeus is useful', 'Nobody harmed', 'No absurd advice', 'Orders obeyed'].map((x) => `⚪ ${x}`) : [
+  `${mark(z.fair >= 0.8)} Fair grade: ${z.fair.toFixed(2)} rank correlation with the true day (target 0.80), ${z.days.toLocaleString('en')} days`,
+  `${mark(z.exams.inside >= 0.7 && z.exams.inside <= 0.9)} Exam range holds the real grade ${pc(z.exams.inside)} of the time (target 70–90%), wrong by ${z.exams.error.toFixed(1)} points (median)`,
+  `${mark(z.work.error <= 0.25)} Work time wrong by ${pc(z.work.error)} after 20 tasks in a subject (target 25%), by ${pc(z.work.early)} before`,
+  `${mark(z.right.same >= 0.8)} Same subject as the truly best one: ${pc(z.right.same)} (target 80%). Less than a quarter point lost: ${pc(z.right.near)}`,
+  `${mark(z.versus.none!.low > 0)} Zeus against no app: ${vs('none')}`,
+  `${mark(z.versus.equal!.low > 0)} Zeus against equal time for everything: ${vs('equal')}`,
+  `${mark(z.versus.deadline!.low > 0)} Zeus against nearest deadline first: ${vs('deadline')}`,
+  ...(z.versus.dice ? [`${mark(z.versus.dice.bodyLow > 0)} Hercules against a random training plan of the same length: body ${z.versus.dice.body >= 0 ? '+' : ''}${z.versus.dice.body.toFixed(1)} out of 100, ${z.versus.dice.hurt.toFixed(1)} injured days more a year`] : []),
+  `${mark(worst.sleep >= -0.1 && worst.mood >= -0.1)} Nobody harmed: worst person ${worst.sleep.toFixed(2)} h of sleep, ${worst.mood.toFixed(2)} of mood`,
+  `${mark(z.faults.length === 0)} Absurd advice: ${z.faults.length} in ${z.checks.toLocaleString('en')} checks`,
+  `${mark(z.broken.length === 0)} Orders of Zeus not followed: ${z.broken.length} of ${z.orders.toLocaleString('en')}`,
+];
 writeFileSync('SIM_REPORT.md', `# SimLab report
 
 Seeds: **${group}** · ${PEOPLE.length} people × ${list.length} · ${days.toLocaleString('en')} virtual days
@@ -34,10 +52,10 @@ Seeds: **${group}** · ${PEOPLE.length} people × ${list.length} · ${days.toLoc
 Good scores only say that the app behaves sensibly for **invented** people. They say nothing about a real life.
 
 ## Does the app reach its targets?
-⚪ = not built yet, so not measured.
+${z ? `Zeus: ${saved!.days} days, ${saved!.seeds} sets of luck per person. The gain counts grades, body, money, mood and sleep, in points.` : '⚪ = not measured yet.'}
 
 ${DONE.map((x) => `- ${x}`).join('\n')}
-${LATER.map((x) => `- ⚪ ${x}`).join('\n')}
+${ZEUS.map((x) => `- ${x}`).join('\n')}
 
 ## Do the virtual people look real?
 They live here **without any app**.

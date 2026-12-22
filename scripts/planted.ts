@@ -1,4 +1,5 @@
 // Tests the tests: puts one bug at a time in a throwaway copy, and checks that the tests notice. Run: node scripts/planted.ts
+// CHECK=1 only says which bugs no longer match the code. No test is run.
 import { execFile } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -24,8 +25,8 @@ const BUGS: Bug[] = [
   ['nobody ever lies', 'simlab/speech/speak.ts', 'r.chance(person.optimism) ? r.range(1.15, 1.6)', 'r.chance(0) ? r.range(1.15, 1.6)', LIFE],
   ['delivery is free again', 'simlab/money.ts', "'service', 15000, 500, 720]", "'service', 1500000, 500, 1]", LIFE],
   ['the wall passes living objects', 'simlab/window.ts', 'freeze(structuredClone(x))', 'x', WALL],
-  ['the truth leaks with the text', 'simlab/window.ts', 'text: said.text, changes: [], fixes: [] };', 'text: said.text, changes: [], fixes: [], ...({ claims: said.claims }) };', WALL],
-  ['late text arrives too early', 'simlab/window.ts', 'if (said.writtenAt > 28 * 60) late = message;\n      else ', '', WALL],
+  ['the truth leaks with the text', 'simlab/window.ts', 'text: said.text, changes: quickLog', 'text: said.text, ...({ claims: said.claims }), changes: quickLog', WALL],
+  ['late text arrives too early', 'simlab/window.ts', 'if (said.writtenAt > 28 * 60) late = { message, said, truth };\n      else ', '', WALL],
   ['locked seeds always open', 'simlab/seeds.ts', "group === 'locked' && !gate", 'false', WALL],
   ['the app imports the truth', 'src/core/day.ts', '\nexport ', "\nimport '../../simlab/rng.ts';\nexport ", WALL],
   ['decimal cents accepted', 'src/core/model/schema.ts', 'Number.isSafeInteger(v)', "typeof v === 'number'", MODEL],
@@ -107,6 +108,7 @@ function run(bug: Bug, n: number): Promise<void> {
   for (const d of ['src', 'simlab', 'tests', 'package.json', 'vite.config.ts', 'tsconfig.json']) cpSync(join(root, d), join(dir, d), { recursive: true });
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
   const code = readFileSync(join(dir, file), 'utf8');
+  if (process.env.CHECK && code.includes(good)) return Promise.resolve();
   if (!code.includes(good)) { missed++; console.log(`🟠 ${name}: the code changed, update this bug`); return Promise.resolve(); }
   writeFileSync(join(dir, file), code.replace(good, () => bad));
   return new Promise((done) => execFile(process.execPath, [vitest, 'run', test], { cwd: dir, maxBuffer: 1e9 }, (error, stdout) => {
@@ -120,5 +122,5 @@ try {
   const queue = chosen.map((b, i) => [b, i] as const);
   await Promise.all(Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) }, async () => { for (let x = queue.shift(); x; x = queue.shift()) await run(...x); }));
 } finally { rmSync(work, { recursive: true, force: true }); }
-console.log(`${chosen.length - missed}/${chosen.length} planted bugs caught`);
+console.log(`${chosen.length - missed}/${chosen.length} planted bugs ${process.env.CHECK ? 'match the code' : 'caught'}`);
 process.exitCode = missed / chosen.length > 0.1 ? 1 : 0;

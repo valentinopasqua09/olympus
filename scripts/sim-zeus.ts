@@ -1,9 +1,9 @@
 // Zeus against his rivals, on the same lives with the same luck. Run: node scripts/sim-zeus.ts [group] [seeds] [days] [BOX.key=value ...] [units]
-// Settings by environment: SEEDS=2,3 only these seed numbers; WHO=athlete,silent; RIVALS=none; WORKERS=4; CRITIC=1 checks every rule; SHORT=1 hides the table.
+// Settings by environment: SEEDS=2,3 only these seed numbers; WHO=athlete,silent; RIVALS=none; WORKERS=4; CRITIC=1 checks every rule; SHORT=1 hides the table; SAVE=1 keeps the result for the report.
 // DICE=1 adds Zeus with a random training plan, to prove Hercules.
 // `units` as last word prints the usual difference between two people without any app.
 import { RULES } from '../simlab/absurd.ts';
-import { avg, everyone, jobsFor, RIVALS, score, sd } from '../simlab/compare.ts';
+import { avg, everyone, jobsFor, keep, RIVALS, score, sd } from '../simlab/compare.ts';
 import { moneyScale, type Outcome } from '../simlab/judge.ts';
 import { PEOPLE } from '../simlab/people.ts';
 import { seeds, type Group } from '../simlab/seeds.ts';
@@ -18,9 +18,10 @@ if (!env.SHORT) {
   console.table(table);
   for (const w of who) { const l = all.filter((x) => x.who === w), sum = (k: 'did' | 'asked') => [...new Set(l.flatMap((x) => Object.keys(x[k])))].map((a) => `${a} ${Math.round(avg(l.map((x) => x[k][a] ?? 0)))}`).filter((x) => !/^(other|meal|class|transport|rest|exam|chores|nap|family) /.test(x)).join(', '); console.log(w.padEnd(9), 'did:', sum('did'), w === 'none' ? '' : `| asked: ${sum('asked')} | trust ${avg(l.map((x) => x.trust)).toFixed(2)}`); }
 }
-const s = score(all), pc = (x: number) => `${Math.round(100 * x)}%`;
+const s = score(all); if (env.SAVE) keep(group, list.length, Number(days), s);
+const pc = (x: number) => `${Math.round(100 * x)}%`;
 for (const [w, v] of Object.entries(s.versus)) console.log(`${sets.join(' ')} Zeus - ${w}: ${v.mean.toFixed(3)} (95%: ${v.low.toFixed(3)} to ${v.high.toFixed(3)}) | grades ${v.grades.toFixed(2)} body ${v.body.toFixed(2)} money ${v.money.toFixed(2)} mood ${v.mood.toFixed(2)} sleep ${v.sleep.toFixed(2)} hurt ${v.hurt.toFixed(1)}`);
-console.log(`grade fair: ${s.fair.toFixed(3)} over ${s.days} days (per life ${s.fairPerLife.toFixed(3)}) | exams: error ${s.exams.error.toFixed(2)} inside ${pc(s.exams.inside)} of ${s.exams.count}, 80% are within ${s.exams.within.toFixed(2)} of the range | right subject ${pc(s.right.same)}, near ${pc(s.right.near)}, share ${s.right.share.toFixed(3)} | plan ${s.plan.ms.toFixed(0)} ms, most ${s.plan.most.toFixed(0)} | fitness ~ hidden body ${s.fitness.toFixed(2)} | average grade ${s.average.toFixed(1)} | ${Math.round((Date.now() - t0) / 1000)} s`);
+console.log(`grade fair: ${s.fair.toFixed(3)} over ${s.days} days (per life ${s.fairPerLife.toFixed(3)}) | exams: error ${s.exams.error.toFixed(2)} inside ${pc(s.exams.inside)} of ${s.exams.count}, 80% are within ${s.exams.within.toFixed(2)} of the range | right subject ${pc(s.right.same)}, near ${pc(s.right.near)}, share ${s.right.share.toFixed(3)} | plan ${s.plan.ms.toFixed(0)} ms, most ${s.plan.most.toFixed(0)} | work time wrong by ${(s.work.error * 100).toFixed(0)}% after 20 tasks (${s.work.count}, inside ${(s.work.inside * 100).toFixed(0)}%), ${(s.work.early * 100).toFixed(0)}% before | fitness ~ hidden body ${s.fitness.toFixed(2)} | average grade ${s.average.toFixed(1)} | ${Math.round((Date.now() - t0) / 1000)} s`);
 if (s.harmed.length) console.log(`less sleep or mood than without the app: ${s.harmed.map((h) => `${h.person} mood ${h.mood.toFixed(2)} sleep ${h.sleep.toFixed(2)}`).join(', ')}`);
 if (env.CRITIC) {
   console.log(`absurd: ${s.faults.length} in ${s.checks} checks | orders not followed: ${s.broken.length} of ${s.orders}`);
