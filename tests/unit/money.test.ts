@@ -53,7 +53,7 @@ describe('books', () => {
     expect(books(0)).toBe(1); expect(books(3)).toBe(0);
   });
   it('when nothing pays, one new idea to test', () => {
-    const ideas = (sales: number) => { const d = new Desk().usual(40).put('business', 'shop', { title: 'Stickers', type: 'product', status: 'active' }); for (let i = 1; i <= 25; i++) { d.block(ago(i), 'business', 900, { business: 'shop', minutes: 90 }); if (sales) d.put('moneyEntry', `m${i}`, { type: 'revenue', cents: sales, business: 'shop', day: ago(i), note: '' }); } return money.propose(d.world(), [], 's').some((p) => p.id === 'money/idea'); };
+    const ideas = (sales: number) => { const d = new Desk().usual(60).put('business', 'shop', { title: 'Stickers', type: 'product', status: 'active' }); for (let i = 1; i <= 60; i++) { d.block(ago(i), 'business', 900, { business: 'shop', minutes: 90 }); if (sales) d.put('moneyEntry', `m${i}`, { type: 'revenue', cents: sales, business: 'shop', day: ago(i), note: '' }); } return money.propose(d.world(), [], 's').some((p) => p.id === 'money/idea'); };
     expect(ideas(0)).toBe(true); expect(ideas(4000)).toBe(false);
   });
   it('clean books bring no question', () => {
