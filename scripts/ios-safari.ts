@@ -29,9 +29,23 @@ let session = '';
 try {
   await until('server started', async () => (await fetch(APP)).ok, 20);
   await until('driver started', async () => (await fetch(`${DRIVER}/status`)).ok, 20);
-  const created = await call<{ sessionId: string; capabilities: Record<string, unknown> }>('POST', '/session', {
-    capabilities: { alwaysMatch: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' } },
-  });
+  // A freshly started simulator needs time before Safari answers, so the session is asked for several times.
+  const udid = process.env.IOS_UDID;
+  type Created = { sessionId: string; capabilities: Record<string, unknown> };
+  let created: Created | undefined;
+  for (let attempt = 1; !created; attempt++) {
+    try {
+      created = await call<Created>('POST', '/session', {
+        capabilities: { alwaysMatch: {
+          browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, ...(udid ? { 'safari:deviceUDID': udid } : {}),
+        } },
+      });
+    } catch (e) {
+      console.log(`session attempt ${attempt}:`, e instanceof Error ? e.message.slice(0, 160) : e);
+      if (attempt === 5) throw e;
+      await sleep(10_000);
+    }
+  }
   session = `/session/${created.sessionId}`;
   console.log('Safari', created.capabilities.browserVersion, 'on', created.capabilities['safari:deviceName'], created.capabilities['safari:platformVersion']);
   const js = <T>(script: string) => call<T>('POST', `${session}/execute/sync`, { script, args: [] });

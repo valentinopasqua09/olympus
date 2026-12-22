@@ -18,6 +18,11 @@ jobs:
           sudo safaridriver --enable
           ID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const k=Object.keys(d).filter(x=>x.includes("iOS")&&d[x].some(y=>y.name.startsWith("iPhone"))).sort((a,b)=>a.localeCompare(b,"en",{numeric:true})).pop();console.log(d[k].find(y=>y.name.startsWith("iPhone")).udid)')
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          echo "IOS_UDID=$ID" >> "$GITHUB_ENV"
+          # Safari's first start is slow: do it before the test.
+          for i in 1 2 3 4 5; do xcrun simctl openurl "$ID" "https://example.com" && break || sleep 10; done
+          sleep 25
+          xcrun simctl list devices booted
       - run: node scripts/ios-safari.ts
       - uses: actions/upload-artifact@v7
         if: always()
