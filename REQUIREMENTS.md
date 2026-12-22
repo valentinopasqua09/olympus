@@ -6,7 +6,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | ID | Requirement | Proof wanted | File | Test | Status |
 |---|---|---|---|---|---|
 | R01 | Helps with money, grades, fitness and fun | virtual students progress more than 3 rivals |  |  | ⬜ |
-| R02 | Everything is tracked and connected | one log changes every screen concerned | src/core/log/ | tests/unit/log.test.ts | 🟡 event log only |
+| R02 | Everything is tracked and connected | one log changes every screen concerned | src/core/log/ | tests/unit/log.test.ts | 🟡 event log and storage only |
 | R03 | Business ideas with a starting budget | create, edit, archive |  |  | ⬜ |
 | R04 | Profit, investments, revenue | no cent lost over 1,000 random entries |  |  | ⬜ |
 | R05 | A business sells a service or a product | both types, adapted steps |  |  | ⬜ |
@@ -69,7 +69,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R62 | Own words and own habits can be added | parser uses them after one correction |  |  | ⬜ |
 | R63 | Sick mode: lighter plan, no punishment | worked days |  |  | ⬜ |
 | R64 | Distress in the text: no grade, calm help | trap sentences EN + FR |  |  | ⬜ |
-| R65 | Backup file and restore in one tap | restore gives the same fingerprint |  |  | ⬜ |
+| R65 | Backup file and restore in one tap | restore gives the same fingerprint | src/core/log/backup.ts | tests/unit/backup.test.ts | 🟡 no button yet |
 | R66 | What each agent learned is visible and resettable | reset returns to first guesses |  |  | ⬜ |
 | R67 | Diagnostic file without personal text | scan of the file |  |  | ⬜ |
 | R68 | Daily calendar alarm as offline backup | file opens in Calendar |  |  | ⬜ |

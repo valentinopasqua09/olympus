@@ -23,17 +23,17 @@
 
 - REAL locked iPhone: message decrypted and shown (test 2). Cause proven, report line removed
 - Night job green with the real-server tests
-- Step 2 started: REQUIREMENTS.md, event log + merge (`src/core/log/`), my-day logic (`src/core/day.ts`), 27 unit tests, 8 planted bugs tried
+- Step 2 started: REQUIREMENTS.md, event log + merge (`src/core/log/`), my-day logic (`src/core/day.ts`), 8 planted bugs caught
+- Storage + backup (`store.ts`, `backup.ts`): browser killed 3 times mid-save, disk full, damaged backup, 10,000 events. 31 unit + 10 browser tests pass
 
 ## Waiting for the owner
 - Nothing
 
 ## Exact next action
 1. `iphone.yml` (real Safari on a simulator): needed for gate 2, never green yet. GitHub is short of Macs; check the latest run
-2. Event storage in IndexedDB: killed mid-save, storage full, backup + restore
-3. Data model: typed kinds (task, exam, session, business, money entry, body, life item, habit, day text...) on top of the log
-4. SimLab: virtual life, 12 people, text generator, hidden-truth wall; every parameter with a source or "assumption"
-5. Gate 2: a simulated year must look like a real one
+2. Data model: typed kinds (task, exam, session, business, money entry, body, life item, habit, day text...) on top of the log
+3. SimLab: virtual life, 12 people, text generator, hidden-truth wall; every parameter with a source or "assumption"
+4. Gate 2: a simulated year must look like a real one
 
 ## Known bugs / risks
 - Supabase pause: should be prevented by the night job; confirm after 29 December 2026
