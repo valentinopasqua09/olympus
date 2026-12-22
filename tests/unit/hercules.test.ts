@@ -49,6 +49,10 @@ describe('what Hercules never does', () => {
     const best = options(d.world()).sort((a, b) => b.gain - a.gain)[0]!; expect(best.muscles.thighs ?? 0).toBeLessThan(0.6);
     for (const p of hercules.propose(d.world(), [], 's')) if (p.what.sport === 'gym') expect(['legs', 'lower']).not.toContain(p.what.action);
   });
+  it('five training days out of six: the next one is rest, even for muscles that did nothing', () => {
+    const train = (days: number[]) => { const d = new Desk().usual(30).put('mySport', 'swimming', { sport: 'swimming' }).put('mySport', 'cycling', { sport: 'cycling' }); for (const i of days) d.told(ago(i)).block(ago(i), 'sport', 1080, { sport: 'cycling', minutes: 60, effort: 5 }); return hercules.propose(d.world(), [], 's').filter((p) => p.what.activity === 'sport').length; };
+    expect(train([10])).toBeGreaterThan(0); expect(train([1, 2, 3, 4, 5])).toBe(0);
+  });
   it('never the same gym session two days in a row, even a short one', () => {
     const d = new Desk().usual(20); d.told(ago(1)).block(ago(1), 'sport', 1000, { sport: 'gym', minutes: 25, details: { session: 'full body' } }); const w = d.world();
     expect(options(w).some((o) => o.session === 'full body')).toBe(true); for (const p of hercules.propose(w, [], 's')) expect(p.id).not.toBe('hercules/gym/full body');

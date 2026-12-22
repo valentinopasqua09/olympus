@@ -91,8 +91,8 @@ const BUGS: Bug[] = [
   ['five notifications', NOTE, 'export const MOST = 4', 'export const MOST = 9', ZEUS],
   ['a notification during a class', NOTE, '!in_(minute) && ', '', ZEUS],
   ['done, but still reminded', NOTE, 'return done < 0.8 * n.about!.minutes;', 'return true;', ZEUS],
-  ['a value the log refuses', 'src/core/model/kinds.ts', 'weight: number(0, 1e6, 1), rest', 'weight: number(0, 40, 1), rest', LIVES],
-  ['heavy work two days in a row', HERC, '(body.lastHard >= 2 || body.readiness >= 55) && body.days6 < 5', 'true', LIVES],
+  ['a value the log refuses', 'src/core/model/kinds.ts', 'weight: number(0, 1e6, 1), rest', 'weight: number(0, 40, 1), rest', ZEUS],
+  ['heavy work two days in a row', HERC, '(body.lastHard >= 2 || body.readiness >= 55) && body.days6 < 5', 'true', BODY],
   ['revision for an exam that is over', 'src/agents/job/job.ts', 'const nextExam = (world: World, s: Subject) => world.comingExams(s)[0];', 'const nextExam = (world: World, s: Subject) => world.exams.find((e) => e.subject === s);', LIVES],
 ];
 const only = process.argv[2]; // part of a name, to run just that one
