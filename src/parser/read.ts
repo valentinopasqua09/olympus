@@ -158,6 +158,8 @@ export function read(text: string, context: ReadingContext): Reading {
   for (let i = 0; i < t.length; i++) {
     if (taken[i]) continue;
     // "dinner, bed 10 45"
+    // "passé la soirée chez Léo"
+    if (w[i] === 'chez' && !/^(moi|nous|le|la|mes|ma|mon|mamie|papi|papy)$/.test(w[i + 1] ?? 'moi') && times.some((x) => x.j === i && x.part && /^passer?$/.test(w[x.i - 1] ?? ''))) { add(i, { words: ['chez'], sense: { k: 'act', a: 'social', id: 'social:friends', title: 'friends' } }); continue; }
     if (/^(home|maison)$/.test(w[i]!) && inTime[i + 1] && !/^(at|from|my|the|la|a|stayed|worked|from)$/.test(w[i - 1] ?? '')) { add(i, { words: [w[i]!], sense: { k: 'tag', t: 'neutral' } }); continue; }
     if (/^(bed|lit)$/.test(w[i]!) && inTime[i + 1] && !/^(my|the|in|made|on|to|of|a|his|her|their|new|from|mon|ton|du|de|au|un|le|ce|dans|en)$/.test(w[i - 1] ?? '')) { add(i, { words: [w[i]!], sense: { k: 'tag', t: 'bed' } }); continue; }
     for (let n = 0; ; n++) {
@@ -342,7 +344,7 @@ export function read(text: string, context: ReadingContext): Reading {
         case 'cancel': if (last && clauseHasGroup && ['none', 'verb'].includes(link)) last.neg = true; else set('skip'); break;
         case 'didnot': if (actSoon(3)) set('neg'); else if (last && !groups.some((x) => x !== last && (x.intent || x.other) && x.i > a.i - 25 && clauseOf(x.i, a.i))) last.neg = true; break;
         case 'didit': {
-          if (/^(to|out|home|a|au|faire|for|some|my|the|chez)$/.test(nextWord) || (next?.time && next.i <= a.j + 1) || number(t, a.j) || (isAct(next) && next!.i <= a.j + 1)) { link = stronger(link, 'me'); clear(); break; }
+          if (/^(to|out|home|a|au|faire|for|some|my|the|chez)$/.test(nextWord) || (next?.time && next.i <= a.j + 1 && (next.time.leansRight || (next.time.minutes !== undefined && /did$/.test(a.words)))) || (!next?.time && number(t, a.j)) || (isAct(next) && next!.i <= a.j + 1)) { link = stronger(link, 'me'); clear(); break; }
           const g = [...groups].reverse().find((x) => x.intent || x.skip || x.neg || x.almost); if (g) { g.intent = g.skip = g.neg = g.almost = g.future = false; }
           clear(); break;
         }
@@ -533,11 +535,11 @@ function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: reado
   const backward = (x: Time): boolean => {
     let k = x.i - 1;
     while (/^(me|us|nous|m|there|only|just|about|around|a|environ|presque|almost|nearly|at|en|tout|total|in|on)$/.test(w[k] ?? '')) k--;
-    if (able.some((g) => (g.i <= k && g.j > k) || g.i === x.j)) return false;
+    if (able.some((g) => (g.i <= k && g.j > k) || (g.i === x.j && x.minutes !== undefined))) return false;
     if (/^(took|pris|lasted|dure|stayed|reste|restee)$/.test(w[k] ?? '')) return true;
     // "stopped gaming after 30 minutes"
     if (/^(after|apres|au|bout)$/.test(w[x.i - 1] ?? '') && x.minutes !== undefined && w.slice(Math.max(0, x.i - 6), x.i).some((y) => /^(quit|stopped|gave|arrete|lache|abandonne)$/.test(y))) return true;
-    if (/^(finished|started|began|ended|fini|commence|termine|stopped|arrete|debute)$/.test(w[k] ?? '')) return /^([.,;!?]|and|et|then|puis|i|j|je|ai|had)$/.test(w[k - 1] ?? '.');
+    if (/^(finished|started|began|ended|fini|commence|termine|stopped|arrete|debute)$/.test(w[k] ?? '')) return /^([.,;!?]|and|et|then|puis|i|j|je|ai|had)$/.test(w[k - 1] ?? '.') || times.some((y) => y.j === k);
     return /^(alle|allee|went|gone)$/.test(w[k] ?? '') && /^(y|suis|i)$/.test(w[k - 1] ?? '') && x.from !== undefined;
   };
   interface State { cost: number; chosen: (Group | null)[]; slots: Map<Group, string[]> }

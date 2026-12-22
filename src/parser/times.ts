@@ -81,6 +81,7 @@ function clock(t: readonly Token[], i: number, strong: boolean): Read | null {
   }
   if (eq(t[i], 'midnight', 'minuit')) {
     const half = eq(t[i + 1], 'et') && eq(t[i + 2], 'demi', 'demie') ? 30 : eq(t[i + 1], 'et') && eq(t[i + 2], 'quart') ? 15 : 0;
+    if (seq(t, i + 1, 'and', 'a', 'half')) return { clock: [[DAY + 30, 0]], j: i + 4 };
     const past = half ? null : number(t, i + 1);
     if (past && past.n >= 5 && past.n < 60 && Number.isInteger(past.n) && !NOT_CLOCK.has(t[past.j]?.w ?? '')) return { clock: [[DAY + past.n, 0]], j: past.j };
     return { clock: [[DAY + half, 0]], j: i + (half ? 3 : 1) };
@@ -258,6 +259,8 @@ function timeAt(t: readonly Token[], i: number): Time | null {
   if (/^(nuit|dormi|dors|dort)$/.test(t[i - 1]?.w ?? '')) { const l = length(t, eq(t[i], 'de', 'd') ? i + 1 : i); if (l && l.minutes >= 60 && l.minutes <= 900 && !(eq(t[l.j], 'a', '-', 'to', 'jusqu') && clock(t, l.j + 1, true))) return { i, j: l.j, minutes: l.minutes }; }
   const p = part(t, i);
   if (p) return p;
+  // "après-midi en famille"
+  if (eq(t[i], 'apres') && eq(t[i + 1], 'midi')) return { i, j: i + 2, part: 'afternoon' };
 
   about();
   const start = k;

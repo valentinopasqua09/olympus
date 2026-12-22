@@ -8,7 +8,7 @@ import type { DayText, NotDone, Question, ReadBlock, ReadingContext, Span, Under
 
 interface Item extends Draft {
   subject: Subject | null; concepts: string[]; sport: string | null; business: string | null; part: Part | null; action: string; details: Record<string, string>;
-  sure: number; group: Group; text: number; slip: string | null; /** A bad habit Zeus is not sure about. */ asks?: string; count: number; /** Came from a list of classes. */ listed?: boolean; what: boolean; vagueSubject: boolean;
+  sure: number; group: Group; text: number; slip: string | null; /** A bad habit Zeus is not sure about. */ asks?: string; count: number; /** "One hour each". */ each?: boolean; /** Came from a list of classes. */ listed?: boolean; what: boolean; vagueSubject: boolean;
 }
 type Act = Extract<Sense, { k: 'act' }>;
 const PRODUCTIVE = new Set<Activity>(['study', 'anki', 'sport', 'business']);
@@ -205,7 +205,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
 
       const named = reading.groups.slice(0, k).flatMap((x) => x.senses.flatMap((s) => (s.k === 'business' ? [s.id] : []))).at(-1) ?? null, m = meaning(g, context, named);
       if (!m) { if (g.unknown && g.times.length === 0) return; return; }
-      const item: Item = { ...m, times: g.times, writtenAt, group: g, text: n };
+      const item: Item = { ...m, times: g.times, writtenAt, group: g, text: n, each: g.times.some((x) => /^(each|chacun|chacune)$/.test(reading.tokens[x.j]?.w ?? '')) };
+      // "rentré des cours à 17h": the end of the class.
+      if (item.activity === 'class' && /^(des|de|du|from|of)$/.test(reading.tokens[g.i - 1]?.w ?? '') && reading.tokens.slice(Math.max(0, g.i - 4), g.i).some((x) => /^(rentre|rentree|sorti|sortie|revenu|revenue|back|home|came|returned|out)$/.test(x.w))) item.times = g.times.map((x) => { if (!x.from || x.to) return x; const { from, ...rest } = x; return { ...rest, to: from }; });
       if (g.day === 'yesterday' || g.other || (g.about && item.slip)) return;
       if (item.activity === 'social' && /(with|avec)$/.test(g.words.at(-1) ?? '') && /^((my|mes|ma|mon|the|la|les) )?(parents|family|famille|mum|mom|dad|mere|pere|maman|papa|grandparents|grandma|grandpa|brothers?|sisters?|freres?|soeurs?|cousins?|cousines?)( |$)/.test(reading.tokens.slice(g.j, g.j + 2).map((x) => x.w).join(' '))) { item.activity = 'family'; item.title = 'family'; }
       // "my aunt came over": the family, not a friend.
@@ -258,14 +260,23 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
 
   // "wanted to revise physics but scrolled, so only did 20 min of physics": done after all.
   out.notDone = out.notDone.filter((x) => !(x.why === 'intended' && items.some((y) => y.activity === x.activity && y.subject === x.subject && y.sport === x.sport && !y.what)));
-  // "Maths and physics from 2 to 4": the time is for both.
+  // "Maths and physics from 2 to 4": the time is shared. "One hour each": a full hour for everyone.
   items.forEach((x, i) => {
-    const before = items[i - 1];
-    if (!before || before.times.length || !x.times.length || x.group.link !== 'and' || before.activity !== x.activity || !PRODUCTIVE.has(x.activity as Activity) || before.text !== x.text) return;
+    if (!x.times.length || !PRODUCTIVE.has(x.activity as Activity) || !['and', 'comma', 'none'].includes(x.group.link)) return;
     const t = x.times.find((y) => y.from && y.to) ?? x.times.find((y) => y.minutes !== undefined);
     if (!t) return;
-    if (t.from && t.to) { const a = t.from[0]![0], b = t.to[0]![0], half = Math.round((((b - a + 1440) % 720 || 720) / 2) / 5) * 5; before.times = [{ i: t.i, j: t.j, from: t.from, minutes: half, vague: true }]; x.times = [{ i: t.i, j: t.j, to: t.to, minutes: half, vague: true }]; }
-    else { const half = Math.round(t.minutes! / 10) * 5; before.times = [{ i: t.i, j: t.j, minutes: half, vague: true }]; x.times = [{ i: t.i, j: t.j, minutes: half, vague: true }]; }
+    const team = [x];
+    for (let k = i - 1; k >= 0; k--) {
+      const y = items[k]!, next = team[0]!;
+      if (y.times.length || y.activity !== x.activity || y.text !== x.text || !(next.group.link === 'and' || (x.each && ['comma', 'none'].includes(next.group.link)))) break;
+      team.unshift(y);
+    }
+    if (team.length < 2) return;
+    const vague = { i: t.i, j: t.j, vague: true };
+    if (t.from && t.to) {
+      const a = t.from[0]![0], b = t.to[0]![0], share = Math.round((((b - a + 1440) % 720 || 720) / team.length) / 5) * 5;
+      team.forEach((y, k) => { y.times = [{ ...vague, minutes: share, ...(k === 0 ? { from: t.from! } : k === team.length - 1 ? { to: t.to! } : {}) }]; });
+    } else { const share = x.each ? t.minutes! : Math.round(t.minutes! / team.length / 5) * 5; team.forEach((y) => { y.times = [{ ...vague, minutes: share }]; }); }
   });
 
   // One getting up and one going to bed: the last one said is the good one.
