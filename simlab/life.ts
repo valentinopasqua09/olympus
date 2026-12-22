@@ -19,7 +19,7 @@ export interface ExamResult { exam: SimExam; grade: number; toldOn: Day }
 export interface TrueDay {
   day: Day; index: number; tz: string; trip: SimTrip | null; school: boolean;
   wake: number; bed: number; sleepHours: number; blocks: TrueBlock[]; drinks: number;
-  mood: number; stress: number; motivation: number; trust: number; sick: boolean; injured: boolean;
+  mood: number; stress: number; motivation: number; trust: number; sick: boolean; injured: boolean; /** Where it hurts. */ hurts: string | null;
   sleepDebt: number; hormone: number; cardio: number; strength: number; money: MoneyMove[]; examsSat: ExamResult[];
 }
 /** What a coach (the app, or a rival) asks for the next day. */
@@ -306,7 +306,7 @@ export class Life {
     const mean = (m: Map<string, number>) => [...m.values()].reduce((s, x) => s + x, 0) / m.size;
     const truth: TrueDay = {
       day, index: i, tz: trip?.tz ?? HOME, trip, school: duties.some((d) => d.activity === 'class'), wake, bed: t, sleepHours, blocks, drinks,
-      mood: Math.round(clamp(3 + this.#mood * 2.4 + r.normal(0, 0.25), 1, 5)), stress: this.#stress, motivation: this.#motivation, trust: this.#trust, sick: body.sick > 0, injured: body.injury !== null,
+      mood: Math.round(clamp(3 + this.#mood * 2.4 + r.normal(0, 0.25), 1, 5)), stress: this.#stress, motivation: this.#motivation, trust: this.#trust, sick: body.sick > 0, injured: body.injury !== null, hurts: body.injury?.muscle ?? null,
       sleepDebt: body.sleepDebt, hormone: body.hormone, cardio: body.cardio, strength: mean(body.strength), money, examsSat,
     };
     this.history.push(truth);

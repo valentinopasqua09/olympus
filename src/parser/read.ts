@@ -135,6 +135,8 @@ const flat = (lexicon: Lexicon, all: string[], accents: boolean[], e: Entry, i: 
   return s;
 };
 
+/** "my shoulder IS STILL painful": the words between the place and the pain. */
+const feels = (between: readonly string[]): boolean => between.length <= 4 && between.every((x) => /^(is|are|was|were|s|still|really|so|very|too|bit|a|est|sont|etait|encore|tres|trop|super|un|peu|toujours|feels)$/.test(x));
 export function read(text: string, context: ReadingContext): Reading {
   const lexicon = lexiconFor(context), t = tokenize(text);
   for (const token of t) if (token.kind === 'word') { const good = lexicon.vocabulary.repair(token.w); if (good) { token.w = good; token.fixed = true; } }
@@ -215,7 +217,7 @@ export function read(text: string, context: ReadingContext): Reading {
     const gym = f.act?.sport === 'gym' || f.muscle || f.act?.id === 'sport:sport', linking = /^(on|in|of|de|en|sur|for|pour|du|d|with|avec|my|mes|mon|ma|a|at)$/.test(prep);
     if ((s.k === 'exercise' || s.k === 'muscle') && gym) return !['stop', 'then', 'me'].includes(l) || (s.k === 'exercise' && l === 'stop' && !timeBetween);
     if (isTag(s, 'company') || (s.k === 'act' && s.a === 'family' && /^(with|avec) /.test(a.words))) return (l === 'none' || l === 'and' || l === 'verb') && !f.has('wake', 'bed') && !g.facts.some((x) => x.f === 'grade' || x.f === 'money');
-    if (isTag(s, 'hurt') && g.senses.length > 0 && g.senses.every((x) => x.k === 'body')) return far <= 1;
+    if (isTag(s, 'hurt') && g.senses.length > 0 && g.senses.every((x) => x.k === 'body')) return far <= 1 || feels(w.slice(g.j, a.i));
     if (s.k === 'act' && s.a === 'business' && f.subject && linking && l === 'none') return true;
     if (g.facts.some((x) => x.f === 'grade')) return (s.k === 'subject' ? !f.subject : isTag(s, 'exam', 'got')) && ['none', 'verb'].includes(l) && far <= 4;
     if (g.facts.some((x) => x.f === 'money')) return (s.k === 'business' || s.k === 'part') && ['none', 'verb'].includes(l) && far <= 5 && !g.senses.some((x) => x.k === s.k);
@@ -391,7 +393,7 @@ export function read(text: string, context: ReadingContext): Reading {
       }
       if (done) { if (['media', 'other-use', 'person', 'little'].includes(s.t)) consume = -9; continue; }
     }
-    if (s?.k === 'body' || (s?.k === 'muscle' && last?.tags.has('hurt') && a.i - last.j <= 2 && link === 'none')) { if (last?.tags.has('hurt') && a.i - last.j <= 4) absorb(last, a); else if (isTag(next?.sense, 'hurt') && next!.i <= a.j + 1) { absorb(last = newGroup(a), a); } continue; }
+    if (s?.k === 'body' || (s?.k === 'muscle' && last?.tags.has('hurt') && a.i - last.j <= 2 && link === 'none')) { if (last?.tags.has('hurt') && a.i - last.j <= 4) absorb(last, a); else if (atoms.some((x) => isTag(x.sense, 'hurt') && x.i >= a.j && (x.i <= a.j + 1 || feels(w.slice(a.j, x.i))))) { absorb(last = newGroup(a), a); } continue; }
     if (!starts(a)) continue;
 
     // Between this word and the group before: is a time in the way?

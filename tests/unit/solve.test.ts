@@ -38,5 +38,11 @@ describe('the best day', () => {
     }
     expect(Math.min(...shares)).toBeGreaterThan(0.95); expect(shares.reduce((s, x) => s + x, 0) / 12).toBeGreaterThan(0.98); expect(slowest).toBeLessThan(300);
   });
+  it('three things at most, and an order still beats every proposal', () => {
+    const slots = Array.from({ length: 24 }, (_, i) => 540 + i * 15), task = (id: string, agent: Agent, top: number): Task => ({ id, agent, group: agent === 'life' ? 'life' : null, work: agent !== 'life', energy: 'medium', min: 30, max: 60, value: [[30, top * 0.7], [60, top]], fit: slots.map(() => 1) });
+    const p: Problem = { step: 15, slots, capacity: 600, most: {}, least: { life: 30 }, things: 3, tasks: [task('a', 'job', 90), task('b', 'job', 85), task('c', 'job', 80), task('d', 'job', 75), task('fun', 'life', 1)] }, { day } = solve(p), used = new Set([...day].filter((k) => k >= 0));
+    expect([...day].filter((k) => k === 4).length * 15).toBeGreaterThanOrEqual(30); expect(used.size).toBe(3);
+    expect([...solve({ ...p, least: {} }).day].includes(4)).toBe(false);
+  });
   it('uses more time when there is more to win', () => { const p = small('more', 12, 4); expect(solve({ ...p, capacity: 300 }).worth).toBeGreaterThanOrEqual(solve({ ...p, capacity: 30 }).worth - 1e-9); });
 });

@@ -94,7 +94,8 @@ function propose(world: World, conditions: readonly Condition[], seed: string): 
   }
   const general = world.all('planStep').filter((s) => s.business === null && !s.done).sort((x, y) => x.order - y.order || (x.key < y.key ? -1 : 1))[0];
   if (general) out.push({ id: `money/plan/${general.key}`, agent: 'money', title: general.title, tags: ['business', 'general'], minutes: { min: 15, ideal: 30, max: 60 }, value: [[15, 16], [30, 26], [60, 32]], energy: 'medium', confidence: known / 3, reason: { code: 'money/general', data: { step: general.title } }, what: { ...nothing, activity: 'business' } });
-  if (!active.length) { const idea = newIdeas(world, 1, `${seed}/${world.today}`)[0]; if (idea) out.push({ id: 'money/idea', agent: 'money', title: `New idea: ${idea.title}`, tags: ['business', 'idea'], minutes: { min: 15, ideal: 20, max: 45 }, value: [[15, 14], [20, 18], [45, 24]], energy: 'medium', confidence: 1 / 3, reason: { code: 'money/idea', data: { idea: idea.title, why: idea.why.text, channel: idea.channel } }, what: { ...nothing, activity: 'business' } }); }
+  // No business, or none that pays: one new idea to test.
+  if (active.every((b) => stopSignal(world, b))) { const idea = newIdeas(world, 1, `${seed}/${world.today}`)[0]; if (idea) out.push({ id: 'money/idea', agent: 'money', title: `New idea: ${idea.title}`, tags: ['business', 'idea'], minutes: { min: 15, ideal: 20, max: 45 }, value: [[15, 14], [20, 18], [45, 24]], energy: 'medium', confidence: 1 / 3, reason: { code: 'money/idea', data: { idea: idea.title, why: idea.why.text, channel: idea.channel } }, what: { ...nothing, activity: 'business' } }); }
   return obey(out, conditions, 'money', world.today);
 }
 function assess(world: World, period: Period, seed: string): AgentReport {

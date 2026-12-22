@@ -10,7 +10,7 @@ import { painful } from '../hercules/hercules.ts';
 import { fun, mood } from '../life/life.ts';
 import { stopSignal } from '../money/money.ts';
 import { minutesOf } from '../world.ts';
-import { shortNights } from './habits.ts';
+import { lastNight, shortNights } from './habits.ts';
 
 const make = (agent: Agent, kind: ConditionKind, params: Condition['params'], from: Day, until: Day, rank: Condition['rank'], code: string, data: Data, why: string): Condition => ({ agent, kind, params, from, until, rank, code, data, why });
 /** Yesterday I was ill or in distress, or I said I am ill: a light day. */
@@ -26,7 +26,7 @@ export function conditionsFor(world: World, day: Day = world.today): Condition[]
   const pain = painful(world);
   if (pain.words.length) {
     const last = world.days.filter((d) => d.pains.length && d.day <= day).at(-1)!.day, until = addDays(last, 7), first = world.days.find((d) => d.day >= addDays(last, -6) && d.pains.length)!.day;
-    if (until >= day) for (const m of pain.muscles) out.push(make('hercules', 'forbidTag', { tag: `muscle:${m}` }, first, until, 1, 'pain', { where: pain.words.join(', '), muscle: m }, `Pain: ${pain.words.join(', ')}. No ${m} until ${until}. See a doctor if it stays.`));
+    if (until >= day) for (const m of pain.muscles) out.push(make('hercules', 'forbidTag', { tag: `muscle:${m}` }, first, until, 1, 'pain', { where: pain.words.join(', '), muscle: m }, `Pain: ${pain.words.join(', ')}. No ${pain.muscles.join(', ')} until ${until}. See a doctor if it stays.`));
   }
   if (body.jump > 1.6 && body.weekLoad > 1200) out.push(make('hercules', 'maxMinutes', { minutes: 40 }, day, addDays(day, 1), 1, 'load-jump', { jump: body.jump.toFixed(1) }, `${body.jump.toFixed(1)} times your usual week of training. 40 min at most.`));
   // --- 2. sleep ---
@@ -35,7 +35,7 @@ export function conditionsFor(world: World, day: Day = world.today): Condition[]
     out.push(make('hercules', 'requireRest', {}, day, day, 2, 'short-nights', { nights }, `${plural(nights, 'short night')} in a row. Recovery only today.`));
     for (const a of ['job', 'money'] as const) out.push(make(a, 'blockedWindow', { start: 21 * 60, end: 28 * 60 }, day, day, 2, 'short-nights/evening', { nights }, `${plural(nights, 'short night')} in a row. No work after 21:00.`));
   }
-  const slept = world.sleep(day);
+  const slept = lastNight(world, day);
   if (nights === 1 && slept !== null && slept < 6) for (const a of ['job', 'money'] as const) out.push(make(a, 'blockedWindow', { start: 22 * 60, end: 28 * 60 }, day, day, 2, 'short-night/evening', { hours: slept.toFixed(1) }, `${slept.toFixed(1)} h of sleep. No work after 22:00.`));
   // --- 3. exams ---
   const next = world.exams.filter((e) => e.day > day && e.grade === null && daysBetween(day, e.day) <= 5)[0];

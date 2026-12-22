@@ -75,6 +75,18 @@ describe('the plan', () => {
     const things = (minutes: number) => { const d = student(); for (let i = 1; i <= 21; i++) { d.put('plan', ago(i), { ...plan, day: ago(i) }).told(ago(i)); if (minutes) d.block(ago(i), 'study', 800, { subject: 'maths', minutes }); } return planOf(d.world()).blocks.filter((b) => !b.rest).length; };
     expect(thingsFor(null)).toBe(7); expect(thingsFor(1)).toBe(7); expect(thingsFor(0)).toBe(3); expect(things(120)).toBeGreaterThan(3); expect(thingsFor(0.5)).toBe(5);
   });
+  it('three things at most, and still the free time that Zeus ordered', () => {
+    const d = new Desk().usual(0).put('business', 'shop', { title: 'Tutoring', type: 'service', status: 'active', budget: 5000 }); for (const [k, subject] of (['maths', 'physics', 'chemistry', 'cs'] as const).entries()) d.put('exam', subject, { subject, title: 'Test', day: addDays(TODAY, 4 + k), start: 600 });
+    for (let i = 1; i <= 21; i++) d.told(ago(i)).put('plan', ago(i), { day: ago(i), madeAt: 0, blocks: [{ start: 1000, end: 1090, agent: 'job', title: 'Maths', activity: 'study', subject: 'maths', sport: null, business: null, part: null, action: '', concepts: [], weight: 10, rest: false }], advice: [], conditions: [], bed: 1380, light: false });
+    const w = d.world(), p = planOf(w), order = conditionsFor(w, TODAY).find((c) => c.agent === 'life' && c.kind === 'minMinutes')!; expect(order).toBeDefined();
+    expect(p.blocks.filter((b) => !b.rest).length).toBeLessThanOrEqual(3); expect(p.blocks.filter((b) => b.agent === 'life').reduce((x, b) => x + b.end - b.start, 0)).toBeGreaterThanOrEqual(order.params.minutes! - 5);
+  });
+  it('short nights: seen the evening before, when the coming night is still unknown', () => {
+    // Two nights of 5 hours, told. Tomorrow is planned tonight: rest, no late work, earlier to bed.
+    const tired = (hours: number, nights: number) => { const d = student(); for (let i = 0; i <= nights; i++) d.told(ago(i), { wake: 450, bed: i === 0 ? 1380 : 450 + 1440 - hours * 60 }); return d.world(23 * 60); }, eve = addDays(TODAY, 1), codes = (w: World) => conditionsFor(w, eve).map((c) => c.code);
+    expect(codes(tired(5, 2))).toEqual(expect.arrayContaining(['short-nights', 'short-nights/evening'])); expect(codes(tired(5, 1))).toContain('short-night/evening'); expect(codes(tired(8, 2)).filter((c) => c.startsWith('short'))).toEqual([]);
+    expect(bedtime(tired(5, 2), eve).bed).toBeLessThan(bedtime(tired(8, 2), eve).bed);
+  });
   it('the word of the evening is kept, until something changes', () => {
     const d = student(), eve = addDays(TODAY, 1), night = d.world(300, eve), given = planDay(night, eve, 's'); d.put('plan', eve, given.fields);
     expect(morningPlan(d.world(450, eve), eve, 's')).toBeNull(); d.put('fixedEvent', 'new', { day: eve, start: 600, end: 700, title: 'Doctor' }); expect(morningPlan(d.world(450, eve), eve, 's')).not.toBeNull();

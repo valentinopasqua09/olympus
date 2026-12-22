@@ -3,11 +3,11 @@ import type { Activity, Subject } from '../../src/core/model/kinds.ts';
 import type { ExamResult, TrueBlock, TrueDay } from '../life.ts';
 import type { Person } from '../people.ts';
 import { clamp, type Rng } from '../rng.ts';
-import { BUSINESS_DETAILS, COUNT_WORDS, DRINKS, FILLERS, FIXES, LINKS, MISHEARD, MOODS, NOTHING_SAID, PHRASES, SPORT_NAMES, SUBJECT_NAMES, THINGS_FR, TRAPS, type Lang } from './phrases.ts';
+import { BUSINESS_DETAILS, COUNT_WORDS, DRINKS, FILLERS, FIXES, LINKS, MISHEARD, MOODS, NOTHING_SAID, PAINS, PHRASES, SPORT_NAMES, SUBJECT_NAMES, THINGS_FR, TRAPS, type Lang } from './phrases.ts';
 
 /** What the person meant. Missing = not said, so the app must ask or leave it empty, never invent it. */
 export interface Claim {
-  about: 'today' | 'tomorrow'; what: Activity | 'wake' | 'bed' | 'drinks' | 'grade' | 'money' | 'mood' | 'sick';
+  about: 'today' | 'tomorrow'; what: Activity | 'wake' | 'bed' | 'drinks' | 'grade' | 'money' | 'mood' | 'sick' | 'pain';
   start?: number; end?: number; minutes?: number; vague?: boolean; value?: number;
   subject?: Subject; sport?: string; title?: string; details?: Record<string, string>; lie?: boolean;
   /** When it really happened. Truth, only for scoring. */
@@ -142,6 +142,9 @@ export function speak(person: Person, today: TrueDay, results: readonly ExamResu
   });
   if (r.chance(0.35 + 0.3 * talk)) say(9999, (l) => ({ words: r.pick(MOODS[l][today.mood - 1]!), claims: [{ about: 'today', what: 'mood', value: today.mood }] }));
   if (today.sick && r.chance(0.8)) say(1, (l) => ({ words: l === 'fr' ? r.pick(['je suis malade', "j'ai de la fièvre"]) : r.pick(['i am sick', 'got a fever']), claims: [{ about: 'today', what: 'sick' }] }));
+  // Drawn apart, so that the other words of the day stay the same.
+  const pain = today.hurts ? PAINS[today.hurts] : undefined, q = rng.fork(`pain/${today.day}`);
+  if (pain && q.chance(0.4)) { const l: Lang = q.chance(person.french) ? 'fr' : 'en'; pieces.push({ words: l === 'fr' ? q.pick([`j'ai mal ${pain[2]}`, `encore mal ${pain[2]}`]) : q.pick([`my ${pain[1]} hurts`, `my ${pain[1]} is painful`, `my ${pain[1]} still hurts`]), claims: [{ about: 'today', what: 'pain', title: pain[0] }], order: q.int(500, 1500) }); used.add(l); }
   const clean = today.drinks === 0 && !today.blocks.some((b) => SLIPS.includes(b.activity));
   if (r.chance(clean ? 0.3 : 0.14)) say(r.int(700, 1500), (l) => {
     // A true denial only: never "zero tiktok" on a day with tiktok.

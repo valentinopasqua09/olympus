@@ -7,16 +7,16 @@ export interface ReadingScore {
   /** |start understood - real start|, in minutes, for every activity found, guessed or said. */
   startErrors: number[]; /** Same, for the length I said. */ lengthErrors: number[];
   slipsSaid: number; slipsFound: number; falseSlips: number; slipQuestions: number; trapTexts: number; falseSlipsOnTraps: number;
-  facts: Record<'wake' | 'bed' | 'drinks' | 'grade' | 'money' | 'mood' | 'sick', { said: number; right: number; invented: number }>;
+  facts: Record<'wake' | 'bed' | 'drinks' | 'grade' | 'money' | 'mood' | 'sick' | 'pain', { said: number; right: number; invented: number }>;
   questions: number; unknown: number; mistakes: string[];
 }
 const SLIPS = new Set(['scrolling', 'video-games', 'masturbation']);
 const fact = () => ({ said: 0, right: 0, invented: 0 });
 export const emptyScore = (): ReadingScore => ({
   texts: 0, found: 0, missed: 0, invented: 0, startErrors: [], lengthErrors: [], slipsSaid: 0, slipsFound: 0, falseSlips: 0, slipQuestions: 0, trapTexts: 0, falseSlipsOnTraps: 0,
-  facts: { wake: fact(), bed: fact(), drinks: fact(), grade: fact(), money: fact(), mood: fact(), sick: fact() }, questions: 0, unknown: 0, mistakes: [],
+  facts: { wake: fact(), bed: fact(), drinks: fact(), grade: fact(), money: fact(), mood: fact(), sick: fact(), pain: fact() }, questions: 0, unknown: 0, mistakes: [],
 });
-const FACTS = new Set(['wake', 'bed', 'drinks', 'grade', 'money', 'mood', 'sick']);
+const FACTS = new Set(['wake', 'bed', 'drinks', 'grade', 'money', 'mood', 'sick', 'pain']);
 const label = (c: { what?: string; activity?: string; subject?: string | null; sport?: string | null }) => [c.what ?? c.activity, c.subject, c.sport].filter(Boolean).join(':');
 
 export function scoreText(s: ReadingScore, said: Said, got: Understood): void {
@@ -61,6 +61,7 @@ export function scoreText(s: ReadingScore, said: Said, got: Understood): void {
   check('grade', of('grade').map((c) => `${c.subject} ${c.value}`), got.grades.map((g) => `${g.subject} ${g.value}`));
   check('money', of('money').map((c) => c.value), got.money.map((m) => (m.type === 'revenue' ? m.cents : -m.cents)));
   check('sick', of('sick').map(() => true), got.sick ? [true] : []);
+  check('pain', of('pain').map((c) => c.title), [...got.pains]);
   if (mistakes.length) s.mistakes.push(`${said.day} | ${mistakes.join(' ; ')}\n    ${said.text}`);
 }
 export const median = (l: readonly number[]): number => (l.length ? [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)]! : NaN);

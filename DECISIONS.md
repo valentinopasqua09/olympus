@@ -85,6 +85,10 @@ Format: choice / reason / rejected alternative.
 - **D57 "After 20 logs in a subject"** (work time) means 20 times I told study in that subject. Rejected: 20 finished homeworks, which few people reach in a year.
 - **D58 A shorter list for who does not follow it:** 3 things a day when nothing is done, 7 when all is done. Measured on training lives: gain 0.27 to 0.29. The minutes already followed what I do (D52).
 - **D59 The month's verdict** may say "change nothing" only with an average of 10 or more that does not fall. With low grades it names the one habit that costs the most.
+- **D60 The last night I told counts:** in the evening, the coming night is not known yet. Zeus used to stop there, so his orders after short nights never came. Found by listing the orders that never appear in twelve whole lives (12 x 240 days).
+- **D61 An order weighs more than any proposal** in the planner, so a short list (D58) never pushes out the free time that Zeus ordered.
+- **D62 Tired muscles are not an injury:** "courbatures" gives no order. A place that hurts forbids its muscles for 7 days and names a doctor. The injured virtual people now say it, 40% of the days. An assumption.
+- **D63 No business that pays:** one new idea a day at most, next to "change one thing, or stop".
 
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/

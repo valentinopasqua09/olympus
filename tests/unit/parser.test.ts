@@ -43,6 +43,11 @@ describe('traps', () => {
     for (const text of ['the whole day was wasted', 'my morning was wasted', 'the math exam was wasted time', 'two hours got wasted', 'wasted my evening', 'my day was completely wasted', 'I totally wasted my morning']) { expect(tell(text).slips, text).toEqual({}); expect(asksSlip(tell(text)), text).toBe(false); }
     for (const text of ['I was wasted', 'we got wasted at the party', 'I was completely wasted', 'I was so wasted', 'got totally wasted with the guys']) expect(tell(text).slips, text).toEqual({ alcohol: 1 });
   });
+  it('where it hurts, whatever the order of the words', () => {
+    for (const t of ['my shoulder hurts', 'my shoulder is painful', 'gym 1h, my shoulder is still painful, then maths', "gym 1h, encore mal à l'épaule, maths", 'mon épaule est encore douloureuse']) expect(tell(t).pains, t).toEqual(['shoulder']);
+    // Tired muscles after training are not an injury, and an exercise can be painful too.
+    for (const t of ["j'ai des courbatures aux jambes", 'a painful maths exercise', 'gym 1h shoulder day']) expect(tell(t).pains, t).toEqual([]);
+  });
   it('what I did for a business during its hours is not a second activity', () => {
     const mine: ReadingContext = { ...CONTEXT, businesses: [{ id: 'b1', title: 'phone cases' }] };
     for (const [text, action] of [['worked on phone cases from 10 to 12, did the orders', 'selling'], ["j'ai avancé sur phone cases de 10h à 12h, livré", 'selling'], ['worked on phone cases from 10 to 12, gave out flyers', 'flyers'], ['worked on phone cases from 10 to 12, posted about it on insta', 'social post']] as const) { const b = tell(text, mine).blocks; expect(b.map((x) => x.activity), text).toEqual(['business']); expect(b[0]!.business, text).toBe('b1'); expect(b[0]!.action, text).toContain(action); expect(tell(text, mine).slips, text).toEqual({}); }

@@ -14,7 +14,7 @@ export interface Problem {
 }
 export type Day = Int8Array;
 /** Tuned on training lives only. */
-export const RULES = { over: 0.9, /** Beyond this many minutes too much, it is out of the question. */ slack: 30, wild: 6, things: 7, least: 3, split: 3, run: 90, pause: 120, tired: 0.12, high: 0.5, medium: 0.3, low: 0.12, longest: 90 };
+export const RULES = { over: 0.9, /** Beyond this many minutes too much, it is out of the question. */ slack: 30, wild: 6, things: 7, /** An order "at least so many minutes" is worth more than any proposal. */ least: 40, split: 3, run: 90, pause: 120, tired: 0.12, high: 0.5, medium: 0.3, low: 0.12, longest: 90 };
 
 export function valueOf(value: Task['value'], minutes: number): number {
   let m0 = 0, v0 = 0;

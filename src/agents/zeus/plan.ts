@@ -104,7 +104,7 @@ export function planDay(world: World, day: Day, seed: string, options: { from?: 
     return { start: from, end: from + minutes, agent: p.agent, title: p.title, activity: p.what.activity, subject: p.what.subject, sport: p.what.sport, business: p.what.business, part: p.what.part, action: p.what.action, concepts: p.what.concepts, weight: Math.round(((valueAt(p, all) * minutes) / all) * 100) / 100, rest: p.what.rest };
   });
   // Advice: the few things that count the most today, one line each.
-  const ranked = [...totals].map(([id, minutes]) => ({ p: byId.get(id)!, minutes, v: valueAt(byId.get(id)!, minutes) * world.weights[byId.get(id)!.agent] })).filter((x) => !x.p.what.rest).sort((a, b) => b.v - a.v || (a.p.id < b.p.id ? -1 : 1)).slice(0, 4);
+  const ranked = [...totals].map(([id, minutes]) => ({ p: byId.get(id)!, minutes, v: valueAt(byId.get(id)!, minutes) * world.weights[byId.get(id)!.agent] })).filter((x) => !x.p.what.rest || x.p.agent === 'hercules').sort((a, b) => b.v - a.v || (a.p.id < b.p.id ? -1 : 1)).slice(0, 4);
   const advice = ranked.map(({ p, minutes, v }): FieldsOf<'plan'>['advice'][number] => ({ agent: p.agent, title: p.title, priority: clamp(Math.round((5 * v) / ranked[0]!.v), 1, 5), activity: p.what.activity, subject: p.what.subject, sport: p.what.sport, minutes, code: p.reason.code, data: p.reason.data }));
   return {
     busy, proposals, conditions, worth: best.worth, capacity: problem.capacity,

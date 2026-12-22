@@ -26,7 +26,7 @@ const RULES_TEXT = [
 export const RULES = RULES_TEXT.map((text, i) => ({ id: i + 1, text }));
 const ASSETS = /\b(bitcoin|btc|crypto|ethereum|stocks?|shares?|etf|s&p|nasdaq|cac ?40|tesla|apple stock|gold|binance|coinbase|robinhood|trade republic|boursorama|livret|assurance[- ]vie|pea|bonds?|forex|nft)\b/i;
 /** "1 sessions", ". lower case". */
-const CLUMSY = /\b1 (sessions|things|days|weeks|months|hours|minutes|nights|tasks|subjects|sales|times)\b|[.!?] [a-z]/;
+const CLUMSY = /(?<![\d.,])1 (sessions|things|days|weeks|months|hours|minutes|nights|tasks|subjects|sales|times)\b|[.!?] [a-z]/;
 const PRAISE = /\b(well done|bravo|great day|excellent|perfect|the whole plan|everything planned is done|all of it|congrat|proud|amazing)\b/i;
 const WORK = new Set(['study', 'anki', 'business', 'sport']);
 const FUN = new Set(['hobby', 'social', 'family']);

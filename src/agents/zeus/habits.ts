@@ -76,6 +76,8 @@ export function bedtime(world: World, day: Day): { bed: number; why: 'target' | 
   if (nights >= 2) { bed -= 30; why = 'debt'; }
   return { bed: Math.max(bed, 20 * 60 + 30, up + 1440 - 10 * 60), why };
 }
-/** Short nights in a row, ending today. */
+/** The last night I told. In the evening, the coming night is not known yet: the one before counts. */
+export const lastNight = (world: World, day: Day): number | null => world.sleep(day) ?? world.sleep(addDays(day, -1));
+/** Short nights in a row, ending with the last one I told. */
 export const SHORT = 6.5;
-export function shortNights(world: World, day: Day): number { let n = 0; for (let i = 0; i < 7; i++) { const h = world.sleep(addDays(day, -i)); if (h === null || h >= SHORT) break; n++; } return n; }
+export function shortNights(world: World, day: Day): number { let n = 0; for (let i = world.sleep(day) === null ? 1 : 0; i < 8; i++) { const h = world.sleep(addDays(day, -i)); if (h === null || h >= SHORT) break; n++; } return n; }

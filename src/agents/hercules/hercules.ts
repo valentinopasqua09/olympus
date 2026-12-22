@@ -19,7 +19,7 @@ export function mySports(world: World): string[] {
   const often = [...done].filter(([, n]) => n >= 2).map(([s]) => s).sort();
   return often.length ? often : ['calisthenics', 'running'];
 }
-export interface Option { sport: string; session: string | null; name: string; muscles: Partial<Map12>; cardio: number; effort: number; usual: number; gain: number; fresh: number; targets: Muscle[] }
+export interface Option { sport: string; session: string | null; name: string; muscles: Partial<Map12>; cardio: number; effort: number; usual: number; gain: number; /** The heart gains more than the muscles. */ heart: boolean; fresh: number; targets: Muscle[] }
 const weighted = (muscles: Partial<Map12>, f: (m: Muscle) => number): number => { let s = 0, w = 0; for (const m of MUSCLES) { const x = muscles[m] ?? 0; s += x * f(m); w += x; } return w ? s / w : 0; };
 
 /** Every session possible today, the most useful first. */
@@ -32,7 +32,7 @@ export function options(world: World): Option[] {
     for (const [session, muscles] of kinds) {
       const fresh = weighted(muscles, (m) => body.fresh[m]), size = MUSCLES.reduce((a, m) => a + (muscles[m] ?? 0), 0) / 4, cardio = s.qualities.cardio;
       const build = weighted(muscles, need) * Math.min(1, size) * Math.max(0.2, s.qualities.strength), gain = (0.9 * build + HERCULES.heart * heart * cardio) * (0.25 + 0.75 * fresh);
-      out.push({ sport, session, name: session && sport === 'gym' ? `Gym, ${session}` : session ? `${s.name}, ${session}` : s.name, muscles, cardio, effort: s.effort, usual, gain, fresh, targets: [...MUSCLES].filter((m) => (muscles[m] ?? 0) >= 0.55).sort((a, b) => (muscles[b] ?? 0) * need(b) - (muscles[a] ?? 0) * need(a)).slice(0, 3) });
+      out.push({ heart: HERCULES.heart * heart * cardio > 0.9 * build, sport, session, name: session && sport === 'gym' ? `Gym, ${session}` : session ? `${s.name}, ${session}` : s.name, muscles, cardio, effort: s.effort, usual, gain, fresh, targets: [...MUSCLES].filter((m) => (muscles[m] ?? 0) >= 0.55).sort((a, b) => (muscles[b] ?? 0) * need(b) - (muscles[a] ?? 0) * need(a)).slice(0, 3) });
     }
   }
   return out.sort((a, b) => b.gain - a.gain || (a.name < b.name ? -1 : 1));
@@ -57,7 +57,7 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
     out.push({
       id: `hercules/${o.sport}${o.session ? `/${o.session}` : ''}`, agent: 'hercules', title: o.name, tags: tagsOf(o), minutes: { min: least, ideal, max: Math.round(Math.max(ideal, most) / 5) * 5 },
       value: concave([[least, top * HERCULES.short], [ideal, top], [Math.max(ideal + 5, most), top * HERCULES.long]]), energy: o.effort >= 6 ? 'high' : 'medium', confidence: known / 3,
-      reason: { code: body.count7 === 0 ? 'hercules/none' : o.targets.length ? 'hercules/muscles' : 'hercules/heart', data: { sport: o.name, muscles: o.targets.join(', ') || 'heart', days: plural(Math.min(28, Math.max(1, ...o.targets.map((m) => (body.since[m] === 99 ? 28 : body.since[m])))), 'day'), sessions: body.count7, readiness: body.readiness } },
+      reason: { code: body.count7 === 0 ? 'hercules/none' : o.targets.length && !o.heart ? 'hercules/muscles' : 'hercules/heart', data: { sport: o.name, muscles: o.targets.join(', ') || 'heart', days: plural(Math.min(28, Math.max(1, ...o.targets.map((m) => (body.since[m] === 99 ? 28 : body.since[m])))), 'day'), sessions: body.count7, readiness: body.readiness } },
       what: { ...nothing, activity: 'sport', sport: o.sport, action: o.session ?? '' },
     });
   }

@@ -8,7 +8,7 @@ export const LINES = {
   'job/programme': ['{subject}: no exam in sight. Keep the thread. {usual} a day now.', 'A little {subject} today. You do {usual} a day.', '{subject} grows cold. Now {usual} a day.'],
   'job/again': ['{subject}: nothing these last days. Start again, small.', 'Back to {subject}. It has been silent.', '{subject} has waited for days. Open it.'],
   'job/exam-start': ['{subject} exam in {days}. {left} of work, not started.', '{subject}: {days} left, {left} to do. Begin today.', 'Start {subject}. {left} of work, {days}.'],
-  'job/task': ['{task}: {left} left, due in {days}.', 'Finish {task}. {left}. {days} left.', '{subject} homework in {days}: {left} of work.'],
+  'job/task': ['{subject}, {task}: {left} left, due in {days}.', 'Finish {task} for {subject}. {left}. {days} left.', '{subject} homework in {days}: {left} of work.'],
   'job/anki': ['{subject} cards: {forgotten} is fading. 15 minutes.', '{forgotten} of {subject} is slipping away. Cards.', 'Hold what you know: {subject} cards. {forgotten} at risk.'],
   'hercules/none': ['No training in 7 days. {sport}.', '7 days without sport. Today: {sport}.', 'The body waited 7 days. {sport}.'],
   'hercules/muscles': ['{sport}. {muscles}: {days} without work.', '{muscles}: ready again. {sport}.', '{sport} today: {muscles}. {sessions} sessions so far this week.', 'Ready at {readiness}%. {sport}: {muscles}.'],
@@ -55,7 +55,7 @@ const hash = (s: string): number => { let h = 7; for (let i = 0; i < s.length; i
 export function say(code: string, data: Data, day: Day): string {
   const all: readonly string[] | undefined = LINES[code as Code]; if (!all) return '';
   const line = all[(((daysBetween('2020-01-01', day) + hash(`${code}/${data.subject ?? data.business ?? ''}`)) % all.length) + all.length) % all.length]!;
-  const text = line.replace(/\{(\w+)\}/g, (_, k: string) => String(data[k] ?? '')).replace(/\s+([.,:])/g, '$1').replace(/([.:])\s*\1/g, '$1').replace(/\b1 (session|thing|day|week|night|hour|minute|time)s\b/g, '1 $1').trim();
+  const text = line.replace(/\{(\w+)\}/g, (_, k: string) => String(data[k] ?? '')).replace(/\s+([.,:])/g, '$1').replace(/([.:])\s*\1/g, '$1').replace(/(?<![\d.,])1 (session|thing|day|week|night|hour|minute|time)s\b/g, '1 $1').trim();
   return text ? text[0]!.toUpperCase() + text.slice(1).replace(/([.!?] )([a-zà-ÿ])/g, (_, end: string, letter: string) => end + letter.toUpperCase()) : '';
 }
 /** When I write that I am not well at all. No grade, no order. */
