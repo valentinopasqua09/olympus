@@ -1,6 +1,6 @@
 // Real Safari in an iPhone simulator (GitHub macOS runner). Needs `npm run build` first.
 // Loads the app, stops the server, reopens the app: it must still work.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -9,6 +9,7 @@ const DRIVER = 'http://localhost:4799';
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(DRIVER + path, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(path === '/session' ? 300_000 : 60_000) });
+  if (path === '/session') console.log('session answered after', Math.round(performance.now() / 1000), 's');
   const { value } = await r.json() as { value: T & { error?: string; message?: string } };
   if (value?.error) throw new Error(`${value.error}: ${value.message}`);
   return value;
@@ -63,6 +64,8 @@ try {
 } catch (e) {
   console.error(e);
   process.exitCode = 1;
+  // Shows what was on the simulator when it failed.
+  try { execFileSync('xcrun', ['simctl', 'io', process.env.IOS_UDID ?? 'booted', 'screenshot', 'ios.png'], { timeout: 30_000 }); } catch { console.log('no screenshot'); }
 } finally {
   if (session) await call('DELETE', session).catch(() => undefined);
   server.kill('SIGKILL');
