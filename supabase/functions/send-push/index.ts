@@ -1,18 +1,24 @@
 // Called every minute by the database. Sends the notifications that are due.
 // It cannot read them: the text is encrypted on the owner's device.
-import { createClient } from 'jsr:@supabase/supabase-js@2';
 import {
   createVapid, encryptPayload, isPushService, vapidHeader, type Subscription, type Vapid,
 } from './webpush.ts';
 
 interface Due { id: string; space_id: string; body: string; subs: (Subscription & { device_id: string })[] }
 
-const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+// Supabase gives the function a private server key, in the new format or the old one.
+const keys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}') as Record<string, string>;
+const serverKey = keys.default ?? Object.values(keys)[0] ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+const headers: Record<string, string> = { apikey: serverKey, 'Content-Type': 'application/json' };
+if (serverKey.startsWith('eyJ')) headers.Authorization = `Bearer ${serverKey}`;
 
 async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await db.rpc(name, args);
-  if (error) throw new Error(`${name}: ${error.message}`);
-  return data as T;
+  const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/${name}`, {
+    method: 'POST', headers, body: JSON.stringify(args),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${name}: ${response.status}`);
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 Deno.serve(async (request) => {
