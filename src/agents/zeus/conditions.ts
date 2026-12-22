@@ -36,7 +36,7 @@ export function conditionsFor(world: World, day: Day = world.today): Condition[]
     for (const a of ['job', 'money'] as const) out.push(make(a, 'blockedWindow', { start: 21 * 60, end: 28 * 60 }, day, day, 2, 'short-nights/evening', { nights }, `${plural(nights, 'short night')} in a row. No work after 21:00.`));
   }
   const slept = lastNight(world, day);
-  if (nights === 1 && slept !== null && slept < 6) for (const a of ['job', 'money'] as const) out.push(make(a, 'blockedWindow', { start: 22 * 60, end: 28 * 60 }, day, day, 2, 'short-night/evening', { hours: slept.toFixed(1) }, `${slept.toFixed(1)} h of sleep. No work after 22:00.`));
+  if (nights === 1 && slept !== null && slept < 6) for (const a of ['job', 'money', 'hercules'] as const) out.push(make(a, 'blockedWindow', { start: 22 * 60, end: 28 * 60 }, day, day, 2, 'short-night/evening', { hours: slept.toFixed(1) }, `${slept.toFixed(1)} h of sleep. No work and no sport after 22:00.`));
   // --- 3. exams ---
   const next = world.exams.filter((e) => e.day > day && e.grade === null && daysBetween(day, e.day) <= 5)[0];
   if (next) {

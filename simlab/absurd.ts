@@ -84,7 +84,7 @@ export class Critic {
     let run = 0, end = -1; for (const b of work) { run = b.start - end < 5 ? run + b.end - b.start : b.end - b.start; end = b.end; if (b.activity !== 'sport') c(47, run <= 120 || b.end - b.start > 60, () => `${run} min until ${at(end)}`); }
     c(48, !(sports.length && sports[0]!.end - sports[0]!.start >= 35 && [1, 2, 3, 4, 5, 6].every((i) => hard(addDays(day, -i)).length)), () => 'seven in a row');
     c(51, blocks.length <= 8, () => `${blocks.length} things`);
-    const nights = past.slice(-1).filter((d) => d.sleepHours < 6).length; if (nights && yesterday?.bed !== null) c(53, work.every((b) => b.start < 1320), () => 'late work after a short night');
+    const down = facts(addDays(day, -2))?.bed, up = yesterday?.wake; if (typeof up === 'number' && typeof down === 'number' && up + 1440 - down < 360) c(53, work.every((b) => b.start < 1320), () => 'late work after a short night');
     const normal = !plan.light && !events.length && !away && today.length === 0 && past.length > 3; if (normal) c(54, blocks.length > 0, () => 'an empty day');
     for (const s of said.filter((x) => x.code === 'money/stop')) c(56, rows(state, 'business').some((b) => s.text.includes(b.title)), () => s.text);
     if (this.#order?.day === addDays(day, -1) && this.#order.text && !plan.light) { const o = this.#order.text; c(35, !blocks.length || plan.changed.length > 5 || /rest|recover|bed|sleep|lights/i.test(o) || blocks.some((b) => o.includes(b.title)), () => `${o} / ${blocks.map((b) => b.title).join(', ')}`); }

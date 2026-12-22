@@ -89,6 +89,8 @@ Format: choice / reason / rejected alternative.
 - **D61 An order weighs more than any proposal** in the planner, so a short list (D58) never pushes out the free time that Zeus ordered.
 - **D62 Tired muscles are not an injury:** "courbatures" gives no order. A place that hurts forbids its muscles for 7 days and names a doctor. The injured virtual people now say it, 40% of the days. An assumption.
 - **D63 No business that pays:** one new idea a day at most, next to "change one thing, or stop".
+- **D64 A rule of the critic corrected (53, late work after a short night):** it now reads the night I told, not the hidden one. It judged Zeus on a night nobody had told him about. The corrected rule caught at once a gym session at 22:00 after 5.5 h of sleep: the order now covers sport too.
+- **D65 A lower ceiling for the day:** 1.45 times what I usually manage (was 1.6), and 180 minutes while fewer than 5 days are told (was 540). The usual is read on the last 28 told days within 90 days, so people who write rarely are covered too. Rejected: keeping 1.6, the critic found days at twice the usual.
 
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/

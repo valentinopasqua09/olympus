@@ -32,7 +32,7 @@ interface Saved { group: string; seeds: number; days: number; score: Score }
 const saved = existsSync('.cache/score.json') ? (JSON.parse(readFileSync('.cache/score.json', 'utf8')) as Saved) : null, z = saved && saved.group === group ? saved.score : null;
 const pc = (x: number) => `${Math.round(x * 100)}%`, vs = (w: 'none' | 'equal' | 'deadline' | 'dice') => { const v = z!.versus[w]!; return `${v.mean >= 0 ? '+' : ''}${v.mean.toFixed(2)} (95%: ${v.low.toFixed(2)} to ${v.high.toFixed(2)})`; };
 const worst = z ? { sleep: Math.min(0, ...z.harmed.map((h) => h.sleep)), mood: Math.min(0, ...z.harmed.map((h) => h.mood)) } : { sleep: 0, mood: 0 };
-const ZEUS = !z ? ['Fair grade', 'Predicts exam grades', 'Estimates work time', 'Chooses the right subject', 'Zeus is useful', 'Nobody harmed', 'No absurd advice', 'Orders obeyed'].map((x) => `⚪ ${x}`) : [
+const ZEUS = !z ? ['Fair grade', 'Predicts exam grades', 'Estimates work time', 'Chooses the right subject', 'Zeus is useful', 'Nobody harmed', 'No absurd advice', 'Notifications', 'Orders obeyed'].map((x) => `⚪ ${x}`) : [
   `${mark(z.fair >= 0.8)} Fair grade: ${z.fair.toFixed(2)} rank correlation with the true day (target 0.80), ${z.days.toLocaleString('en')} days`,
   `${mark(z.exams.inside >= 0.7 && z.exams.inside <= 0.9)} Exam range holds the real grade ${pc(z.exams.inside)} of the time (target 70–90%), wrong by ${z.exams.error.toFixed(1)} points (median)`,
   `${mark(z.work.error <= 0.25)} Work time wrong by ${pc(z.work.error)} after 20 logs in a subject (target 25%), by ${pc(z.work.early)} before`,
@@ -43,6 +43,7 @@ const ZEUS = !z ? ['Fair grade', 'Predicts exam grades', 'Estimates work time', 
   ...(z.versus.dice ? [`${mark(z.versus.dice.bodyLow > 0)} Hercules against a random training plan of the same length: body ${z.versus.dice.body >= 0 ? '+' : ''}${z.versus.dice.body.toFixed(1)} out of 100, ${z.versus.dice.hurt.toFixed(1)} injured days more a year`] : []),
   `${mark(worst.sleep >= -0.1 && worst.mood >= -0.1)} Nobody harmed: worst person ${worst.sleep.toFixed(2)} h of sleep, ${worst.mood.toFixed(2)} of mood`,
   `${mark(z.faults.length === 0)} Absurd advice: ${z.faults.length} in ${z.checks.toLocaleString('en')} checks`,
+  `${mark(!z.faults.some((f) => f.rule >= 39 && f.rule <= 44))} Notifications: at most 4 a day, none while asleep or in class, none about something already done`,
   `${mark(z.broken.length === 0)} Orders of Zeus not followed: ${z.broken.length} of ${z.orders.toLocaleString('en')}`,
 ];
 writeFileSync('SIM_REPORT.md', `# SimLab report

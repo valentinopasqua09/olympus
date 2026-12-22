@@ -84,7 +84,7 @@ describe('the plan', () => {
   it('short nights: seen the evening before, when the coming night is still unknown', () => {
     // Two nights of 5 hours, told. Tomorrow is planned tonight: rest, no late work, earlier to bed.
     const tired = (hours: number, nights: number) => { const d = student(); for (let i = 0; i <= nights; i++) d.told(ago(i), { wake: 450, bed: i === 0 ? 1380 : 450 + 1440 - hours * 60 }); return d.world(23 * 60); }, eve = addDays(TODAY, 1), codes = (w: World) => conditionsFor(w, eve).map((c) => c.code);
-    expect(codes(tired(5, 2))).toEqual(expect.arrayContaining(['short-nights', 'short-nights/evening'])); expect(codes(tired(5, 1))).toContain('short-night/evening'); expect(codes(tired(8, 2)).filter((c) => c.startsWith('short'))).toEqual([]);
+    expect(codes(tired(5, 2))).toEqual(expect.arrayContaining(['short-nights', 'short-nights/evening'])); expect(conditionsFor(tired(5, 1), eve).filter((c) => c.code === 'short-night/evening').map((c) => c.agent).sort()).toEqual(['hercules', 'job', 'money']); expect(codes(tired(8, 2)).filter((c) => c.startsWith('short'))).toEqual([]);
     expect(bedtime(tired(5, 2), eve).bed).toBeLessThan(bedtime(tired(8, 2), eve).bed);
   });
   it('the word of the evening is kept, until something changes', () => {
