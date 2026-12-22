@@ -8,6 +8,6 @@
     "noImplicitOverride": true, "verbatimModuleSyntax": true, "isolatedModules": true,
     "allowImportingTsExtensions": true, "skipLibCheck": true, "noEmit": true
   },
-  "include": ["src", "tests", "scripts", "*.config.ts", "supabase/functions/send-push/webpush.ts"],
+  "include": ["src", "simlab", "tests", "scripts", "*.config.ts", "supabase/functions/send-push/webpush.ts"],
   "exclude": ["src/sw.ts"]
 }

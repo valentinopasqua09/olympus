@@ -33,6 +33,15 @@ Format: choice / reason / rejected alternative.
 
 **D16 One generic event shape:** kind, key, changed fields. Deleting is a field. Reason: one merge rule to prove instead of one per screen. Rejected: a special event for every action.
 
+## Data model and SimLab (22 December 2026)
+- **D17 Two different minds.** The virtual human forgets with a sum of power-law traces. The app's agents must use another model. Rejected: one shared formula (it would prove nothing).
+- **D18 One schema, two uses.** `src/core/model/kinds.ts` gives both the types and the runtime check. A broken field falls back to a safe value; a thing without its essential part is hidden and reported, never deleted.
+- **D19 Fair luck.** Every random draw depends only on seed + label. Two lives with the same seed meet the same exams, parties and ideas, so rivals can be compared.
+- **D20 Trust.** First version: nobody listened to any app after a few weeks, even with 90 minutes a day. That made every app useless by construction. Now trust follows how possible, short and right the plan was. Strength comes from a meta-analysis (d = 0.65). Decided before any agent exists, so it can't favour ours.
+- **D21 Test replaced, not weakened.** "More study before a test, better grade" compared tests between them, but people study more when they are behind. Replaced by an intervention: same life, with and without 1 hour of physics a day. The new test asks for more (90% instead of 60%).
+- **D22 Generator words are private.** `simlab/speech/phrases.ts` must never be read to write the parser's vocabulary. A test blocks the import; the rest is discipline.
+- **D23 Weights in `simlab/life.ts`** are assumptions, tuned only so that lives look believable.
+
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/
 - Actions is free on public repositories with standard runners. https://docs.github.com/en/actions/reference/usage-limits-billing-and-administration

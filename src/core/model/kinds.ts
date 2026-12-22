@@ -1,0 +1,90 @@
+// Everything the app can remember. Adding a field is safe; changing one needs a migration.
+import type { Migrations } from '../log/migrate.ts';
+import { cents, clockMinutes, day, flag, integer, list, maybe, number, object, oneOf, record, text, type Row, type Shape } from './schema.ts';
+
+export const SUBJECTS = ['maths', 'physics', 'chemistry', 'cs'] as const;
+export const AGENTS = ['money', 'job', 'hercules', 'life'] as const;
+export const PARTS = ['initialisation', 'clients', 'selling'] as const;
+export const SEVERITIES = ['minor', 'major', 'ruins'] as const;
+export const HABITS = ['alcohol', 'scrolling', 'masturbation', 'video-games', 'late-wake', 'late-bed'] as const;
+/** What a block of the timetable can be. Unwanted habits that take time are blocks too. */
+export const ACTIVITIES = [
+  'study', 'anki', 'class', 'exam', 'sport', 'business', 'meal', 'social', 'family', 'hobby', 'chores', 'transport', 'rest', 'nap',
+  'scrolling', 'video-games', 'alcohol', 'masturbation', 'other',
+] as const;
+export type Subject = (typeof SUBJECTS)[number];
+export type Agent = (typeof AGENTS)[number];
+export type Part = (typeof PARTS)[number];
+export type Severity = (typeof SEVERITIES)[number];
+export type Activity = (typeof ACTIVITIES)[number];
+
+const id = text(200);
+const idOrNone = maybe(id);
+const subject = oneOf(SUBJECTS);
+const scale5 = integer(1, 5);
+const title = text(300);
+const DAY_MINUTES = 24 * 60;
+
+export const KINDS = {
+  // --- me ---
+  profile: {
+    birthDate: maybe(day()), heightCm: maybe(number(80, 250)),
+    wake: clockMinutes(8 * 60), bed: clockMinutes(23 * 60 + 30), lunch: clockMinutes(12 * 60 + 30), dinner: clockMinutes(19 * 60 + 30),
+    weightJob: number(0, 1, 0.4), weightHercules: number(0, 1, 0.25), weightMoney: number(0, 1, 0.2), weightLife: number(0, 1, 0.15),
+    minFunMinutesWeek: integer(0, 5000, 240), tutorialStep: integer(0, 1000, 0),
+  },
+  classBlock: { weekday: integer(1, 7), start: clockMinutes(), end: clockMinutes(), title: text(300, 'Class'), subject: maybe(subject), from: maybe(day()), until: maybe(day()) },
+  /** Period without classes: holidays, trip, sick days. */
+  period: { type: oneOf(['holiday', 'trip', 'sick']), from: day(), until: day(), title: text(300, '') },
+  fixedEvent: { day: day(), start: clockMinutes(), end: clockMinutes(), title },
+  // --- job ---
+  subject: { subject, target: number(0, 20, 14), coefficient: number(0, 100, 1) },
+  concept: { subject, title, importance: scale5, difficulty: scale5, hours: maybe(number(0, 200)), prerequisites: list(id, 50) },
+  studyTask: { subject, title, due: maybe(day()), minutes: maybe(integer(1, 6000)), concepts: list(id, 200), done: flag(false) },
+  exam: { subject, title: text(300, 'Exam'), day: day(), start: maybe(clockMinutes()), coefficient: number(0, 100, 1), concepts: list(id, 500), grade: maybe(number(0, 20)) },
+  anki: { subject, day: day(), reviewed: integer(0, 5000, 0), fresh: integer(0, 5000, 0), minutes: integer(0, DAY_MINUTES, 0), correct: maybe(number(0, 1)) },
+  // --- money ---
+  business: { title, type: oneOf(['service', 'product']), budget: cents(0), status: oneOf(['idea', 'active', 'paused', 'stopped'], 'idea'), archived: flag(false) },
+  /** business = null: a step of my general plan. */
+  planStep: { business: idOrNone, part: maybe(oneOf(PARTS)), title, order: number(-1e9, 1e9, 0), done: flag(false) },
+  moneyEntry: { business: idOrNone, type: oneOf(['investment', 'cost', 'revenue']), cents: cents(), day: day(), note: text(500, '') },
+  cash: { day: day(), cents: cents() },
+  rejectedIdea: { idea: id },
+  // --- hercules ---
+  measure: { day: day(), metric: text(60), value: number(0, 100_000), unit: text(20, '') },
+  healthDay: { day: day(), food: maybe(scale5), protein: maybe(oneOf(['low', 'ok', 'high'])), drinks: maybe(integer(0, 60)) },
+  // --- life ---
+  dream: {
+    title, deadlineAge: number(1, 120), importance: scale5, cost: maybe(cents()), minutes: maybe(integer(0, 1e6)), prepDays: integer(0, 20_000, 0),
+    months: list(integer(1, 12), 12), prerequisites: list(id, 50), step: text(300, ''), doneOn: maybe(day()), memory: text(500, ''),
+  },
+  mood: { day: day(), value: scale5 },
+  // --- my days ---
+  habit: { title: text(100), severity: oneOf(SEVERITIES, 'minor'), words: list(text(60), 100), active: flag(true) },
+  dayText: { day: day(), text: text(20_000), order: number(0, 1e15, 0) },
+  /** One block of the timetable I confirmed. */
+  block: {
+    day: day(), start: clockMinutes(), end: clockMinutes(), activity: oneOf(ACTIVITIES), title: text(300, ''),
+    subject: maybe(subject), concepts: list(id, 50), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''),
+    sport: maybe(text(40)), effort: maybe(number(1, 10)), details: record(text(200)), confidence: number(0, 1, 1),
+  },
+  /** What the timetable alone can't hold: when I got up, went to bed, slips without a time. Confirmed by me. */
+  dayFacts: { day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), slips: record(integer(0, 100)), confirmed: flag(false) },
+  learnedWord: { word: text(100), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)) },
+  // --- zeus ---
+  /** Frozen when given: a day is graded against the plan I really received. */
+  plan: {
+    day: day(), madeAt: number(0, 1e15),
+    blocks: list(object({ start: clockMinutes(), end: clockMinutes(), agent: maybe(oneOf(AGENTS)), title, activity: oneOf(ACTIVITIES), subject: maybe(subject), weight: number(0, 100, 1), rest: flag(false) }), 100),
+    advice: list(object({ agent: oneOf(AGENTS), title, priority: integer(1, 5), activity: oneOf(ACTIVITIES), subject: maybe(subject), minutes: maybe(integer(0, DAY_MINUTES)) }), 20),
+  },
+  notice: { at: number(0, 1e15), title, body: text(1000, ''), read: flag(false), code: text(60, '') },
+  setting: { value: text(1000, '') },
+} satisfies Record<string, Shape>;
+
+export type Kind = keyof typeof KINDS;
+export type RowOf<K extends Kind> = Row<(typeof KINDS)[K]>;
+export type FieldsOf<K extends Kind> = Omit<RowOf<K>, 'key'>;
+
+/** One list of steps per kind. Never edit a step that has shipped: add a new one. */
+export const MIGRATIONS: Migrations = {};

@@ -64,7 +64,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R57 | Tested, checked, corrected | final checklist complete |  |  | ⬜ |
 | R58 | Only the finished copy is sent | no draft sent |  |  | ⬜ |
 | R59 | Quality before speed | nothing removed to go faster |  |  | ⬜ |
-| R60 | Constant realistic simulation | the lab is green at each gate and each night |  |  | ⬜ |
+| R60 | Constant realistic simulation | the lab is green at each gate and each night | `simlab/` | `tests/sim/`, `scripts/planted.ts` | 🟠 lab ready, agents to come |
 | R61 | The app keeps checking itself | self-check, safe updates, accuracy |  |  | ⬜ |
 | R62 | Own words and own habits can be added | parser uses them after one correction |  |  | ⬜ |
 | R63 | Sick mode: lighter plan, no punishment | worked days |  |  | ⬜ |

@@ -18,5 +18,8 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm test
+      # Twelve people, new luck every night. The failing seed is written in the log.
+      - run: SIM_GROUP=night SIM_SEEDS=6 SIM_DATE=$(date -u +%F) npx vitest run tests/sim/life.test.ts
+      - run: node scripts/planted.ts
       # Also keeps the free Supabase project active: it pauses after a week without use.
       - run: npm run test:real

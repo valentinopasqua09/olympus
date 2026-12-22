@@ -8,7 +8,7 @@ const APP = 'http://localhost:4173/olympus/';
 const DRIVER = 'http://localhost:4799';
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const r = await fetch(DRIVER + path, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { 'Content-Type': 'application/json' } });
+  const r = await fetch(DRIVER + path, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(path === '/session' ? 300_000 : 60_000) });
   const { value } = await r.json() as { value: T & { error?: string; message?: string } };
   if (value?.error) throw new Error(`${value.error}: ${value.message}`);
   return value;
