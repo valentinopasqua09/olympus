@@ -49,7 +49,7 @@ const DAY = 1440, DAY_END = 240;
 const mine = (m: number): number => (m < DAY_END ? m + DAY : m);
 function clockOf(h: number, m: number, style: 'am' | 'pm' | '24' | 'fr' | 'free'): Clock | null {
   if (h > 24 || m > 59 || (h === 24 && m > 0)) return null;
-  if (style === 'am') return h > 12 ? null : [[mine((h % 12) * 60 + m), 0]];
+  if (style === 'am') return h > 12 ? null : h >= 4 && h <= 6 ? [[h * 60 + m, 0], [DAY + h * 60 + m, 0.9]] : [[mine((h % 12) * 60 + m), 0]];
   if (style === 'pm') return h > 12 ? [[mine((h % 24) * 60 + m), 0]] : [[(h % 12) * 60 + 720 + m, 0]];
   if (h >= 13 || h === 0) return [[mine((h % 24) * 60 + m), 0]];
   if (style === '24') return [[mine(h * 60 + m), 0], ...(h < 12 ? [[h * 60 + 720 + m, 3] as const] : [])];
@@ -166,6 +166,8 @@ function length(t: readonly Token[], i: number): { minutes: number; j: number; v
   const n = number(t, i);
   if (!n) return null;
   let j = n.j;
+  // "4 x 25 min"
+  if (n.n >= 2 && n.n <= 12 && eq(t[j], 'x', 'fois', 'times', '*')) { const each = number(t, j + 1); if (each && each.n >= 5 && each.n <= 120 && MIN.has(t[each.j]?.w ?? '')) return { minutes: n.n * each.n, j: each.j + 1 }; if (each && each.n >= 1 && each.n <= 3 && (HOUR.has(t[each.j]?.w ?? '') || eq(t[each.j], 'h'))) return { minutes: n.n * each.n * 60, j: each.j + 1 }; }
   if (eq(t[j], 'good', 'full', 'long', 'solid', 'bonnes', 'petites', 'grosses', 'longues', 'bonne', 'petite')) j++;
   if (MIN.has(t[j]?.w ?? '') && n.n <= 600) return { minutes: Math.round(n.n), j: j + 1 };
   if (eq(t[j], 'and') && eq(t[j + 1], 'a') && eq(t[j + 2], 'half') && HOUR.has(t[j + 3]?.w ?? '')) return { minutes: n.n * 60 + 30, j: j + 4 };
@@ -247,6 +249,8 @@ function timeAt(t: readonly Token[], i: number): Time | null {
     // "avant de dormir vers 23h"
 
   }
+  // "in bed after an hour of reading"
+  if (eq(t[i], 'after', 'apres')) { const l = length(t, i + 1); if (l && eq(t[l.j], 'of', 'de', 'd') && !clock(t, l.j + 1, true)) return { i, j: l.j, minutes: l.minutes, leansRight: true }; }
   // "the whole lesson", "pendant tout le cours"
   const whole0 = eq(t[i], 'pendant', 'during') ? i + 1 : eq(t[i], 'the') ? i + 1 : i;
   if (eq(t[whole0], 'whole', 'entire', 'tout', 'toute')) { const m = moment(t, whole0 + 1); if (m?.m === 'class') return { i, j: m.j, during: 'class' }; }
