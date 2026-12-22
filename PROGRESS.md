@@ -1,6 +1,6 @@
 # Progress
 
-**Current step: 1 of 9** (riskiest things first). Gate 1: closed.
+**Current step: 2 of 9** (data model, event log, SimLab). Gate 1: OPEN since 22 December 2026.
 
 ## Done
 - Specification and notes read in full (7 pages); private files guarded and tested
@@ -21,18 +21,24 @@
 - Real iPhone, test 1: installed, push received while locked, opens in airplane mode, sync green. The text was the fallback (cause and fix: D13)
 - Test 2 online: separate notification key; proven in Chrome with the protected key destroyed before the push
 
+- REAL locked iPhone: message decrypted and shown (test 2). Cause proven, report line removed
+- Night job green with the real-server tests
+- Step 2 started: REQUIREMENTS.md, event log + merge (`src/core/log/`), my-day logic (`src/core/day.ts`), 27 unit tests, 8 planted bugs tried
+
 ## Waiting for the owner
-- iPhone test 2. The notification ends with a report: `box`, `cache`, `key`
+- Nothing
 
 ## Exact next action
-1. Read the report. Expected on a locked iPhone: `box ok`, `key` = an error or Timeout. If box AND cache fail, no storage is readable while locked: write the limit, use a short generic text
-2. `iphone.yml` (real Safari on a simulator): never green yet. First run got no Mac from GitHub; check the latest run and fix
-3. Delete the iPhone's test space in the project `olympus` (never open the other project)
-4. Remove the report line and `skipWaiting` from `src/sw.ts`; add `test:real` to the night job; note the date for the Supabase pause risk
-5. Gate 1, then step 2: REQUIREMENTS.md, data model, event log, SimLab
+1. `iphone.yml` (real Safari on a simulator): needed for gate 2, never green yet. GitHub is short of Macs; check the latest run
+2. Event storage in IndexedDB: killed mid-save, storage full, backup + restore
+3. Data model: typed kinds (task, exam, session, business, money entry, body, life item, habit, day text...) on top of the log
+4. SimLab: virtual life, 12 people, text generator, hidden-truth wall; every parameter with a source or "assumption"
+5. Gate 2: a simulated year must look like a real one
 
 ## Known bugs / risks
-- Supabase Free pauses after 1 week of inactivity: measure whether the scheduled job prevents it
+- Supabase pause: should be prevented by the night job; confirm after 29 December 2026
+- The owner's iPhone keeps 1 test space on the server (cap 5): the real app must delete it and reuse the place
+- `skipWaiting` in `src/sw.ts` is for the test page only: replace by an asked update in step 7
 - Mac browser storage is shared with the owner's other app: see D09
 
 ## How to run
