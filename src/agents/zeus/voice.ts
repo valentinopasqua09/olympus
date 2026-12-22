@@ -6,7 +6,7 @@ import type { Data } from '../types.ts';
 export const LINES = {
   'job/exam': ['{subject}: {left} left, {days}, you do {usual} a day.', '{subject} exam in {days}. {left} of work. Now {usual} a day.', '{days} before {subject}. {left} to do. Your pace: {usual} a day.', '{subject}: expected {grade}, target {target}. {left} to close the gap.'],
   'job/programme': ['{subject}: no exam in sight. Keep the thread. {usual} a day now.', 'A little {subject} today. You do {usual} a day.', '{subject} grows cold. Now {usual} a day.'],
-  'job/again': ['{subject}: nothing these last days. Start again, small.', 'Back to {subject}. It has been silent.', '{subject} has waited for days. Open it.'],
+  'job/again': ['{subject}: nothing these last days. Start again today.', 'Back to {subject}. It has been silent.', '{subject} has waited for days. Open it.'],
   'job/exam-start': ['{subject} exam in {days}. {left} of work, not started.', '{subject}: {days} left, {left} to do. Begin today.', 'Start {subject}. {left} of work, {days}.'],
   'job/task': ['{subject}, {task}: {left} left, due in {days}.', 'Finish {task} for {subject}. {left}. {days} left.', '{subject} homework in {days}: {left} of work.'],
   'job/anki': ['{subject} cards: {forgotten} is fading. 15 minutes.', '{forgotten} of {subject} is slipping away. Cards.', 'Hold what you know: {subject} cards. {forgotten} at risk.'],

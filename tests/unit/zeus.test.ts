@@ -2,7 +2,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { hercules } from '../../src/agents/hercules/hercules.ts';
-import { job } from '../../src/agents/job/job.ts';
+import { job, quiet } from '../../src/agents/job/job.ts';
 import { life } from '../../src/agents/life/life.ts';
 import { money } from '../../src/agents/money/money.ts';
 import { valueAt, type Condition, type ConditionKind } from '../../src/agents/types.ts';
@@ -109,6 +109,11 @@ describe('words', () => {
     const month = (slips: Record<string, number>, minutes: number) => { const d = new Desk().usual(40); for (let i = 1; i <= 35; i++) { d.told(ago(i), { slips }).block(ago(i), 'study', 1000, { subject: 'maths', minutes }).put('plan', ago(i), { day: ago(i), madeAt: 0, blocks: [{ start: 1000, end: 1090, agent: 'job', title: 'Maths', activity: 'study', subject: 'maths', sport: null, business: null, part: null, action: '', concepts: [], weight: 10, rest: false }], advice: [], conditions: [], bed: 1380, light: false }); } return monthReport(d.world(), ago(1), 's').decision; };
     expect(month({ scrolling: 3 }, 90)).toMatchObject({ code: 'habit', text: expect.stringContaining('Scrolling: 21 times a week') });
     for (const [slips, minutes] of [[{ scrolling: 3 }, 90], [{}, 10]] as const) expect(month(slips as Record<string, number>, minutes).code).not.toBe('continue');
+  });
+  it('no exam in sight: what I do is enough only if my grades say so', () => {
+    const text = (grade: number | null) => { const d = new Desk().usual(30); if (grade !== null) d.put('exam', 'old', { subject: 'maths', title: 'Test', day: ago(12), start: 600, grade }).put('subject', 'maths', { subject: 'maths', target: 15 }); return quiet(d.world(), 14); };
+    expect(text(8)).toMatch(/Maths: 8\/20, you want 15.*not enough/); expect(text(17)).not.toMatch(/not enough|hold/); expect(text(null)).toMatch(/Half an hour/);
+    const d = new Desk().usual(30).put('exam', 'old', { subject: 'maths', title: 'Test', day: ago(12), start: 600, grade: 17 }).put('subject', 'maths', { subject: 'maths', target: 15 }); expect(quiet(d.world(), 90)).toMatch(/1 h 30 a day, and your grades hold/);
   });
   it('a report also holds with missing days', () => {
     for (const holes of [[], [2, 3], [1, 2, 3, 4, 5, 6, 7], [1, 4, 6, 9, 10, 11, 12, 15, 20]]) {

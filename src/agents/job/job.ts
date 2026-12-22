@@ -75,6 +75,13 @@ export function concave(points: [number, number][]): [number, number][] {
 
 export interface Verdict { subject: Subject; status: 'on-track' | 'work-more' | 'switch' | 'no-exam'; /** Minutes a day to reach my target. */ need: number; usual: number; forecast: Forecast | null; days: number | null; /** Where the next hour gains more. */ to: Subject | null; points: number }
 export interface JobVerdict { subjects: Verdict[]; /** Where the next hour gains the most points. */ next: Subject | null; /** Not enough time for everything: the order that saves the most points. */ triage: Subject[] | null; needPerDay: number; usualPerDay: number }
+/** No exam in sight: is what I do enough? My last grades tell, never the minutes alone. */
+export function quiet(world: World, usual: number | null): string {
+  const low = world.subjects.flatMap((s) => { const last = world.exams.filter((e) => e.subject === s && e.grade !== null).at(-1), target = world.target(s).target; return last && last.grade! < target ? [{ s, grade: last.grade!, target }] : []; }).sort((a, b) => b.target - b.grade - (a.target - a.grade))[0];
+  if (low) return `No exam in sight: time to catch up. ${SUBJECT_NAME[low.s]}: ${low.grade}/20, you want ${low.target}.${usual === null ? '' : ` ${duration(usual)} a day is not enough.`}`;
+  if (usual === null || usual < 30) return 'No exam in sight. Half an hour a day keeps it easy.';
+  return `No exam in sight. ${duration(usual)} a day${world.exams.some((e) => e.grade !== null) ? ', and your grades hold' : ''}. Keep it.`;
+}
 /** After each log: on track, work more, or change subject. */
 export function verdict(world: World, seed: string): JobVerdict {
   const study = studyOf(world), gain = (s: Subject) => study.gain(s, 60);
@@ -124,7 +131,7 @@ function assess(world: World, period: Period, seed: string): AgentReport {
       ...rated.map((x) => ({ label: `${SUBJECT_NAME[x.subject]} expected`, value: Math.round(x.forecast!.grade * 10) / 10, unit: '/20' })),
       ...(a.count ? [{ label: 'Usual prediction error', value: Math.round(a.error * 10) / 10, unit: 'points' }] : []),
     ],
-    advice: v.triage ? `Not enough time for everything. First ${v.triage.slice(0, 3).map((s) => SUBJECT_NAME[s]).join(', then ')}.` : most ? sayVerdict(most) : world.exams.length ? `No exam in sight. ${inside.length ? duration(robustMean(minutes)) : 'A little'} a day keeps you ready.` : 'Add your exams, and I will tell you where to work.',
+    advice: v.triage ? `Not enough time for everything. First ${v.triage.slice(0, 3).map((s) => SUBJECT_NAME[s]).join(', then ')}.` : most ? sayVerdict(most) : world.exams.length ? quiet(world, inside.length ? robustMean(minutes) : null) : 'Add your exams, and I will tell you where to work.',
   };
 }
 function learn(world: World): Learned[] {

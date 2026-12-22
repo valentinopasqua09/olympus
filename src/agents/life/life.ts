@@ -120,7 +120,7 @@ function assess(world: World, period: Period, _seed: string): AgentReport {
   return {
     score: Math.round(100 * (0.5 * clamp(perWeek / needed) + 0.5 * (now.length ? clamp((mean(now) - 1) / 4) : 0.5))), trend, confidence: known / 3, knowledge: known,
     evidence: [{ label: 'Fun a week', value: Math.round(perWeek), unit: 'min' }, ...(now.length ? [{ label: 'Mood', value: Math.round(mean(now) * 10) / 10, unit: '/5' }] : []), ...(link ? [{ label: `Mood with ${link.what} (link, not proof)`, value: link.change, unit: 'points' }] : [])],
-    advice: f.since >= 7 ? `${f.since} days without fun. Take one evening.` : perWeek < needed && inside.length >= 5 ? `${duration(perWeek)} of fun, you wanted ${duration(needed)}. Protect one evening.` : first ? `Next dream: ${first.dream.title}. ${nextStep(world, first)}.` : 'Write 3 things you want to live before 25.',
+    advice: f.since >= 7 ? `${f.since} days without fun. Take one evening.` : perWeek < needed && inside.length >= 5 ? `${duration(perWeek)} of fun, you wanted ${duration(needed)}. Protect one evening.` : first ? `Next dream: ${first.dream.title}. ${nextStep(world, first)}.` : ['Write 3 things you want to live before 25.', 'Your list of dreams is empty. One line is enough.', 'What would you regret not doing? Write it down.'][Math.floor(daysBetween('2020-01-06', period.until) / 7) % 3]!,
   };
 }
 function learn(world: World): Learned[] {
