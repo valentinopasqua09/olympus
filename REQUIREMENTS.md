@@ -48,7 +48,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R41 | The day is typed or dictated | 300 words without punctuation | src/parser/ | tests/unit/parser.test.ts (any text, 300 words) | 🟡 no text box yet |
 | R42 | The text becomes a timetable | text targets of the lab | src/parser/understand.ts, place.ts | tests/unit/parser.test.ts, tests/sim/reading.test.ts | 🟡 proven, no screen yet |
 | R43 | Day graded out of 20 | golden tests + 26 worked days |  |  | ⬜ |
-| R44 | Unwanted habits recognised in text | every habit in English and French, no false one on traps | src/parser/read.ts | tests/unit/parser.test.ts (120 traps), tests/sim/reading.test.ts | ✅ |
+| R44 | Unwanted habits recognised in text | every habit in English and French, no false one on traps | src/parser/read.ts | tests/unit/parser.test.ts (585 traps, 140 real ones), tests/sim/reading.test.ts | 🟡 proven, still to show before it counts (D34) |
 | R45 | A single slip may ruin a grade | worked example: a perfect day falls to 7/20 |  |  | ⬜ |
 | R46 | Only Zeus sends notifications | no agent can notify directly |  |  | ⬜ |
 | R47 | Zeus: name and original spark | screenshot review, forbidden word absent |  |  | ⬜ |

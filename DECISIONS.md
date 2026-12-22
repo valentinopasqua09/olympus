@@ -44,15 +44,23 @@ Format: choice / reason / rejected alternative.
 
 ## Zeus reads the text (step 3, 22 December 2026)
 - **D24 Words and rules, no statistics.** A dictionary (EN + FR), rules for "not", "almost", "my friend", and a search that gives each time to the right activity. Every answer can be explained and repeated. Rejected: a trained model (too heavy, impossible to explain, needs data I must not collect).
-- **D25 A bad habit needs proof.** Any doubt around it ("a video game exam", "bought wine for dad") becomes a one-tap question. Why: one slip can ruin a grade, so a false one is the worst mistake. Cost: a few more questions.
-- **D26 Zeus learns, but not everything.** A new word is learned at once. A well-known word needs the same correction twice. A well-known harmless word can never become a bad habit. Why: in SimLab, one mistaken tap had taught Zeus that "guitar" meant scrolling (43 false bad habits for one person).
-- **D27 The exam of the parser.** 90 sentences were written after freezing the code (commit 8ab7fb1) and scored once: 81 of 90 completely right, 0.937 line by line, 0 false bad habit. Before that, 13 batches of new sentences scored between 0.74 and 0.93 on first sight. The bugs it showed were fixed afterwards, so today's 100% on these files only proves that nothing got worse.
-- **D28 Limit of the SimLab reading score.** The same author wrote the generator and the parser. Protections: no shared words (tested), 500 hand-written sentences in other styles, and the exam above. Expect real life to be closer to the exam than to SimLab.
+- **D25 A bad habit needs proof. A word is not a proof.** First version: the word counted unless something contradicted it. It passed SimLab (0 false in 200,000 texts) but failed on sentences written by hand ("hammered a nail", "answered customers on Instagram"). Two repairs were not enough, so the rule was rewritten: it needs a verb of mine ("drank", "spent 1 h on") or the word alone as an item of my day. Anything else is a one-tap question. Cost: a few more questions.
+- **D26 Zeus learns, but not everything.** A new word is learned at once. A well-known word needs the same correction twice. A well-known harmless word, or the name of one of my projects or concepts, can never become a bad habit. Why: in SimLab, one mistaken tap had taught Zeus that "guitar" meant scrolling (43 false bad habits for one person). If I really want such a word, I add it as my own habit.
+- **D27 The exams of the parser.** Each was written after freezing the code, scored once, then its bugs were fixed. So today's 100% on these files only proves that nothing got worse.
+  - Ordinary days (commit 8ab7fb1): 81 of 90 completely right, 0.937 line by line, 0 false bad habit.
+  - Tricky words, second exam (commit 184444f): 4 false of 60. Real habits: 26 seen, 11 asked, 3 missed of 40.
+  - Tricky words, third exam (commit 7d1de7c): 2 false of 45. Real habits: 18 seen, 2 asked, 2 missed of 22.
+- **D28 Limit of the SimLab reading score.** The same author wrote the generator and the parser. Protections: no shared words (tested), 500 hand-written sentences in other styles, 585 traps, and the exams above. Expect real life to be closer to the exams than to SimLab.
 - **D29 Virtual people correct 80% of wrong lines** when exactly one line is wrong. An assumption: in the app it is one tap.
 - **D30 A bedtime told together with the next wake-up** ("bed at 23:00, up at 7:00") belongs to the night before.
 - **D31 YouTube, "on my phone" for a call, and other double meanings** are asked, not guessed.
 - **D32 Other school subjects** (English, history...) count as study time, without one of the four subjects.
 - **D33 SimLab bug fixed:** a business born during the year was never typed into the app.
+
+- **D34 A bad habit is always shown before it counts.** Reading will never be perfect on tricky sentences. So "Here is what I understood" must put the bad habits first, each with a one-tap "not me", before the grade. To build in step 5, to test in step 6.
+- **D35 New locked seeds (version 2).** The first locked run showed one number (1 false bad habit outside the traps). The parser was then improved with training texts only, but a real exam needs unseen seeds. The old ones are thrown away.
+- **D36 No sentence of the private specification in the repository.** `scripts/private-check.ts` compares 9 words in a row with every public file, on the owner's Mac, before each commit. Two sentences used as tests were replaced and removed from commits that were not online yet. The owner's own example is still tested, read from the local file.
+- **D37 fast-check 5 answers with a promise.** Five property tests did not wait for it. Fixed, and a test now checks that all of them wait.
 
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/

@@ -47,7 +47,7 @@ They live here **without any app**.
 ${rows.join('\n')}
 
 ## Honesty
-- Reading is easier here than in real life: these texts come from a generator. On 90 sentences written by hand after the parser was frozen, the first score was 94% line by line (81 of 90 completely right).
+- Reading is easier here than in real life: these texts come from a generator. Hand-written exams, scored once after freezing the parser: ordinary days 94% line by line (81 of 90 completely right); deliberately tricky words, 6 false bad habits in 105 sentences. So the app must always show a bad habit before it counts.
 - ${sourced} main numbers have a published source, ${Object.keys(PARAMS).length - sourced} are labelled "assumption".
 - The small weights inside \`simlab/life.ts\` are assumptions too.
 `);
