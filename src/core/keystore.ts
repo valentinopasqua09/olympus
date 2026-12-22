@@ -30,6 +30,7 @@ function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRe
   });
 }
 
+/** `undefined` can also mean "the iPhone is locked" (seen on a real device): never erase or recreate because of it. */
 export const loadMembership = (): Promise<Membership | undefined> =>
   run('readonly', (s) => s.get('space') as IDBRequest<Membership | undefined>);
 

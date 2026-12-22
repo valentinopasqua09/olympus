@@ -25,7 +25,7 @@ Format: choice / reason / rejected alternative.
 
 **D12 Real-server tests are separate** (`npm run test:real`), create one temporary space and delete it. Browser tests never reach the real server. Reason: spaces are capped at 5.
 
-**D13 Notifications have their own key, stored as raw bytes.** A real iPhone showed the fallback text while locked. WebKit wraps every stored CryptoKey with a Keychain master key that sets no accessibility, and Apple's default is "only when unlocked". So the notification key is separate (it cannot open synced data), kept in its own record, with a second copy in Cache Storage. Cost: code running on this web origin could read notification texts. Rejected: readable text on the server; always showing a vague text. Source: https://github.com/WebKit/WebKit/blob/main/Source/WebCore/crypto/cocoa/SerializedCryptoKeyWrapCocoa.mm
+**D13 Notifications have their own key, stored as raw bytes.** A real iPhone showed the fallback text while locked. WebKit wraps every stored CryptoKey with a Keychain master key that sets no accessibility, and Apple's default is "only when unlocked". So the notification key is separate (it cannot open synced data), kept in its own record, with a second copy in Cache Storage. Cost: code running on this web origin could read notification texts. Rejected: readable text on the server; always showing a vague text. CONFIRMED on a real locked iPhone (22 December 2026): both copies were readable, and the record with the CryptoKey came back empty, without any error. Source: https://github.com/WebKit/WebKit/blob/main/Source/WebCore/crypto/cocoa/SerializedCryptoKeyWrapCocoa.mm
 
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/
@@ -34,4 +34,5 @@ Format: choice / reason / rejected alternative.
 - Pages is available for public repositories on the free plan. https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages
 - Supabase Free: 2 active projects, paused after 1 week of inactivity. https://supabase.com/pricing
 - Supabase can call a function every minute. https://supabase.com/docs/guides/functions/schedule-functions
+- A locked iPhone returns "empty" for a record that holds a CryptoKey: "no key" never means "no account".
 - NOT yet checked: 7-day limit of free Apple signing; whether the every-minute job alone prevents the Supabase pause; free function quota (43,200 calls/month needed).

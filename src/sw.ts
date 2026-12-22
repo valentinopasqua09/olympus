@@ -1,6 +1,6 @@
 // Service worker: the whole app offline, and notifications decrypted on the device.
-import { loadMembership, noteFromBox, noteFromCache } from './core/keystore.ts';
-import { errorName, limit, readNote } from './core/note.ts';
+import { noteFromBox, noteFromCache } from './core/keystore.ts';
+import { readNote } from './core/note.ts';
 
 declare const self: ServiceWorkerGlobalScope;
 declare const __FILES__: string[];
@@ -40,15 +40,10 @@ self.addEventListener('fetch', (event) => {
 async function show(event: PushEvent): Promise<void> {
   let data: unknown = null;
   try { data = event.data?.json(); } catch { /* unreadable push: the fallback text is shown */ }
-  const [{ note, trace }, key] = await Promise.all([
-    readNote(data, [['box', noteFromBox], ['cache', noteFromCache]]),
-    // Step 1 only: proves whether a locked iPhone can read a protected key.
-    limit(loadMembership, 4_000).then((m) => (m ? 'ok' : 'empty'), errorName),
-  ]);
-  const report = [...trace, `key ${key}`].join(' · ');
+  const { note } = await readNote(data, [['box', noteFromBox], ['cache', noteFromCache]]);
   // iPhone removes the permission if a push shows nothing, so there is always something to show.
   await self.registration.showNotification(note?.title ?? 'Zeus', {
-    body: `${note?.body ?? 'Something new is waiting for you.'}\n(${report})`,
+    body: note?.body ?? 'Something new is waiting for you.',
     icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
   });
 }
