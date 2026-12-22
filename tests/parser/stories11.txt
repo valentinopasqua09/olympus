@@ -1,0 +1,27 @@
+# Eleventh batch: dictated style, almost no punctuation. Answers written before the parser saw them (first score 16/25, line by line 0.929).
+# Aligned afterwards: "I stayed in bed" is rest.
+woke up at 8 30 had breakfast did maths from 9 to 11 then went to the gym for an hour and a half => wake 8:30; meal; study:maths 9:00-11:00; sport:gym 90m
+so today I got up at 7 went to class until 12 ate then I studied physics for two hours and after that I was on tiktok for 40 minutes => wake 7:00; class -12:00; meal; study:physics 120m; scrolling 40m
+got up at 10 I know it's late then lunch then I did chemistry from 2 to 3 30 went for a run 6 km and slept at 11 30 => wake 10:00; meal; study:chemistry 14:00-15:30; sport:running; bed 23:30
+no gym today I was too tired but I did one hour of computer science and I watched a movie with my family => not sport:gym; study:cs 60m; hobby
+I worked on logo design from 10 to 12 sent 20 emails then maths 1 to 3 then played football with friends from 5 to 7 => business:logo 10:00-12:00; study:maths 13:00-15:00; sport:football 17:00-19:00
+today was a bad day I woke up at 11 scrolled until 1 and did nothing all afternoon then I drank two beers with Lucas => mood 2; wake 11:00; scrolling -13:00; rest; !alcohol; drinks 2
+wake up 7 am physics 8 to 9 30 am chemistry 10 to 11 lunch nap 20 min maths 2 to 4 gym push 5 to 6 dinner reading bed 10 45 => wake 7:00; study:physics 8:00-9:30; study:chemistry 10:00-11:00; meal; nap 20m; study:maths 14:00-16:00; sport:gym 17:00-18:00; meal; hobby; bed 22:45
+I did not go to school today because I had a fever so I stayed in bed and watched series all day => not class; sick; rest; hobby
+after school I went straight to the library and did my maths homework for like an hour and then I took the bus home and played fifa until dinner => study:maths 60m; transport; video-games
+me and my brother went swimming from 3 to 4 and then I helped mum with the groceries and I revised chemistry before dinner for 45 minutes => sport:swimming 15:00-16:00; chores; study:chemistry 45m
+levé 8h petit dej maths de 9h à 10h30 puis physique jusqu'à midi repas sieste 30 min et muscu de 16h à 17h => wake 8:00; meal; study:maths 9:00-10:30; study:physics -12:00; meal; nap 30m; sport:gym 16:00-17:00
+alors aujourd'hui je me suis levé à 7h30 j'ai eu cours jusqu'à 16h après je suis rentré j'ai goûté et j'ai fait 1h de maths puis 30 min d'anki => wake 7:30; class -16:00; meal; study:maths 60m; anki 30m
+j'ai voulu réviser la physique mais j'ai scrollé pendant 1h du coup j'ai fait que 20 minutes de physique => scrolling 60m; study:physics 20m
+j'ai passé la matinée à bosser sur mes stickers j'ai contacté 5 clients et l'aprem j'ai fait de l'escalade de 15h à 17h => business:stickers; sport:climbing 15:00-17:00
+pas de scroll aujourd'hui pas d'alcool non plus j'ai fait 2h de chimie 1h d'info et une séance de jambes => study:chemistry 120m; study:cs 60m; sport:gym
+je me suis réveillé à 9h j'ai traîné au lit jusqu'à 10h j'ai mangé puis révisé les maths de 11h à 13h couché à minuit => wake 9:00; rest -10:00; meal; study:maths 11:00-13:00; bed 24:00
+ce matin j'avais un contrôle de maths de 10h à 12h je pense avoir eu 15 après j'ai mangé avec des potes et on a joué au basket jusqu'à 17h => exam:maths 10:00-12:00; social; sport:basketball -17:00
+hier j'ai trop scrollé mais aujourd'hui rien j'ai bossé la physique 2h30 et je suis allé courir 40 minutes => study:physics 150m; sport:running 40m
+réveil 6h45 cours 8h 12h cantine cours 13h 15h bibli physique 15h30 17h30 douche dîner anki 20 min dodo 22h30 => wake 6:45; class 8:00-12:00; meal; class 13:00-15:00; study:physics 15:30-17:30; meal; anki 20m; bed 22:30
+j'ai commencé la journée par 45 minutes de sport ensuite j'ai travaillé sur le logo d'un client de 10h à 12h et le soir j'ai bu un verre de vin avec mes parents => sport 45m; business:logo 10:00-12:00; !alcohol; drinks 1
+I slept badly woke up at 6 couldn't sleep again so I did some maths until 7 30 then school all day then judo from 6 to 7 30 pm => wake 6:00; study:maths -7:30; class; sport:judo 18:00-19:30
+okay so breakfast at 9 then I coded my school project till 11 30 my friend came over we played mario kart for an hour then he left and I did physics for 50 minutes => meal 9:00; study:cs -11:30; social; video-games 60m; study:physics 50m
+two hours of physics two hours of maths one hour of gym no alcohol no scrolling bed at 10 30 perfect day => study:physics 120m; study:maths 120m; sport:gym 60m; bed 22:30; mood 5
+I had maths class at 8 chemistry class at 10 then I went home and I slept from 1 to 2 and after I did 15 minutes of flashcards => class:maths 8:00; class:chemistry 10:00; nap 13:00-14:00; anki 15m
+I planned to study from 2 to 5 but my cousin called so I started at 3 and finished at 5 30 it was chemistry => study:chemistry 15:00-17:30

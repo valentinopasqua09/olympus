@@ -215,13 +215,14 @@ export function read(text: string, context: ReadingContext): Reading {
     if (g.facts.some((x) => x.f === 'money')) return (s.k === 'business' || s.k === 'part') && ['none', 'verb'].includes(l) && far <= 5 && !g.senses.some((x) => x.k === s.k);
     // "revised on the bus": where, not what.
     if (s.k === 'act' && s.a === 'transport' && /^(on|in|dans) /.test(a.words) && l === 'none' && far <= 2) return false;
-    if (f.act?.id === 'chores:helping' && ['none', 'verb', 'and'].includes(l) && far <= 5 && (s.k === 'subject' || s.k === 'concept' || isTag(s, 'homework', 'work', 'exam', 'cards'))) return true;
+    if (f.act?.id === 'chores:helping' && ['none', 'verb', 'and'].includes(l) && far <= 5 && !w.slice(g.j, a.i).some((x) => /^(i|j|je)$/.test(x)) && (s.k === 'subject' || s.k === 'concept' || isTag(s, 'homework', 'work', 'exam', 'cards'))) return true;
     if (f.act?.id === 'scrolling:youtube' && (s.k === 'subject' || s.k === 'concept') && ['none', 'verb'].includes(l) && far <= 4) return true;
     if (s.k === 'subject' && l === 'none' && far === 0 && !g.times.length && g.senses.some((x) => x.k === 'subject' && x.s === s.s)) return true;
     if (f.act?.id === 'business:business' && s.k === 'subject' && (far === 0 || /^(d|de|of|in|en)$/.test(prep)) && far <= 1) return true;
     if ((s.k === 'business' || s.k === 'part') && g.senses.some((x) => x.k === 'subject' && x.s === 'cs') && ['none', 'verb'].includes(l) && !g.times.length && far <= 5) return true;
     // "tidied my notes", "bike in front of a series"
     if (f.act?.id === 'chores:cleaning' && isTag(s, 'class', 'homework') && l === 'none' && far <= 2) return true;
+    if (s.k === 'subject' && !f.subject && !f.act && f.has('work', 'homework') && /^(was|etait)$/.test(w[a.i - 1] ?? '') && /^(it|c)$/.test(w[a.i - 2] ?? '')) return true;
     if (['stop', 'then', 'but', 'me'].includes(l) || far > (s.k === 'act' && s.id === 'business:business' ? 14 : 5)) return false;
     // "bike cleaning from 5 to 6, my project": only repeats what it was.
     if ((l === 'comma' || l === 'none') && s.k === 'act' && s.id === 'business:business' && f.business && !nextIsTime) return true;
@@ -335,7 +336,7 @@ export function read(text: string, context: ReadingContext): Reading {
         case 'cancel': if (last && clauseHasGroup && ['none', 'verb'].includes(link)) last.neg = true; else set('skip'); break;
         case 'didnot': if (actSoon(3)) set('neg'); else if (last && !groups.some((x) => x !== last && (x.intent || x.other) && x.i > a.i - 25 && clauseOf(x.i, a.i))) last.neg = true; break;
         case 'didit': {
-          if (/^(to|out|home|a|au|faire|for|some|my|the|chez)$/.test(nextWord) || (isAct(next) && next!.i <= a.j + 1)) { link = stronger(link, 'me'); clear(); break; }
+          if (/^(to|out|home|a|au|faire|for|some|my|the|chez)$/.test(nextWord) || (next?.time && next.i <= a.j + 1) || number(t, a.j) || (isAct(next) && next!.i <= a.j + 1)) { link = stronger(link, 'me'); clear(); break; }
           const g = [...groups].reverse().find((x) => x.intent || x.skip || x.neg || x.almost); if (g) { g.intent = g.skip = g.neg = g.almost = g.future = false; }
           clear(); break;
         }
@@ -355,7 +356,7 @@ export function read(text: string, context: ReadingContext): Reading {
           if (/^(with|avec)$/.test(w[a.i - 1] ?? '') && last?.tags.has('soft') && a.i - last.j <= 2) { last.tags.add('company'); break; }
           if (acts(t, a.i, a.j, next)) {
             set('other'); brief = false;
-            { const m = [...Array(9).keys()].map((x) => a.j + x).find((x) => /^(was|were|is|kept|etait|jouait|scrollait|buvait|had|drank|played)$/.test(w[x] ?? '')); if (m !== undefined && m > a.j && !w.slice(a.j, m).some((x) => /^([.,;!?]|i|j|je)$/.test(x))) { scope.other.at = m; for (let x = atoms.length - 1; x > n; x--) if (atoms[x]!.j <= m && !atoms[x]!.time) atoms.splice(x, 1); } }
+            { const m = [...Array(9).keys()].map((x) => a.j + x).find((x) => /^(was|were|is|kept|etait|jouait|scrollait|buvait|had|drank|played)$/.test(w[x] ?? '')); if (m !== undefined && m > a.j && !w.slice(a.j, m).some((x, y) => /^([.,;!?]|i|j|je|we|nous)$/.test(x) || (x === 'on' && languageAt(w, a.j + y) === 'fr'))) { scope.other.at = m; for (let x = atoms.length - 1; x > n; x--) if (atoms[x]!.j <= m && !atoms[x]!.time) atoms.splice(x, 1); } }
             // "my teacher was funny": the sentence about them ends there, unless something happens in it.
             if (/^(was|were|is|are|est|etait|sont|etaient)$/.test(nextWord) && !atoms.slice(n + 1, n + 4).some((x) => x.i <= a.j + 3 && !x.time && !isTag(x.sense, 'verb', 'and', 'with', 'then', 'me'))) { scope.other.at -= REACH.other - 2; brief = true; }
           }
@@ -467,6 +468,8 @@ export function read(text: string, context: ReadingContext): Reading {
   }
   fixTimes(t, w, times, atoms);
   const lonelyTimes = attach(times, groups, atoms, w);
+  // "planned to study from 2 to 5 but I started at 3 and finished at 5:30": done, at another hour.
+  for (const g of groups) if (g.intent && !g.neg && !g.skip && g.day === 'today') { const begun = g.times.find((x) => x.i > g.i + 3 && (x.from || x.to) && w.slice(Math.max(0, x.i - 3), x.i).some((y) => /^(started|began|commence|debute|finished|fini|termine)$/.test(y))); if (begun) { g.intent = false; g.only = begun.i; } }
   for (const g of groups) if (g.only !== undefined && g.times.some((x) => x.i >= g.only!)) g.times = g.times.filter((x) => x.i >= g.only!);
   weigh(t, w, groups, atoms, inTime);
   // "stopped gaming after 30 minutes": so I did play for 30 minutes.

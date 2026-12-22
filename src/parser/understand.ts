@@ -205,6 +205,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (g.day === 'yesterday' || g.other || (g.about && item.slip)) return;
       // "my aunt came over": the family, not a friend.
       if (item.activity === 'social' && g.senses.some((x) => x.k === 'act' && x.id === 'social:visit')) { if (reading.tokens.slice(Math.max(0, g.i - 5), g.j + 5).some((x) => /^(aunt|uncle|cousins?|grandma|grandpa|grandparents|parents|brother|sister|nephew|niece|mum|mom|dad|family|tante|oncle|cousines?|mamie|papi|papy|frere|soeur|famille|neveu|mere|pere|maman|papa)$/.test(x.w))) { item.activity = 'family'; item.title = 'family'; } }
+      // "worked on logo design from 10 to 12, sent 20 emails"
+      if (item.activity === 'chores' && item.title === 'paperwork' && !item.times.length && items.at(-1)?.activity === 'business' && items.at(-1)!.text === n && g.i - items.at(-1)!.group.j <= 12 && g.words.some((x) => /mail/.test(x))) { if (real(g)) { const b = items.at(-1)!; b.part ??= 'clients'; b.action ||= 'emails'; } return; }
       const wish = { activity: item.activity as Activity, subject: item.subject, sport: item.sport };
       if (g.day === 'tomorrow' || (g.future && !g.intent)) { if (!g.neg && !item.what && !item.slip) out.tomorrow.push(wish); return; }
       if (!real(g)) {
@@ -244,6 +246,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
     for (const [a, b] of reading.leftovers) { const from = reading.tokens[a]!.from, to = reading.tokens[b - 1]!.to; if (!items.some((x) => x.what && x.text === n && x.group.from <= from && x.group.to >= to)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
   });
 
+  // "wanted to revise physics but scrolled, so only did 20 min of physics": done after all.
+  out.notDone = out.notDone.filter((x) => !(x.why === 'intended' && items.some((y) => y.activity === x.activity && y.subject === x.subject && y.sport === x.sport && !y.what)));
   // "Maths and physics from 2 to 4": the time is for both.
   items.forEach((x, i) => {
     const before = items[i - 1];
