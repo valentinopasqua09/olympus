@@ -18,14 +18,17 @@
 - REAL PUSH received in Chrome on the Mac, decrypted on the device (`scripts/real-push.ts`). Up to 1 minute late: the job runs every minute
 - Night job ran once: green
 
+- Real iPhone, test 1: installed, push received while locked, opens in airplane mode, sync green. The text was the fallback (cause and fix: D13)
+- Test 2 online: separate notification key; proven in Chrome with the protected key destroyed before the push
+
 ## Waiting for the owner
-- Result of the 2-minute iPhone test (sent 22 December 2026)
+- iPhone test 2. The notification ends with a report: `box`, `cache`, `key`
 
 ## Exact next action
-1. Check the run of `iphone.yml` (real Safari on a simulator, never finished yet); fix until green
-2. iPhone result: "I can reach you" = push + decryption work. "Something new is waiting" = push works, decryption fails
-3. After the test, delete the iPhone's test space in the project `olympus` (never open the other project)
-4. Add `test:real` to the night job; note the date to measure the Supabase pause risk
+1. Read the report. Expected on a locked iPhone: `box ok`, `key` = an error or Timeout. If box AND cache fail, no storage is readable while locked: write the limit, use a short generic text
+2. `iphone.yml` (real Safari on a simulator): never green yet. First run got no Mac from GitHub; check the latest run and fix
+3. Delete the iPhone's test space in the project `olympus` (never open the other project)
+4. Remove the report line and `skipWaiting` from `src/sw.ts`; add `test:real` to the night job; note the date for the Supabase pause risk
 5. Gate 1, then step 2: REQUIREMENTS.md, data model, event log, SimLab
 
 ## Known bugs / risks
