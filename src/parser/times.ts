@@ -81,6 +81,8 @@ function clock(t: readonly Token[], i: number, strong: boolean): Read | null {
   }
   if (eq(t[i], 'midnight', 'minuit')) {
     const half = eq(t[i + 1], 'et') && eq(t[i + 2], 'demi', 'demie') ? 30 : eq(t[i + 1], 'et') && eq(t[i + 2], 'quart') ? 15 : 0;
+    const past = half ? null : number(t, i + 1);
+    if (past && past.n >= 5 && past.n < 60 && Number.isInteger(past.n) && !NOT_CLOCK.has(t[past.j]?.w ?? '')) return { clock: [[DAY + past.n, 0]], j: past.j };
     return { clock: [[DAY + half, 0]], j: i + (half ? 3 : 1) };
   }
   // half past nine, quarter to five, ten past six
@@ -206,7 +208,7 @@ function part(t: readonly Token[], i: number): Time | null {
     if (bare && bare.p !== 'day' && t[i]!.w !== 'night' && (i === 0 || (t[i - 1]!.kind !== 'word' && t[i - 1]!.kind !== 'number')) && (eq(after, ':', '-') || (after?.kind === 'word' && t[i]!.w !== 'soiree' && !eq(after, 'run', 'routine', 'session', 'walk', 'class', 'was', 'etait')))) return { i, j: eq(after, ':', '-') ? bare.j + 1 : bare.j, part: bare.p!, leansRight: true };
     return null;
   }
-  while (eq(t[k], 'the', 'la', 'le', 'l', 'ma', 'my', 'fin', 'debut', 'milieu', 'late', 'early', 'd', 'de', 'long')) k++;
+  while (eq(t[k], 'this', 'ce', 'cet', 'cette', 'in', 'dans', 'at', 'during', 'pendant', 'en', 'du', 'the', 'la', 'le', 'l', 'ma', 'my', 'fin', 'debut', 'milieu', 'late', 'early', 'd', 'de', 'long')) k++;
   const w = word(k);
   if (!w || (w.p === 'day' && !full)) return null;
   return { i, j: w.j, part: w.p!, ...(full ? { full } : {}) };
@@ -270,7 +272,8 @@ function timeAt(t: readonly Token[], i: number): Time | null {
   const weak = eq(t[start], 'de', 'des', 'a', 'au', 'for', 'pour', 'like') || prep === '';
   const lengthFirst = prep === 'for' ? length(t, k) : null;
   if (lengthFirst) return { i, j: lengthFirst.j, minutes: lengthFirst.minutes, ...(vague || lengthFirst.vague ? { vague: true } : {}), ...(eq(t[lengthFirst.j], 'of', 'de', 'd') && !clock(t, lengthFirst.j + 1, true) ? { leansRight: true } : {}) };
-  if (prep === 'for') return null;
+  // "the guitar for 20 min and the piano for 10"
+  if (prep === 'for') { const n = number(t, k); return n && n.n >= 5 && n.n <= 90 && n.n % 5 === 0 && (t[n.j] === undefined || t[n.j]!.kind === 'sign') && t.slice(Math.max(0, i - 12), i).some((x) => MIN.has(x.w)) ? { i, j: n.j, minutes: n.n } : null; }
 
   // "gym around 8 for an hour", "maths 2-4", "lectures 9-3pm"
   const soon = number(t, k), after = soon ? t[soon.j] : undefined, whole = prep === '' && soon !== null && Number.isInteger(soon.n) && soon.n >= 1 && soon.n <= 24;

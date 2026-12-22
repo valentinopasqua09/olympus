@@ -218,6 +218,9 @@ export function read(text: string, context: ReadingContext): Reading {
     if (f.act?.id === 'scrolling:youtube' && (s.k === 'subject' || s.k === 'concept') && ['none', 'verb'].includes(l) && far <= 4) return true;
     if (s.k === 'subject' && l === 'none' && far === 0 && !g.times.length && g.senses.some((x) => x.k === 'subject' && x.s === s.s)) return true;
     if (f.act?.id === 'business:business' && s.k === 'subject' && (far === 0 || /^(d|de|of|in|en)$/.test(prep)) && far <= 1) return true;
+    if ((s.k === 'business' || s.k === 'part') && g.senses.some((x) => x.k === 'subject' && x.s === 'cs') && ['none', 'verb'].includes(l) && !g.times.length && far <= 5) return true;
+    // "tidied my notes", "bike in front of a series"
+    if (f.act?.id === 'chores:cleaning' && isTag(s, 'class', 'homework') && l === 'none' && far <= 2) return true;
     if (['stop', 'then', 'but', 'me'].includes(l) || far > (s.k === 'act' && s.id === 'business:business' ? 14 : 5)) return false;
     // "bike cleaning from 5 to 6, my project": only repeats what it was.
     if ((l === 'comma' || l === 'none') && s.k === 'act' && s.id === 'business:business' && f.business && !nextIsTime) return true;
@@ -268,8 +271,8 @@ export function read(text: string, context: ReadingContext): Reading {
     }
   };
 
-  const prepBefore = (i: number) => { let k = i - 1; while (/^(the|le|la|les|l|my|mon|ma|mes|un|une|a|an|some|des|du)$/.test(w[k] ?? '') && /^(on|in|of|de|en|sur|for|pour|with|avec|at)$/.test(w[k - 1] ?? '')) k--; return w[k] ?? ''; };
-  const starts = (a: Atom) => !!a.fact || (!!a.sense && (a.sense.k !== 'tag' ? a.sense.k !== 'body' : isTag(a.sense, 'work', 'play', 'watch', 'exam', 'class', 'homework', 'cards', 'session', 'company', 'people', 'alcohol', 'drank', 'glass', 'soft', 'drunk', 'wake', 'bed', 'asleep', 'slept', 'sick', 'hurt', 'neutral')));
+  const prepBefore = (i: number) => { let k = i - 1; while (/^(the|le|la|les|l|my|mon|ma|mes|un|une|a|an|some|des|du)$/.test(w[k] ?? '') && /^(on|in|of|de|en|sur|for|pour|with|avec|at|devant|watching)$/.test(w[k - 1] ?? '')) k--; return w[k] ?? ''; };
+  const starts = (a: Atom) => !!a.fact || (!!a.sense && (a.sense.k !== 'tag' ? a.sense.k !== 'body' : isTag(a.sense, 'work', 'play', 'watch', 'exam', 'class', 'homework', 'cards', 'session', 'company', 'people', 'alcohol', 'drank', 'glass', 'soft', 'drunk', 'wake', 'bed', 'asleep', 'slept', 'again', 'sick', 'hurt', 'neutral')));
   const absorb = (g: Group, a: Atom) => {
     if (a.fact) g.facts.push(a.fact);
     if (a.sense) { if (a.sense.k === 'tag') g.tags.add(a.sense.t); else g.senses.push(a.sense); }
@@ -292,6 +295,8 @@ export function read(text: string, context: ReadingContext): Reading {
     const s = a.sense;
     // "I should call grandma, spent an hour on physics": a past verb ends what was only planned.
     if (a.words && tellsPast(a.i) && !/^(have|ve|has|had|be|been|get|avoir|etre|ai|avais|aurais|to)$/.test(w[a.i - 1] ?? '') && !isTag(s, 'intent', 'neg', 'almost', 'skip', 'future', 'instead', 'resist')) { scope.future = off(); if (scope.skip.used) scope.skip = off(); if (!(isTag(s, 'verb') && /^(had)$/.test(w[a.i]!))) scope.intent = off(); }
+    // "I stopped at 1 beer": I had one.
+    if (isTag(s, 'resist') && /^(at|a)$/.test(w[a.j] ?? '') && number(t, a.j + 1) && isTag(atoms.find((x) => x.i >= a.j + 2)?.sense, 'alcohol', 'glass')) continue;
     if (s?.k === 'tag') {
       const word = w[a.i]!, nextWord = w[a.j] ?? '';
       const actSoon = (reach: number) => { for (let m = n + 1; m < atoms.length && atoms[m]!.i <= a.j + reach; m++) { if (isTag(atoms[m]!.sense, 'then', 'but', 'fix')) return false; if (isAct(atoms[m])) return true; } return false; };
@@ -379,6 +384,7 @@ export function read(text: string, context: ReadingContext): Reading {
     if (last && !last.dropped && !changed && fixAt < last.j && joins(last, a, link, timeBetween, prepBefore(a.i), !!next?.time && next.i <= a.j + 1)) { absorb(last, a); if (a.fact?.f === 'money' || a.fact?.f === 'grade') { loose.forEach((x) => last!.tags.add(x)); loose = []; } if (isTag(s, 'alcohol', 'glass', 'drank')) countDrinks(last, a.i); link = 'none'; continue; }
     // "hung out at the mall": the place, not another activity.
     if (last && s?.k === 'act' && ['chores', 'hobby', 'transport'].includes(s.a) && link === 'none' && a.i - last.j <= 3 && /^(at|in|au|dans|a)$/.test(prepBefore(a.i)) && ['social', 'family'].includes(fieldsOf(last).act?.a ?? '')) { last.j = Math.max(last.j, a.j); continue; }
+    if (last && s?.k === 'act' && s.id === 'hobby:watching' && link === 'none' && a.i - last.j <= 4 && /^(devant|watching|of)$/.test(prepBefore(a.i)) && fieldsOf(last).act?.a === 'sport') { last.j = Math.max(last.j, a.j); continue; }
     // A teacher of maths is not maths.
     if (s?.k === 'subject' && (/^(teacher|prof|professor|tutor|book|livre)$/.test(w[a.j] ?? '') || (w[a.i - 1] === 'de' && /^(prof|professeur|livre)$/.test(w[a.i - 2] ?? '')))) continue;
     const g = newGroup(a);
@@ -497,7 +503,7 @@ function fixTimes(t: readonly Token[], w: readonly string[], times: Time[], atom
   }
 }
 
-const takesTime = (g: Group) => !g.dropped && !g.facts.some((f) => (f.f === 'grade' && !g.tags.has('exam')) || f.f === 'money') && (g.senses.length === 0 || !g.senses.every((s) => s.k === 'mood' || s.k === 'body')) || g.tags.has('wake') || g.tags.has('bed') || g.tags.has('asleep') || g.tags.has('slept') || g.unknown;
+const takesTime = (g: Group) => !g.dropped && !g.facts.some((f) => (f.f === 'grade' && !g.tags.has('exam')) || f.f === 'money') && (g.senses.length === 0 || !g.senses.every((s) => s.k === 'mood' || s.k === 'body')) || g.tags.has('wake') || g.tags.has('bed') || g.tags.has('asleep') || g.tags.has('slept') || g.tags.has('again') || g.unknown;
 /** Gives each time to the right activity: usually the one just before, unless the sentence starts with the time. */
 function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: readonly string[]): Time[] {
   const able = groups.filter((g) => g.tags.size + g.senses.length > 0 || g.unknown ? takesTime(g) : false).filter((g) => !g.minor && (g.unknown || !(g.senses.length === 0 && [...g.tags].every((x) => ['sick', 'hurt', 'soft', 'people'].includes(x)) && !g.tags.has('people'))));
@@ -535,7 +541,8 @@ function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: reado
         const clash = mine.filter((x) => had.includes(x)).length;
         // Two full ranges joined by "and" = the same activity twice.
         const said = clash ? times[s.chosen.lastIndexOf(g)]! : null;
-        if (said) cost += mine.length === 2 && had.length === 2 && ['and', 'then', 'comma'].includes(linkBetween(said.j, time.i, atoms, w)) && !groups.some((x) => x.i >= said.j && x.i < time.i) ? 0.2 - COST[linkBetween(Math.min(g.j, time.i), time.i, atoms, w)] : 2.5 * clash;
+        const parted = said && time.minutes !== undefined && said.minutes !== undefined && linkBetween(said.j, time.i, atoms, w) === 'and' && times.some((x) => x.part && x.i >= said.j && x.i <= time.i) && times.some((x) => x.part && x.i >= time.j && x.i <= time.j + 1);
+        if (parted) cost += 0.2; else if (said) cost += mine.length === 2 && had.length === 2 && ['and', 'then', 'comma'].includes(linkBetween(said.j, time.i, atoms, w)) && !groups.some((x) => x.i >= said.j && x.i < time.i) ? 0.2 - COST[linkBetween(Math.min(g.j, time.i), time.i, atoms, w)] : 2.5 * clash;
         slots.set(g, [...had, ...mine]);
       }
       nextBeam.push({ cost, chosen: [...s.chosen, g], slots });

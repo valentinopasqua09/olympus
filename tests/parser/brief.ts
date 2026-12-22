@@ -18,6 +18,7 @@ export function brief(u: Understood): string[] {
   if (u.wake !== null) out.push(`wake ${hm(u.wake)}`);
   if (u.bed !== null) out.push(`bed ${hm(u.bed)}`);
   if (u.lastBed !== null) out.push(`lastbed ${hm(u.lastBed)}`);
+  if (u.sleepMinutes !== null) out.push(`sleep ${u.sleepMinutes}m`);
   if (u.mood !== null) out.push(`mood ${u.mood}`);
   if (u.drinks !== null) out.push(`drinks ${u.drinks}`);
   if (u.slips.alcohol) out.push('!alcohol');

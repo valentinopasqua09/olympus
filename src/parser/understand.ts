@@ -3,6 +3,7 @@ import type { Activity, FieldsOf, Part, Subject } from '../core/model/kinds.ts';
 import { DICTIONARY, match, type Sense, type Tag } from './lexicon.ts';
 import { place, type Draft } from './place.ts';
 import { read, SLIP_ACTS, type Group, type Reading } from './read.ts';
+import type { Time } from './times.ts';
 import type { DayText, NotDone, Question, ReadBlock, ReadingContext, Span, Understood } from './types.ts';
 
 interface Item extends Draft {
@@ -69,7 +70,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   if (/^(from|before|after|avant|apres|depuis)$/.test(g.prep) && has('class') && !timed && !subject) return null;
   if (subject && !timed && !has('work', 'homework', 'class', 'cards', 'exam') && /^(in|en|at|about|of|than|que|like|love|hate|aime|deteste|adore|behind)$/.test(g.prep)) return null;
   if (has('class')) {
-    if (has('work', 'homework') && subject) return study();
+    if ((has('work', 'homework') && subject) || (has('watch') && (subject || other))) return study();
     const mine = subject ? context.classes.filter((c) => c.subject === subject) : context.classes;
     return make('class', subject ?? other ?? 'class', { subject, ...(mine.length ? { known: { start: mine[0]!.start, end: mine.at(-1)!.end } } : {}) });
   }
@@ -102,6 +103,8 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
 
 const same = (a: { activity: string; subject: Subject | null; sport: string | null; business?: string | null }, b: { activity: string; subject: Subject | null; sport: string | null; business?: string | null }) =>
   a.activity === b.activity && (a.subject === b.subject || !a.subject || !b.subject) && (a.sport === b.sport || !a.sport || !b.sport) && (!a.business || !b.business || a.business === b.business);
+/** One says when, the other how long. */
+const complete = (a: Time, b: Time) => (a.from !== undefined && !a.to && a.minutes === undefined && b.minutes !== undefined && !b.from) || (b.from !== undefined && !b.to && b.minutes === undefined && a.minutes !== undefined && !a.from);
 const real = (g: Group) => !g.neg && !g.intent && !g.almost && !g.skip && !g.other && !g.avoided && !g.future && g.day === 'today' && !g.dropped;
 
 function moodOf(g: Group, reading: Reading): number | null {
@@ -147,13 +150,15 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         if (type) for (const m of money) out.money.push({ type, cents: m.cents, business }); else out.unknown.push({ quote: quote(g.from, g.to), span });
         return;
       }
-      if (has('sick') && g.senses.length === 0) { if (real(g)) out.sick = true; return; }
+      if (has('sick') && g.senses.length === 0) { if (real(g) && !/^(coach|teacher|prof|friend|pote|mum|mom|dad|mere|pere|soeur|frere|sister|brother|partner|binome|cousin|cousine|il|elle|he|she)$/.test(reading.tokens[g.i - 1]?.w ?? '')) out.sick = true; return; }
       if (has('neutral') && g.senses.length === 0) return;
       if (has('hurt')) { if (real(g)) { const b = g.senses.find((x) => x.k === 'body' || x.k === 'muscle'); if (b?.k === 'body' || b?.k === 'muscle') out.pains.push(b.name); } return; }
       const kilos = g.facts.find((f) => f.f === 'kg');
       if (has('weigh') && kilos) { if (real(g)) out.weightKg = kilos.kg; return; }
       const mood = moodOf(g, reading);
       if (g.senses.some((x) => x.k === 'mood')) { if (mood !== null) out.mood = mood; return; }
+      // "woke up at 6:30 but went back to sleep until 8"
+      if (has('again') && real(g)) { const end = g.times.find((t) => t.to && !t.from), up = items.findLast((x) => x.activity === 'wake'); if (end) { const { to, ...rest } = end; if (up) up.times = [{ ...rest, from: to! }]; else items.push({ ...start, activity: 'wake', title: '', times: [{ ...rest, from: to! }] }); } return; }
       if (has('slept') && g.senses.length === 0) {
         if (real(g) && g.times.some((t) => t.part && t.full)) { items.push({ ...start, activity: 'rest', title: 'rest' }); return; }
         const until = g.times.find((t) => t.to && !t.from), length = g.times.find((t) => t.minutes !== undefined);
@@ -217,12 +222,12 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (item.activity === 'study' && !g.tags.has('work') && !g.tags.has('homework') && ['comma', 'and'].includes(g.link) && item.times.some((t) => t.from) && lastItem?.activity === 'class' && lastItem.text === n && !lastItem.times.some((t) => t.from && t.to) && (lastItem.subject === null ? !lastItem.times.length : lastItem.listed)) { item.activity = 'class'; item.listed = true; if (lastItem.subject === null) items.pop(); }
       if (item.activity === 'class' && item.subject && !item.times.length && g.link === 'comma' && lastItem?.activity === 'class' && lastItem.subject === null && lastItem.times.length && lastItem.text === n) { lastItem.subject = item.subject; lastItem.title = item.title; return; }
       // The same thing told again, in a later text or a few words later: one activity, better known.
-      const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length : x === items.at(-1) && ((x.activity === 'sport' && !x.times.length !== !item.times.length) || (x.activity === 'rest' && !(x.times.length && item.times.length)))
+      const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length : x === items.at(-1) && ((x.activity === 'sport' && (!x.times.length !== !item.times.length || (g.link === 'comma' && x.times.length === 1 && item.times.length === 1 && complete(x.times[0]!, item.times[0]!)))) || (x.activity === 'rest' && !(x.times.length && item.times.length)))
         // "off to school, we had classes until 3"; "worked on stickers: 2 designs and 10 messages, it took me 2h"
         || (x.text === n && x === items.at(-1) && !x.times.some((t) => t.from || t.to || t.minutes !== undefined) && ((x.activity === 'class' && item.times.length > 0) || (x.activity === 'business' && !g.senses.some((s) => s.k === 'business'))))));
       if (twin >= 0) {
         const old = items[twin]!;
-        items[twin] = { ...old, ...(item.subject ? { subject: item.subject } : {}), ...(item.sport ? { sport: item.sport, title: item.title } : {}), concepts: [...new Set([...old.concepts, ...item.concepts])], details: { ...old.details, ...item.details }, part: old.part ?? item.part, action: [...new Set([old.action, item.action].filter(Boolean))].join(', '), times: item.times.length ? item.times : old.times, sure: Math.max(old.sure, item.sure), group: { ...old.group, to: old.text === n ? g.to : old.group.to } };
+        items[twin] = { ...old, ...(item.subject ? { subject: item.subject } : {}), ...(item.sport ? { sport: item.sport, title: item.title } : {}), concepts: [...new Set([...old.concepts, ...item.concepts])], details: { ...old.details, ...item.details }, part: old.part ?? item.part, action: [...new Set([old.action, item.action].filter(Boolean))].join(', '), times: item.times.length && old.times.length && complete(old.times[0]!, item.times[0]!) ? [...old.times, ...item.times] : item.times.length ? item.times : old.times, sure: Math.max(old.sure, item.sure), group: { ...old.group, to: old.text === n ? g.to : old.group.to } };
         return;
       }
       // "physics test tomorrow so I revised from 5 to 8": the subject was said just before.
@@ -230,6 +235,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       items.push(item);
       // "from 2 to 3 and from 5 to 6": the same activity twice.
       const ranges = g.times.filter((t) => t.from && t.to);
+      // "2h this morning and 3h this afternoon"
+      const lengths = g.times.filter((t) => t.minutes !== undefined && !t.from), parts = g.times.filter((t) => t.part);
+      if (lengths.length === 2 && parts.length === 2) { item.times = [lengths[0]!, parts[0]!]; items.push({ ...item, times: [lengths[1]!, parts[1]!] }); }
       if (ranges.length > 1) { item.times = [ranges[0]!]; for (const r of ranges.slice(1)) items.push({ ...item, times: [r] }); }
     });
     for (const x of reading.lonelyTimes) if (x.minutes !== undefined || (x.from && x.to)) { let b = x.j; while (b < reading.tokens.length && b < x.j + 4 && reading.tokens[b]!.kind === 'word' && !reading.groups.some((g) => b >= g.i && b < g.j)) b++; const from = reading.tokens[x.i]!.from, to = reading.tokens[b - 1]!.to; if (!reading.leftovers.some(([p, q]) => p < b && q > x.i)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
