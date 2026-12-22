@@ -8,11 +8,11 @@ on:
         description: Which Mac (Intel ones have their own queue)
         type: choice
         options: [macos-latest, macos-15-intel]
-        default: macos-latest
+        default: macos-15-intel
 permissions: { contents: read }
 jobs:
   safari:
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

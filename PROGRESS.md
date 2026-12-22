@@ -1,7 +1,7 @@
 # Progress
 
-**Current step: 2 of 9** (data model, event log, SimLab). Gate 1: OPEN since 22 December 2026.
-Gate 2: everything passes except the iPhone simulator lane.
+**Step 2 of 9 finished.** Gates 1 and 2: OPEN since 22 December 2026.
+**Step 3 starts only when the owner writes "go"** (asked on 22 December 2026).
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -12,12 +12,13 @@ Gate 2: everything passes except the iPhone simulator lane.
 - SimLab (`simlab/`): 12 people, calendar, mind, body, business, trust, messy EN/FR text, truth wall, seed groups
 - Gate 2 checks: 67 tests pass, 20/20 planted bugs caught, locked seeds pass (12 people x 5 years), 10 browser tests, 6 real-server tests
 
+- iPhone lane green: real Safari 26.2 in the simulator, the app opens with the server off (run 51135340544). Night job green with SimLab
+
 ## Waiting for the owner
-- Nothing
+- "go" for step 3
 
 ## Exact next action
-1. `iphone.yml` (real Safari on a simulator): never green yet, needed to open gate 2. GitHub is short of Macs: check the latest runs first
-2. Step 3: Zeus's text parser in `src/parser/`. NEVER open `simlab/speech/phrases.ts` to choose its words (D22)
+1. After "go", step 3: Zeus's text parser in `src/parser/`. NEVER open `simlab/speech/phrases.ts` to choose its words (D22)
    Score it against `Said.claims`: activities F1 >= 90%, median time error <= 15 min, 0 false bad habit on `Said.traps`
 
 ## Known bugs / risks
@@ -32,7 +33,7 @@ Gate 2: everything passes except the iPhone simulator lane.
 - `node scripts/planted.ts` (tests the tests) | `node scripts/sim-report.ts` (writes SIM_REPORT.md)
 - `node scripts/sim-look.ts look <person> <day> <days>` (read a hidden life) | `node scripts/sim-obey.ts` (who follows advice)
 - Gate only: `OLYMPUS_GATE=1 SIM_GROUP=locked SIM_SEEDS=5 npx vitest run tests/sim/life.test.ts`
-- `gh workflow run iphone.yml -f runner=macos-15-intel`
+- `gh workflow run iphone.yml -f runner=macos-15-intel` (Intel: Apple Silicon Macs were never free). Check that the run uses the latest commit
 
 ## Last simulation scores
 Virtual lives: all believable. App scores: nothing to measure yet (agents come in steps 3 and 4). See SIM_REPORT.md.
