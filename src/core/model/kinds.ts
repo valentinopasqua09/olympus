@@ -1,6 +1,6 @@
 // Everything the app can remember. Adding a field is safe; changing one needs a migration.
 import type { Migrations } from '../log/migrate.ts';
-import { cents, clockMinutes, day, flag, integer, list, maybe, number, object, oneOf, record, text, type Row, type Shape } from './schema.ts';
+import { cents, clockMinutes, day, flag, integer, list, maybe, number, object, oneOf, record, text, type Field, type Row, type Shape } from './schema.ts';
 
 export const SUBJECTS = ['maths', 'physics', 'chemistry', 'cs'] as const;
 export const AGENTS = ['money', 'job', 'hercules', 'life'] as const;
@@ -23,6 +23,7 @@ const idOrNone = maybe(id);
 const subject = oneOf(SUBJECTS);
 const scale5 = integer(1, 5);
 const title = text(300);
+const oneNumberOrText: Field<number | string> = { ok: (v) => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 300), fallback: undefined };
 const DAY_MINUTES = 24 * 60;
 
 export const KINDS = {
@@ -39,9 +40,13 @@ export const KINDS = {
   fixedEvent: { day: day(), start: clockMinutes(), end: clockMinutes(), title },
   // --- job ---
   subject: { subject, target: number(0, 20, 14), coefficient: number(0, 100, 1) },
-  concept: { subject, title, importance: scale5, difficulty: scale5, hours: maybe(number(0, 200)), prerequisites: list(id, 50) },
-  studyTask: { subject, title, due: maybe(day()), minutes: maybe(integer(1, 6000)), concepts: list(id, 200), done: flag(false) },
-  exam: { subject, title: text(300, 'Exam'), day: day(), start: maybe(clockMinutes()), coefficient: number(0, 100, 1), concepts: list(id, 500), grade: maybe(number(0, 20)) },
+  concept: { subject, title, importance: scale5, difficulty: scale5, hours: maybe(number(0, 200)), prerequisites: list(id, 50), /** Seen in class since that day. */ since: maybe(day()) },
+  /** `minutes`: what I expected. `spent`: what it really took. */
+  studyTask: { subject, title, due: maybe(day()), minutes: maybe(integer(1, 6000)), concepts: list(id, 200), done: flag(false), doneOn: maybe(day()), spent: maybe(integer(1, 6000)) },
+  exam: { subject, title: text(300, 'Exam'), day: day(), start: maybe(clockMinutes()), coefficient: number(0, 100, 1), concepts: list(id, 500), grade: maybe(number(0, 20)),
+    /** Frozen the morning of the exam, to compare later with the real grade. */
+    predicted: maybe(number(0, 20)), predictedLow: maybe(number(0, 20)), predictedHigh: maybe(number(0, 20)),
+  },
   anki: { subject, day: day(), reviewed: integer(0, 5000, 0), fresh: integer(0, 5000, 0), minutes: integer(0, DAY_MINUTES, 0), correct: maybe(number(0, 1)) },
   // --- money ---
   business: { title, type: oneOf(['service', 'product']), budget: cents(0), status: oneOf(['idea', 'active', 'paused', 'stopped'], 'idea'), archived: flag(false) },
@@ -51,6 +56,8 @@ export const KINDS = {
   cash: { day: day(), cents: cents() },
   rejectedIdea: { idea: id },
   // --- hercules ---
+  /** The sports I can do. */
+  mySport: { sport: text(40), active: flag(true) },
   measure: { day: day(), metric: text(60), value: number(0, 100_000), unit: text(20, '') },
   healthDay: { day: day(), food: maybe(scale5), protein: maybe(oneOf(['low', 'ok', 'high'])), drinks: maybe(integer(0, 60)) },
   // --- life ---
@@ -68,16 +75,25 @@ export const KINDS = {
     subject: maybe(subject), concepts: list(id, 50), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''),
     sport: maybe(text(40)), effort: maybe(number(1, 10)), details: record(text(200)), confidence: number(0, 1, 1),
   },
-  /** What the timetable alone can't hold: when I got up, went to bed, slips without a time. Confirmed by me. */
-  dayFacts: { day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), slips: record(integer(0, 100)), confirmed: flag(false) },
+  /** What the timetable alone can't hold: when I got up, went to bed, bad habits (one count per habit). Confirmed by me. */
+  dayFacts: {
+    day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), slips: record(integer(0, 100)), confirmed: flag(false),
+    /** I told this day myself. False: only the bedtime is known, from the next day. */
+    told: flag(false), sick: flag(false), distress: flag(false), pains: list(text(60), 20),
+    /** What I said I want to do the next day. */
+    wishes: list(object({ activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)) }), 20),
+  },
   /** `times`: how often I made the same correction. */
   learnedWord: { word: text(100), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), times: integer(1, 1e6, 1) },
   // --- zeus ---
   /** Frozen when given: a day is graded against the plan I really received. */
   plan: {
     day: day(), madeAt: number(0, 1e15),
-    blocks: list(object({ start: clockMinutes(), end: clockMinutes(), agent: maybe(oneOf(AGENTS)), title, activity: oneOf(ACTIVITIES), subject: maybe(subject), weight: number(0, 100, 1), rest: flag(false) }), 100),
-    advice: list(object({ agent: oneOf(AGENTS), title, priority: integer(1, 5), activity: oneOf(ACTIVITIES), subject: maybe(subject), minutes: maybe(integer(0, DAY_MINUTES)) }), 20),
+    blocks: list(object({ start: clockMinutes(), end: clockMinutes(), agent: maybe(oneOf(AGENTS)), title, activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''), weight: number(0, 100, 1), rest: flag(false) }), 100),
+    advice: list(object({ agent: oneOf(AGENTS), title, priority: integer(1, 5), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), minutes: maybe(integer(0, DAY_MINUTES)), code: text(60, ''), data: record(oneNumberOrText) }), 20),
+    /** What Zeus imposed on the agents that day. */
+    conditions: list(object({ agent: oneOf(AGENTS), kind: text(40), from: day(), until: day(), code: text(60), data: record(oneNumberOrText) }), 40),
+    bed: maybe(clockMinutes()), light: flag(false),
   },
   notice: { at: number(0, 1e15), title, body: text(1000, ''), read: flag(false), code: text(60, '') },
   setting: { value: text(1000, '') },

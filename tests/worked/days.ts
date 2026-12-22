@@ -10,7 +10,7 @@ export interface WorkedDay {
   name: string; text: string[]; plan: Line[]; advice?: Advice[];
   weights?: [job: number, hercules: number, money: number, life: number]; wake?: number; bed?: number;
   habits?: Record<string, Severity>;
-  /** Written the next morning. */ nextMorning?: boolean;
+  /** Written the next morning: nobody can tell at 23:40 that they went to bed at 1:00. */ nextMorning?: boolean;
   expected: { areas?: Partial<Record<Agent, number>>; O?: number; A?: number | null; R?: number; slips?: Record<string, number>; grade: number | null; why?: string };
 }
 export const HABITS_OF_THE_EXAMPLES: Record<string, Severity> = { 'late-wake': 'minor', 'late-bed': 'minor', scrolling: 'major', 'video-games': 'major', alcohol: 'ruins', masturbation: 'minor' };
@@ -21,10 +21,10 @@ export const DAYS: WorkedDay[] = [
     plan: [['job', 'study', 'maths', 120], ['job', 'study', 'physics', 60], ['hercules', 'sport', 'gym', 60], ['money', 'business', null, 30]],
     advice: [['job', 'study', 'maths', 120, 5], ['hercules', 'sport', 'gym', 60, 3], ['money', 'business', null, 30, 2]],
     expected: { areas: { job: 1, hercules: 1, money: 1 }, O: 1, A: 1, R: 1, slips: {}, grade: 20 } },
-  { name: 'everything done, then a party with beers', text: ['up at 8, maths from 9 to 11, gym from 17:00 to 18:00, then a party and i had 3 beers, in bed at 23:45'],
+  { nextMorning: true, name: 'everything done, then a party with beers', text: ['up at 8, maths from 9 to 11, gym from 17:00 to 18:00, then a party and i had 3 beers, in bed at 23:45'],
     plan: [['job', 'study', 'maths', 120], ['hercules', 'sport', 'gym', 60]], advice: [['job', 'study', 'maths', 120, 5]],
     expected: { areas: { job: 1, hercules: 1 }, O: 1, A: 1, R: 1, slips: { alcohol: 1 }, grade: 7 } },
-  { name: 'nothing done', text: ["levé à 11h, j'ai scrollé de 14h à 18h, couché à 2h du mat"],
+  { nextMorning: true, name: 'nothing done', text: ["levé à 11h, j'ai scrollé de 14h à 18h, couché à 2h du mat"],
     plan: [['job', 'study', 'maths', 120], ['hercules', 'sport', 'gym', 60]], advice: [['job', 'study', 'maths', 120, 4]],
     expected: { areas: { job: 0, hercules: 0 }, O: 0, A: 0, R: 0, slips: { 'late-wake': 1, scrolling: 1, 'late-bed': 1 }, grade: 0 } },
   { name: 'half of the work', text: ['woke up at 8:10, maths from 10 to 11, gym from 18:00 to 18:45'],
@@ -58,13 +58,13 @@ export const DAYS: WorkedDay[] = [
   { name: 'the same bad habit twice', text: ['maths from 10 to 11, scrolled from 14:00 to 15:00, scrolled again from 20:00 to 21:00'],
     plan: [['job', 'study', 'maths', 60]],
     expected: { areas: { job: 1 }, O: 1, A: null, R: 1, slips: { scrolling: 2 }, grade: 8.45 } },
-  { name: 'exactly 30 minutes late is not late', text: ['woke up at 8:30, maths from 10 to 11, went to bed at midnight'],
+  { nextMorning: true, name: 'exactly 30 minutes late is not late', text: ['woke up at 8:30, maths from 10 to 11, went to bed at midnight'],
     plan: [['job', 'study', 'maths', 60]],
     expected: { areas: { job: 1 }, O: 1, A: null, R: 1, slips: {}, grade: 20 } },
-  { name: '45 minutes late to bed', text: ['maths from 10 to 11, went to bed at 00:15'],
+  { nextMorning: true, name: '45 minutes late to bed', text: ['maths from 10 to 11, went to bed at 00:15'],
     plan: [['job', 'study', 'maths', 60]], advice: [['job', 'study', 'maths', 60, 3]],
     expected: { areas: { job: 1 }, O: 1, A: 1, R: 1, slips: { 'late-bed': 1 }, grade: 18 } },
-  { name: 'a night owl with other targets', wake: 600, bed: 1500, text: ['got up at 10:15, coding from 11 to 12:30, in bed at 1:20am'],
+  { nextMorning: true, name: 'a night owl with other targets', wake: 600, bed: 1500, text: ['got up at 10:15, coding from 11 to 12:30, in bed at 1:20am'],
     plan: [['job', 'study', 'cs', 90]],
     expected: { areas: { job: 1 }, O: 1, A: null, R: 1, slips: {}, grade: 20 } },
   { name: 'nothing bad happened, I only talk about it', text: ["zero tiktok today and i didn't touch any alcohol, my brother played video games all evening, physics from 10 to 11"],
@@ -84,7 +84,7 @@ export const DAYS: WorkedDay[] = [
   { name: 'three texts in one day', habits: { alcohol: 'major' }, text: ['maths from 9:00 to 10:00', 'gym from 18:00 to 19:00', 'two beers with friends'],
     plan: [['job', 'study', 'maths', 60], ['hercules', 'sport', 'gym', 60]],
     expected: { areas: { job: 1, hercules: 1 }, O: 1, A: null, R: 1, slips: { alcohol: 1 }, grade: 13 } },
-  { name: 'the four areas', weights: FOUR, text: ['physique de 10h à 11h, footing de 18h à 18h30, couché à 0h45'],
+  { nextMorning: true, name: 'the four areas', weights: FOUR, text: ['physique de 10h à 11h, footing de 18h à 18h30, couché à 0h45'],
     plan: [['job', 'study', 'physics', 60], ['hercules', 'sport', 'running', 30], ['money', 'business', null, 60], ['life', 'hobby', null, 60]],
     advice: [['job', 'study', 'physics', 60, 5], ['hercules', 'sport', 'running', 30, 4], ['money', 'business', null, 60, 3], ['life', 'hobby', null, 60, 1]],
     // O = 0.65; A = 9/13; R = 0.455 + 0.207692; x 0.9
@@ -97,7 +97,7 @@ export const DAYS: WorkedDay[] = [
     plan: [['job', 'study', 'maths', 120, 3], ['job', 'study', 'physics', 60, 1], ['hercules', 'sport', 'gym', 60]], advice: [['job', 'study', 'maths', 120, 5], ['hercules', 'sport', 'gym', 60, 2]],
     // job = (3 x 0.5 + 1) / 4; O = (0.3125 + 0.15) / 0.8; R = 0.4046875 + 0.15
     expected: { areas: { job: 0.625, hercules: 0.5 }, O: 0.578125, A: 0.5, R: 0.5546875, slips: {}, grade: 11.09375 } },
-  { name: 'every bad habit in one day', text: ['woke up at 10, maths from 11 to 12, scrolled from 14:00 to 15:00, played video games from 15:00 to 17:00, drank 4 beers in the evening, masturbated, went to bed at 3am'],
+  { nextMorning: true, name: 'every bad habit in one day', text: ['woke up at 10, maths from 11 to 12, scrolled from 14:00 to 15:00, played video games from 15:00 to 17:00, drank 4 beers in the evening, masturbated, went to bed at 3am'],
     plan: [['job', 'study', 'maths', 60]],
     // 20 x 0.9^3 x 0.65^2 x 0.35
     expected: { areas: { job: 1 }, O: 1, A: null, R: 1, slips: { 'late-wake': 1, scrolling: 1, 'video-games': 1, alcohol: 1, masturbation: 1, 'late-bed': 1 }, grade: 2.156 } },

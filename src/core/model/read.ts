@@ -1,5 +1,5 @@
 // From the raw log to typed things, and back.
-import type { Json } from '../log/event.ts';
+import { DELETED, type Json } from '../log/event.ts';
 import type { Entity, LogState } from '../log/state.ts';
 import { KINDS, type FieldsOf, type Kind, type RowOf } from './kinds.ts';
 import type { Field } from './schema.ts';
@@ -48,3 +48,4 @@ export function problems(state: LogState): Problem[] {
 /** What a writer hands over: a kind, a key, and only the fields that change. */
 export interface Change<K extends Kind = Kind> { kind: K; key: string; fields: Partial<FieldsOf<K>> }
 export const change = <K extends Kind>(kind: K, key: string, fields: Partial<FieldsOf<K>>): Change<K> => ({ kind, key, fields });
+export const remove = (kind: Kind, key: string): Change => ({ kind, key, fields: { [DELETED]: true } as never });

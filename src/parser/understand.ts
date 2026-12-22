@@ -237,7 +237,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (item.activity === 'study' && lastItem?.activity === 'class' && /^(celui|celle)$/.test(reading.tokens[g.i - 2]?.w ?? '')) item.activity = 'class';
       if (item.activity === 'class' && item.subject && !item.times.length && g.link === 'comma' && lastItem?.activity === 'class' && lastItem.subject === null && lastItem.times.length && lastItem.text === n) { lastItem.subject = item.subject; lastItem.title = item.title; return; }
       // The same thing told again, in a later text or a few words later: one activity, better known.
-      const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length : x === items.at(-1) && ((x.activity === 'sport' && (!x.times.length !== !item.times.length || (g.link === 'comma' && x.times.length === 1 && item.times.length === 1 && complete(x.times[0]!, item.times[0]!)))) || (x.activity === 'rest' && !(x.times.length && item.times.length)))
+      const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length || sameHours(x.times, item.times) : x === items.at(-1) && ((x.activity === 'sport' && (!x.times.length !== !item.times.length || (g.link === 'comma' && x.times.length === 1 && item.times.length === 1 && complete(x.times[0]!, item.times[0]!)))) || (x.activity === 'rest' && !(x.times.length && item.times.length)))
         // "off to school, we had classes until 3"; "worked on stickers: 2 designs and 10 messages, it took me 2h"
         || (x.text === n && x === items.at(-1) && !x.times.some((t) => t.from || t.to || t.minutes !== undefined) && ((x.activity === 'class' && item.times.length > 0) || (x.activity === 'business' && !g.senses.some((s) => s.k === 'business'))))));
       if (twin >= 0) {
@@ -311,6 +311,11 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
   return out;
 }
 
+/** "Like I said, maths from 10 to 11": the same start and the same end. */
+function sameHours(a: Item['times'], b: Item['times']): boolean {
+  const hours = (l: Item['times']) => { const t = l.find((x) => x.from && x.to); return t ? `${t.from![0]![0] % 720}-${t.to![0]![0] % 720}` : null; };
+  return hours(a) !== null && hours(a) === hours(b);
+}
 /** The words around, cut at whole words: what I see in the question. */
 function context_(text: string, g: Group): string {
   const a = Math.max(0, g.from - 25), b = Math.min(text.length, g.to + 15);

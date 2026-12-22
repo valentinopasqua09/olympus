@@ -1,0 +1,75 @@
+// What the agents see: the log turned into days, subjects, sessions. Read only, computed when first asked.
+import { addDays, dayOf, dayStart, daysBetween, weekday, type Day } from '../core/day.ts';
+import type { LogState } from '../core/log/state.ts';
+import { AGENTS, SUBJECTS, type Activity, type Agent, type Kind, type RowOf, type Severity, type Subject } from '../core/model/kinds.ts';
+import { row, rows } from '../core/model/read.ts';
+
+export type Block = RowOf<'block'>;
+export type Plan = RowOf<'plan'>;
+export interface DayRecord {
+  day: Day; /** Did I tell this day? */ told: boolean;
+  wake: number | null; bed: number | null; slips: Record<string, number>; sick: boolean; distress: boolean; pains: string[];
+  wishes: { activity: Activity; subject: Subject | null; sport: string | null }[]; blocks: Block[];
+}
+/** Severity of a bad habit until I choose it myself in the tutorial. */
+export const FIRST_SEVERITY: Record<string, Severity> = { alcohol: 'major', scrolling: 'major', 'video-games': 'major', masturbation: 'minor', 'late-wake': 'minor', 'late-bed': 'minor' };
+const ME: Omit<RowOf<'profile'>, 'key'> = { birthDate: null, heightCm: null, wake: 480, bed: 1410, lunch: 750, dinner: 1170, weightJob: 0.4, weightHercules: 0.25, weightMoney: 0.2, weightLife: 0.15, minFunMinutesWeek: 240, tutorialStep: 0 };
+export const minutesOf = (b: { start: number; end: number }): number => Math.max(0, b.end - b.start);
+
+export class World {
+  readonly state: LogState; readonly now: number; readonly tz: string; readonly today: Day;
+  /** Minutes since midnight of my day (25 h = 1:00 at night). */
+  readonly minute: number;
+  readonly #cache = new Map<string, unknown>();
+  constructor(state: LogState, now: number, tz: string, today: Day = dayOf(now, tz)) {
+    this.state = state; this.now = now; this.tz = tz; this.today = today;
+    this.minute = Math.round((now - dayStart(today, tz)) / 60_000) + 240;
+  }
+  once<T>(name: string, make: () => T): T {
+    if (!this.#cache.has(name)) this.#cache.set(name, make());
+    return this.#cache.get(name) as T;
+  }
+  all<K extends Kind>(kind: K): RowOf<K>[] { return this.once(`rows/${kind}`, () => rows(this.state, kind)); }
+
+  get me(): Omit<RowOf<'profile'>, 'key'> { return this.once('me', () => row(this.state, 'profile', 'me') ?? ME); }
+  /** How much each part of my life counts. Always adds up to 1. */
+  get weights(): Record<Agent, number> {
+    return this.once('weights', () => {
+      const w = { job: this.me.weightJob, hercules: this.me.weightHercules, money: this.me.weightMoney, life: this.me.weightLife };
+      const total = AGENTS.reduce((s, a) => s + w[a], 0);
+      return Object.fromEntries(AGENTS.map((a) => [a, total > 0 ? w[a] / total : 1 / AGENTS.length])) as Record<Agent, number>;
+    });
+  }
+  /** Every day I told something about, in order. */
+  get days(): DayRecord[] {
+    return this.once('days', () => {
+      const map = new Map<Day, DayRecord>();
+      const of = (day: Day) => { let d = map.get(day); if (!d) map.set(day, d = { day, told: false, wake: null, bed: null, slips: {}, sick: false, distress: false, pains: [], wishes: [], blocks: [] }); return d; };
+      for (const f of this.all('dayFacts')) Object.assign(of(f.day), { told: f.told, wake: f.wake, bed: f.bed, slips: f.slips, sick: f.sick, distress: f.distress, pains: f.pains, wishes: f.wishes });
+      for (const b of this.all('block')) of(b.day).blocks.push(b);
+      for (const d of map.values()) d.blocks.sort((a, b) => a.start - b.start || (a.key < b.key ? -1 : 1));
+      return [...map.values()].filter((d) => d.day <= this.today).sort((a, b) => (a.day < b.day ? -1 : 1));
+    });
+  }
+  day(day: Day): DayRecord | undefined { return this.once('dayMap', () => new Map(this.days.map((d) => [d.day, d]))).get(day); }
+  /** The last `n` days before today, only those I told. */
+  last(n: number): DayRecord[] { const from = addDays(this.today, -n); return this.days.filter((d) => d.day >= from && d.day < this.today && d.told); }
+  get plans(): Map<Day, Plan> { return this.once('plans', () => new Map(this.all('plan').map((p) => [p.day, p]))); }
+  get severities(): Record<string, Severity> { return this.once('severities', () => ({ ...FIRST_SEVERITY, ...Object.fromEntries(this.all('habit').filter((h) => h.active).map((h) => [h.key, h.severity])) })); }
+  habitOff(key: string): boolean { return this.all('habit').some((h) => h.key === key && !h.active); }
+
+  period(day: Day, type?: 'holiday' | 'trip' | 'sick'): RowOf<'period'> | undefined { return this.all('period').find((p) => day >= p.from && day <= p.until && (!type || p.type === type)); }
+  classesOn(day: Day): RowOf<'classBlock'>[] {
+    if (this.period(day)) return [];
+    return this.all('classBlock').filter((c) => c.weekday === weekday(day) && (!c.from || day >= c.from) && (!c.until || day <= c.until)).sort((a, b) => a.start - b.start);
+  }
+  get exams(): RowOf<'exam'>[] { return this.once('exams', () => this.all('exam').slice().sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.key < b.key ? -1 : 1))); }
+  /** Exams I still have to sit, nearest first. */
+  comingExams(subject?: Subject, within = 1000, from = this.today): RowOf<'exam'>[] { return this.exams.filter((e) => e.day > from && e.grade === null && daysBetween(from, e.day) <= within && (!subject || e.subject === subject)); }
+  get concepts(): Map<string, RowOf<'concept'>> { return this.once('concepts', () => new Map(this.all('concept').map((c) => [c.key, c]))); }
+  target(subject: Subject): RowOf<'subject'> { return this.once(`target/${subject}`, () => this.all('subject').find((s) => s.subject === subject) ?? { key: subject, subject, target: 14, coefficient: 1 }); }
+  get subjects(): Subject[] { return this.once('subjects', () => { const known = new Set([...this.all('subject').map((s) => s.subject), ...this.all('concept').map((c) => c.subject), ...this.all('exam').map((e) => e.subject)]); return SUBJECTS.filter((s) => known.has(s)); }); }
+  get businesses(): RowOf<'business'>[] { return this.all('business').filter((b) => !b.archived); }
+  /** I asked this agent to forget what it learned: it only looks at what happened since. */
+  learnFrom(agent: Agent): Day { const v = row(this.state, 'setting', `forget/${agent}`)?.value; return v && /^\d{4}-\d\d-\d\d$/.test(v) ? v : '0000-00-00'; }
+}
