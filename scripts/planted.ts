@@ -1,6 +1,6 @@
 // Tests the tests: puts one bug at a time in a throwaway copy, and checks that the tests notice. Run: node scripts/planted.ts
 import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -30,6 +30,7 @@ const BUGS: Bug[] = [
 ];
 const only = process.argv[2]; // part of a name, to run just that one
 const root = resolve('.');
+mkdirSync(join(root, '.cache'), { recursive: true });
 const work = mkdtempSync(join(root, '.cache/planted-'));
 const vitest = join(root, 'node_modules/vitest/vitest.mjs');
 const chosen = BUGS.filter(([name]) => !only || name.includes(only));

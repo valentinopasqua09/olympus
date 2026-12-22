@@ -25,7 +25,6 @@ Gate 2: everything passes except the iPhone simulator lane.
 - The owner's iPhone keeps 1 test space on the server (cap 5): the real app must delete it and reuse the place
 - `skipWaiting` in `src/sw.ts` is for the test page only: replace by an asked update in step 7
 - Mac browser storage is shared with the owner's other app: see D09
-- The free function quota (43,200 calls/month needed) is not checked yet
 
 ## How to run
 `. .tools/env.sh` first, then:

@@ -52,4 +52,4 @@ Format: choice / reason / rejected alternative.
 - A locked iPhone returns "empty" for a record that holds a CryptoKey: "no key" never means "no account".
 - Free Apple signing: a native app stops working after 7 days (developer forum reports, https://developer.apple.com/forums/thread/746470).
 - The night job uses the real server every night, so the Supabase project should not pause. To confirm after 29 December 2026.
-- NOT yet checked: free function quota (43,200 calls/month needed).
+- Supabase Free includes 500,000 function calls a month; we need about 43,200. https://supabase.com/docs/guides/platform/manage-your-usage/edge-function-invocations
