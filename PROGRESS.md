@@ -9,7 +9,7 @@
 - Supabase project `olympus` (Free) installed; 6 real-server tests pass
 - Step 2: REQUIREMENTS.md, event log + merge (`src/core/log/`), my-day logic, storage, backup, data model (26 kinds), SimLab (12 people)
 - Step 3: Zeus reads the text (`src/parser/`): times, negation, corrections, other people, own words, learning, questions, distress
-- Gate 3 checks: 140 tests pass, 43/43 planted bugs caught, new locked seeds pass (reading 9/9, lives 22/22), 6 real-server tests
+- Gate 3 checks: 140 tests pass, 43/43 planted bugs caught, new locked seeds pass (reading 9/9, lives 22/22), 6 real-server tests, Mac + iPhone browser tests, night job, real Safari in the simulator (green on its second try: the first froze before opening the page)
 
 ## Exact next action
 1. Step 4: the four agents + Zeus (plan, grade, conditions, reports), pure engines, no screens. Start with the grade: its worked days are in the specification

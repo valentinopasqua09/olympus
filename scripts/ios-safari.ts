@@ -6,8 +6,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const APP = 'http://localhost:4173/olympus/';
 const DRIVER = 'http://localhost:4799';
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const r = await fetch(DRIVER + path, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(path === '/session' ? 300_000 : 60_000) });
+async function call<T>(method: string, path: string, body?: unknown, seconds = 60): Promise<T> {
+  const r = await fetch(DRIVER + path, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(path === '/session' ? 300_000 : seconds * 1000) });
   if (path === '/session') console.log('session answered after', Math.round(performance.now() / 1000), 's');
   const { value } = await r.json() as { value: T & { error?: string; message?: string } };
   if (value?.error) throw new Error(`${value.error}: ${value.message}`);
@@ -53,7 +53,8 @@ try {
   console.log('Safari', created.capabilities.browserVersion, 'on', created.capabilities['safari:deviceName'], created.capabilities['safari:platformVersion']);
   const js = <T>(script: string) => call<T>('POST', `${session}/execute/sync`, { script, args: [] });
 
-  await call('POST', `${session}/url`, { url: APP });
+  // The very first page can freeze for more than a minute on GitHub's simulator. Only this start is patient: the checks below are not.
+  await call('POST', `${session}/url`, { url: APP }, 240);
   await until('app saved on the device', () => js<boolean>("return !!document.querySelector('.row.ok') && !!navigator.serviceWorker.controller"), 40);
 
   server.kill('SIGKILL');
