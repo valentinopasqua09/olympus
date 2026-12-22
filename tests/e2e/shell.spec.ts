@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+// These tests never touch the real server.
+test.beforeEach(({ context }) => context.route(/supabase\.co/, (r) => r.fulfill({ json: null, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })));
+
 test('installs completely, then reopens with the network off', async ({ page, context, browserName }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

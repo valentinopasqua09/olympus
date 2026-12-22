@@ -11,22 +11,25 @@
 - Public repository + Pages online; robot passes (guard, build, Mac + iPhone browser tests, publish). `nightly.yml` never run yet
 - Database and sender written, NEVER RUN: `supabase/`
 
+- Backend installed in the Supabase project `olympus` (Free): database, 2 scheduled jobs, `send-push` deployed
+- 6 real-server tests pass: two devices at once, wrong passphrase, closed tables, sender closed to strangers
+
 ## Waiting for the owner
-- Supabase form is filled (name olympus, Europe, no automatic table access): the owner types the database password and creates it
+- Yes/no: turn off "Verify JWT with legacy secret" on `send-push`. Until then the scheduled job is refused and no push can leave
+- Then the 2-minute iPhone test
 
 ## Exact next action
 1. Work ONLY in the Supabase project named `olympus`; never open the other one
-2. SQL editor: run `supabase/migrations/0001_olympus.sql`; deploy `send-push` (JWT check off: it has its own secret)
-3. Set settings `function_url` and `app_url`; set repository variables BACKEND_URL and BACKEND_KEY; re-run the robot
-4. Prove direct table access is refused; real sync test; then the 2-minute iPhone test
-5. Add the iPhone simulator lane (macOS runner); measure the Supabase pause risk -> gate 1
+2. After the yes: turn the check off, confirm the signing key appears (`vapid_public_key`) and the job answers 200
+3. Send the owner the iPhone test; confirm in the database that the push was accepted by Apple
+4. Add the iPhone simulator lane (macOS runner) and real tests in the night job; measure the pause risk -> gate 1
 
 ## Known bugs / risks
 - Supabase Free pauses after 1 week of inactivity: measure whether the scheduled job prevents it
 - Mac browser storage is shared with the owner's other app: see D09
 
 ## How to run
-`. .tools/env.sh` first, then: `npm test` | `npm run check` | `npm run build` | `npm run e2e` | `scripts/guard.sh`
+`. .tools/env.sh` first, then: `npm test` | `npm run test:real` | `npm run check` | `npm run build` | `npm run e2e` | `scripts/guard.sh`
 
 ## Last simulation scores
 None (SimLab is step 2).

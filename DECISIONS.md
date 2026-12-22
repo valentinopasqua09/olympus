@@ -21,6 +21,10 @@ Format: choice / reason / rejected alternative.
 
 **D10 iPhone simulator runs on GitHub's macOS runner.** Full Xcode is not installed on the Mac. Rejected: a very large local install.
 
+**D11 The push sender has no library** and accepts both of Supabase's server key formats, because the old one is retired in early 2027. Rejected: supabase-js in the function.
+
+**D12 Real-server tests are separate** (`npm run test:real`), create one temporary space and delete it. Browser tests never reach the real server. Reason: spaces are capped at 5.
+
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/
 - Actions is free on public repositories with standard runners. https://docs.github.com/en/actions/reference/usage-limits-billing-and-administration
