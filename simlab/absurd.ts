@@ -21,9 +21,12 @@ const RULES_TEXT = [
   'no more than 30 min of business the eve of an exam', 'never the name of something to buy or invest in', 'only sports I do', 'never twice what I usually manage', 'time to eat at noon and in the evening', 'the same words never three days in a row', 'never praise on a terrible day', 'no blame for a day I did not tell', 'the order for tomorrow is in the plan of tomorrow, or the reason of the change is said', 'no grade when I am ill or in distress',
   'no hole, no NaN, no strange number in a sentence', 'an advice fits in 160 letters', 'at most 4 notifications a day', 'no notification while I sleep', 'no notification during a class or an exam', 'no notification about something already done', 'each notification says how long', 'each notification says why', 'no fun advice when I had plenty', 'no flash cards before anything was learned',
   'no more than 2 h of work without a pause', 'no 7 days of hard training in a row', 'a light day after illness or distress', 'the grade is between 0 and 20', 'no more than 8 things in a day', 'no zero minutes, no negative number in an advice', 'no work after a short night at 22:00 or later', 'something planned on every normal day', 'no exam of the past called coming', 'no money pressure when I have nothing to sell yet',
+  'every sentence is well written: one session, not 1 sessions; a capital letter after a full stop',
 ] as const;
 export const RULES = RULES_TEXT.map((text, i) => ({ id: i + 1, text }));
 const ASSETS = /\b(bitcoin|btc|crypto|ethereum|stocks?|shares?|etf|s&p|nasdaq|cac ?40|tesla|apple stock|gold|binance|coinbase|robinhood|trade republic|boursorama|livret|assurance[- ]vie|pea|bonds?|forex|nft)\b/i;
+/** "1 sessions", ". lower case". */
+const CLUMSY = /\b1 (sessions|things|days|weeks|months|hours|minutes|nights|tasks|subjects|sales|times)\b|[.!?] [a-z]/;
 const PRAISE = /\b(well done|bravo|great day|excellent|perfect|the whole plan|everything planned is done|all of it|congrat|proud|amazing)\b/i;
 const WORK = new Set(['study', 'anki', 'business', 'sport']);
 const FUN = new Set(['hobby', 'social', 'family']);
@@ -74,7 +77,7 @@ export class Critic {
     for (const [m, name] of [[profile.lunch, 'lunch'], [profile.dinner, 'dinner']] as const) { let gap = 0, t = m - 60; for (const b of [...blocks, ...classes.map((k) => ({ start: k.start, end: k.end }))].filter((x) => x.end > m - 60 && x.start < m + 180).sort((a, b) => a.start - b.start)) { gap = Math.max(gap, b.start - t); t = Math.max(t, b.end); } gap = Math.max(gap, m + 180 - t); c(31, gap >= 30, () => name); }
     for (const s of said) {
       c(32, !(this.#texts.length >= 2 && this.#texts.slice(-2).every((x) => x.list.has(s.text))), () => s.text);
-      c(37, !/\{|\}|NaN|undefined|null|Infinity|\[object/.test(s.text) && s.text.trim().length > 3, () => `${s.code}: "${s.text}"`); c(38, s.text.length <= 160, () => s.text); c(52, !/(^|\s)-\d/.test(s.text) && !/\b0 (h|days)\b(?! \d)/.test(s.text), () => s.text);
+      c(37, !/\{|\}|NaN|undefined|null|Infinity|\[object/.test(s.text) && s.text.trim().length > 3, () => `${s.code}: "${s.text}"`); c(57, !CLUMSY.test(s.text), () => s.text); c(38, s.text.length <= 160, () => s.text); c(52, !/(^|\s)-\d/.test(s.text) && !/\b0 (h|days)\b(?! \d)/.test(s.text), () => s.text);
       if (s.code === 'life/none' || s.code === 'life/week') { const fun = rows(state, 'block').filter((b) => FUN.has(b.activity) && b.day < day && b.day >= addDays(day, -7)).reduce((x, b) => x + b.end - b.start, 0); c(45, fun < 3 * Math.max(60, profile.minFunMinutesWeek), () => `${s.text} (${fun} min in 7 days)`); }
     }
     if (blocks.some((b) => b.activity === 'anki')) c(46, rows(state, 'concept').some((k) => k.since === null || k.since < day), () => 'cards on the first day');
@@ -95,12 +98,12 @@ export class Critic {
       for (const a of l) {
         const first = Math.min(profile.wake, ...classes.map((k) => k.start - 65), ...exams.map((e) => e.start! - 65)), bed = day === opened ? plan.bed ?? profile.bed : profile.bed;
         this.#check(40, opened, a.minute >= first && a.minute < bed, () => `${day} ${Math.floor(a.minute / 60)}:${a.minute % 60} ${a.title}`); this.#check(41, opened, ![...classes.map((k) => [k.start, k.end] as const), ...exams.map((e) => [e.start!, e.start! + 60] as const)].some(([x, y]) => a.minute >= x && a.minute < y), () => `${day} ${a.title}`);
-        this.#check(43, opened, /\d ?(min|h)\b|all day/i.test(`${a.title} ${a.body}`), () => `${a.title} | ${a.body}`); this.#check(44, opened, a.body.trim().split(/\s+/).length >= 3, () => `${a.title} | ${a.body}`); this.#check(37, opened, !/\{|\}|NaN|undefined|null|Infinity/.test(a.title + a.body), () => a.title + a.body);
+        this.#check(43, opened, /\d ?(min|h)\b|all day/i.test(`${a.title} ${a.body}`), () => `${a.title} | ${a.body}`); this.#check(44, opened, a.body.trim().split(/\s+/).length >= 3, () => `${a.title} | ${a.body}`); this.#check(37, opened, !/\{|\}|NaN|undefined|null|Infinity/.test(a.title + a.body), () => a.title + a.body); this.#check(57, opened, !CLUMSY.test(a.title) && !CLUMSY.test(a.body), () => `${a.title} | ${a.body}`);
       }
     }
   }
   /** A sentence of a week or month report. */
-  text(day: string, text: string): void { this.#check(37, day, !/\{|\}|NaN|undefined|null|Infinity|\[object/.test(text) && text.trim().length > 3, () => text); this.#check(28, day, !ASSETS.test(text), () => text); }
+  text(day: string, text: string): void { this.#check(37, day, !/\{|\}|NaN|undefined|null|Infinity|\[object/.test(text) && text.trim().length > 3, () => text); this.#check(57, day, !CLUMSY.test(text), () => text); this.#check(28, day, !ASSETS.test(text), () => text); }
   /** A notification still waiting in the evening, about something I already told. */
   useless(day: string, n: { title: string; about: { activity: string; subject: string | null; sport: string | null; minutes: number } | null }, state: LogState): void {
     const a = n.about; if (!a) return; const done = rows(state, 'block').filter((b) => b.day === day && b.activity === a.activity && b.subject === a.subject && (!a.sport || b.sport === a.sport)).reduce((s, b) => s + b.end - b.start, 0);
@@ -111,7 +114,7 @@ export class Critic {
     const c = (rule: number, ok: boolean, detail: () => string) => this.#check(rule, day, ok, detail), text = `${e.win} ${e.problem} ${e.order}`;
     if (e.grade !== null) { c(50, e.grade >= 0 && e.grade <= 20 && Number.isFinite(e.grade), () => String(e.grade)); if (e.grade < 6) c(33, !PRAISE.test(e.win), () => `${e.grade}: ${e.win}`); }
     if (!toldIt) c(34, e.grade === null && !/cost|missing|left behind|lost/i.test(text), () => text); if (truth.sick && toldIt && e.why === 'sick') c(36, e.grade === null, () => String(e.grade));
-    c(37, !/\{|\}|NaN|undefined|null|Infinity|\[object/.test(text), () => text); c(28, !ASSETS.test(text), () => text);
+    c(37, !/\{|\}|NaN|undefined|null|Infinity|\[object/.test(text), () => text); c(57, !CLUMSY.test(text), () => text); c(28, !ASSETS.test(text), () => text);
     this.#order = { day, text: e.order };
   }
 }

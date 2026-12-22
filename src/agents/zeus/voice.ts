@@ -55,7 +55,7 @@ const hash = (s: string): number => { let h = 7; for (let i = 0; i < s.length; i
 export function say(code: string, data: Data, day: Day): string {
   const all: readonly string[] | undefined = LINES[code as Code]; if (!all) return '';
   const line = all[(((daysBetween('2020-01-01', day) + hash(`${code}/${data.subject ?? data.business ?? ''}`)) % all.length) + all.length) % all.length]!;
-  const text = line.replace(/\{(\w+)\}/g, (_, k: string) => String(data[k] ?? '')).replace(/\s+([.,:])/g, '$1').replace(/([.:])\s*\1/g, '$1').trim();
+  const text = line.replace(/\{(\w+)\}/g, (_, k: string) => String(data[k] ?? '')).replace(/\s+([.,:])/g, '$1').replace(/([.:])\s*\1/g, '$1').replace(/\b1 (session|thing|day|week|night|hour|minute|time)s\b/g, '1 $1').trim();
   return text ? text[0]!.toUpperCase() + text.slice(1).replace(/([.!?] )([a-zà-ÿ])/g, (_, end: string, letter: string) => end + letter.toUpperCase()) : '';
 }
 /** When I write that I am not well at all. No grade, no order. */
