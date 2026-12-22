@@ -122,6 +122,7 @@ function acts(t: readonly Token[], i: number, j: number, next: Atom | undefined)
   if (/^(he|she|they|il|elle|ils|elles|everyone|everybody|someone|somebody)$/.test(w(i))) return true;
   // "the guy next to me on the bus was scrolling"
   if (/^(next|on|in|from|sitting|behind|beside|who|qui|a|dans|assis|assise|devant)$/.test(w(j))) for (let m = j + 1; m < j + 10; m++) { if (/^([.,;!?]|i|j|je)$/.test(w(m)) || m >= t.length) break; if (/^(was|were|is|kept|etait|jouait|scrollait|buvait|had|drank|played)$/.test(w(m))) return true; }
+  if (/^(en|y|n|ne|l|lui|nous|m)$/.test(w(j)) && /^(a|ont|avait|est|etait)$/.test(w(j + 1))) return true;
   const verb = w(j);
   return isTag(next?.sense, 'play', 'drank', 'watch', 'verb', 'drunk', 'offer', 'cancel', 'got', 'spend', 'earn') && next!.i <= j + 1 || (next?.sense?.k === 'act' && next.i === j) || /^(was|were|is|are|had|has|did|went|came|told|asked|said|made|kept|spent|stayed|wanted|a|m|est|etait|avait|ont|sont|etaient|voulait|fait|est)$/.test(verb) || /[a-z]{3}ed$/.test(verb);
 }
@@ -193,13 +194,15 @@ export function read(text: string, context: ReadingContext): Reading {
   const joins = (g: Group, a: Atom, l: Link, timeBetween: boolean, prep: string, nextIsTime: boolean): boolean => {
     const s = a.sense, f = fieldsOf(g), far = Math.max(0, a.i - g.j - inTime.slice(Math.max(0, g.j), a.i).filter(Boolean).length);
     if (a.fact) {
-      if (a.fact.f === 'grade') return !g.facts.some((x) => x.f === 'grade') && !timeBetween && !g.times.length && f.subject && !f.has('work', 'homework') && (!f.act || f.act.a === 'business') && far <= 3 && (l === 'none' || l === 'verb' || (l === 'comma' && f.has('got', 'exam')));
+      if (a.fact.f === 'grade') return !g.facts.some((x) => x.f === 'grade') && !timeBetween && !g.times.length && f.subject && !f.has('work', 'homework') && (!f.act || f.act.a === 'business') && far <= 3 && (l === 'none' || l === 'verb' || (l === 'comma' && (f.has('got', 'exam') || loose.includes('got'))));
       if (a.fact.f === 'money') return !timeBetween && f.business && !g.facts.some((x) => x.f === 'money') && !f.has('work') && !g.times.length && far <= 5 && ['none', 'verb', 'comma'].includes(l);
       if (a.fact.f === 'cards' || a.fact.f === 'percent') return f.has('cards', 'work') && l !== 'stop' && l !== 'then';
       return (f.act?.a === 'sport' || f.muscle) && !['stop', 'then'].includes(l) && far <= 8;
     }
     if (!s) return false;
     if (isTag(s, 'cards') && g.facts.some((x) => x.f === 'cards') && !f.has('cards')) return far <= 1;
+    // "so I worked on it for 40 minutes"
+    if (isTag(s, 'work') && /^(it|that|this|dessus|ca)$/.test(w[a.j] ?? '') && !timeBetween && (f.subject || f.business || f.has('work', 'homework'))) return true;
     const gym = f.act?.sport === 'gym' || f.muscle || f.act?.id === 'sport:sport', linking = /^(on|in|of|de|en|sur|for|pour|du|d|with|avec|my|mes|mon|ma|a|at)$/.test(prep);
     if ((s.k === 'exercise' || s.k === 'muscle') && gym) return !['stop', 'then', 'me'].includes(l) || (s.k === 'exercise' && l === 'stop' && !timeBetween);
     if (isTag(s, 'company') || (s.k === 'act' && s.a === 'family' && /^(with|avec) /.test(a.words))) return (l === 'none' || l === 'and' || l === 'verb') && !f.has('wake', 'bed') && !g.facts.some((x) => x.f === 'grade' || x.f === 'money');
@@ -215,6 +218,8 @@ export function read(text: string, context: ReadingContext): Reading {
     if (['stop', 'then', 'but', 'me'].includes(l) || far > (s.k === 'act' && s.id === 'business:business' ? 14 : 5)) return false;
     // "bike cleaning from 5 to 6, my project": only repeats what it was.
     if ((l === 'comma' || l === 'none') && s.k === 'act' && s.id === 'business:business' && f.business && !nextIsTime) return true;
+    // "stayed in bed until 7:15 scrolling"
+    if (f.act?.a === 'rest' && s.k === 'act' && s.a === 'scrolling' && l === 'none' && far <= 1) return true;
     if (timeBetween && !linking) return false;
     if (l === 'comma' && s.k === 'act' && s.a === 'sport' && f.act?.id === 'sport:sport' && !g.times.length && far <= 2) return true;
     if (l === 'comma' || l === 'and') return (s.k === 'muscle' && f.muscle) || (drinkTags.some((x) => isTag(s, x)) && f.has(...drinkTags)) || (isTag(s, 'people') && f.has('people')) || (l === 'and' && s.k === 'act' && s.a === 'family' && f.act?.a === 'family');
@@ -308,8 +313,8 @@ export function read(text: string, context: ReadingContext): Reading {
           if (next && !next.time && next.i <= a.j + 2 && t[a.j]?.kind !== 'sign' && (isAct(next) || isTag(next.sense, 'glass', 'soft'))) { set('avoid'); break; }
           const g = [...groups].reverse().find((x) => x.i > a.i - 14 && (fieldsOf(x).has('alcohol', 'glass', 'drank') || x.doubt)); if (g) g.avoided = true; else if (last && clauseOf(last.i, a.i) && !/^(to|a|au|aux)$/.test(nextWord)) last.avoided = true; else if (/^(to|a|au|aux)$/.test(nextWord)) set('avoid'); break; }
         case 'offer': set('offer'); break;
-        case 'cancel': if (last && clauseHasGroup && ['none', 'verb'].includes(link)) last.skip = true; else set('skip'); break;
-        case 'didnot': if (actSoon(3)) set('neg'); else if (last) { last.neg = true; } break;
+        case 'cancel': if (last && clauseHasGroup && ['none', 'verb'].includes(link)) last.neg = true; else set('skip'); break;
+        case 'didnot': if (actSoon(3)) set('neg'); else if (last && !groups.some((x) => x !== last && (x.intent || x.other) && x.i > a.i - 25 && clauseOf(x.i, a.i))) last.neg = true; break;
         case 'didit': {
           if (/^(to|out|home|a|au|faire|for|some|my|the|chez)$/.test(nextWord) || (isAct(next) && next!.i <= a.j + 1)) { link = stronger(link, 'me'); clear(); break; }
           const g = [...groups].reverse().find((x) => x.intent || x.skip || x.neg || x.almost); if (g) { g.intent = g.skip = g.neg = g.almost = g.future = false; }
@@ -340,8 +345,8 @@ export function read(text: string, context: ReadingContext): Reading {
         case 'twice': if (last && clauseHasGroup) last.count = 2; break;
         case 'only': {
           // "planned 2h of maths but only did 45 min": it was done after all, for 45 min.
-          let m = n + 1; while (isTag(atoms[m]?.sense, 'verb', 'me', 'neg')) m++;
-          if (atoms[m]?.time?.minutes !== undefined && !isAct(atoms[m + 1]?.i !== undefined && atoms[m + 1]!.i <= atoms[m]!.j + 1 ? atoms[m + 1] : undefined) && !atoms[m]!.time!.leansRight && last && (last.intent || last.neg)) { last.intent = last.neg = last.future = false; last.only = a.j; }
+          let m = n + 1; while (isTag(atoms[m]?.sense, 'verb', 'me', 'neg') || (isTag(atoms[m]?.sense, 'work') && /^(it|that|this|dessus|ca)$/.test(w[atoms[m]!.j] ?? ''))) m++;
+          if (atoms[m]?.time?.minutes !== undefined && !isAct(atoms[m + 1]?.i !== undefined && atoms[m + 1]!.i <= atoms[m]!.j + 1 ? atoms[m + 1] : undefined) && !atoms[m]!.time!.leansRight && last && (last.intent || last.neg)) { last.intent = last.neg = last.future = false; last.only = a.j; atoms.splice(n + 1, m - n - 1); link = 'none'; }
           clear(false, 'other', 'about'); break;
         }
         case 'consume': consume = a.j; loose = [...loose, 'consume']; break;
@@ -358,7 +363,9 @@ export function read(text: string, context: ReadingContext): Reading {
 
     // Between this word and the group before: is a time in the way?
     const timeBetween = last !== null && atoms.some((x) => x.time && x.i >= last!.j && x.j <= a.i);
-    if (last && !last.dropped && fixAt < last.j && joins(last, a, link, timeBetween, prepBefore(a.i), !!next?.time && next.i <= a.j + 1)) { absorb(last, a); if (a.fact?.f === 'money' || a.fact?.f === 'grade') { loose.forEach((x) => last!.tags.add(x)); loose = []; } if (isTag(s, 'alcohol', 'glass', 'drank')) countDrinks(last, a.i); link = 'none'; continue; }
+    // "2 beers, Hugo had 5", "maths, no physics": something changed since the last words.
+    const changed = last !== null && (['neg', 'other', 'intent', 'skip', 'avoid', 'almost'] as const).some((x) => scope[x].on && !scope[x].used && scope[x].at > last!.j && a.i - scope[x].at <= REACH[x]);
+    if (last && !last.dropped && !changed && fixAt < last.j && joins(last, a, link, timeBetween, prepBefore(a.i), !!next?.time && next.i <= a.j + 1)) { absorb(last, a); if (a.fact?.f === 'money' || a.fact?.f === 'grade') { loose.forEach((x) => last!.tags.add(x)); loose = []; } if (isTag(s, 'alcohol', 'glass', 'drank')) countDrinks(last, a.i); link = 'none'; continue; }
     // A teacher of maths is not maths.
     if (s?.k === 'subject' && (/^(teacher|prof|professor|tutor|book|livre)$/.test(w[a.j] ?? '') || (w[a.i - 1] === 'de' && /^(prof|professeur|livre)$/.test(w[a.i - 2] ?? '')))) continue;
     const g = newGroup(a);
@@ -478,6 +485,15 @@ const takesTime = (g: Group) => !g.dropped && !g.facts.some((f) => f.f === 'grad
 function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: readonly string[]): Time[] {
   const able = groups.filter((g) => g.tags.size + g.senses.length > 0 || g.unknown ? takesTime(g) : false).filter((g) => !g.minor && (g.unknown || !(g.senses.length === 0 && [...g.tags].every((x) => ['sick', 'hurt', 'soft', 'people'].includes(x)) && !g.tags.has('people'))));
   const COST: Record<Link, number> = { none: 0, verb: 0.3, me: 0.9, or: 0.8, and: 1, comma: 1.8, but: 2.6, then: 2.8, stop: 4 };
+  // "Finished at 10:30", "it took me 2h", "j'y suis allé de 21h à 1h": about what was said just before.
+  const backward = (x: Time): boolean => {
+    let k = x.i - 1;
+    while (/^(me|us|nous|m|there|only|just|about|around|a|environ|presque|almost|nearly|at|en|tout|total|in|on)$/.test(w[k] ?? '')) k--;
+    if (able.some((g) => (g.i <= k && g.j > k) || g.i === x.j)) return false;
+    if (/^(took|pris|lasted|dure|stayed|reste|restee)$/.test(w[k] ?? '')) return true;
+    if (/^(finished|started|began|ended|fini|commence|termine|stopped|arrete|debute)$/.test(w[k] ?? '')) return /^([.,;!?]|and|et|then|puis|i|j|je|ai|had)$/.test(w[k - 1] ?? '.');
+    return /^(alle|allee|went|gone)$/.test(w[k] ?? '') && /^(y|suis|i)$/.test(w[k - 1] ?? '') && x.from !== undefined;
+  };
   interface State { cost: number; chosen: (Group | null)[]; slots: Map<Group, string[]> }
   let beam: State[] = [{ cost: 0, chosen: [], slots: new Map() }];
   const slotOf = (x: Time) => [...(x.from || x.after || x.during || x.part ? ['start'] : []), ...(x.to || x.until || x.before ? ['end'] : []), ...(x.minutes !== undefined ? ['length'] : [])];
@@ -489,6 +505,8 @@ function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: reado
     const alone = (g: Group) => (g.tags.has('wake') || g.tags.has('bed') ? (time.minutes !== undefined && !time.from ? 6 : time.from && time.to ? 3 : 0) : 0) + (g.unknown ? 0.9 : 0) + (g.tags.has('alcohol') || g.tags.has('drank') ? 0.8 : 0) + (g.senses.length === 0 && g.tags.has('people') && g.tags.size === 1 ? 0.3 : 0) + (g.neg || g.other || g.intent ? 0.7 : 0);
     for (const g of left) { const from = Math.min(g.j, time.i); options.push([g, 0.12 * Math.max(0, time.i - from) + COST[linkBetween(from, time.i, atoms, w)] + others(from, time.i) + alone(g) + (time.leansRight ? 3 : 0) + 0.15 * otherTimes(from, time.i)]); }
     for (const g of right) options.push([g, 0.8 + 0.12 * (g.i - time.j) + COST[linkBetween(time.j, g.i, atoms, w)] * (linkBetween(time.j, g.i, atoms, w) === 'me' ? 0.6 : 1) + others(time.j, g.i) + alone(g) - (time.leansRight ? 1 : 0) + 0.15 * otherTimes(time.j, g.i)]);
+    const only = left.find((g) => g.only !== undefined && time.i >= g.only && time.i - g.only <= 8);
+    if (only) { options.length = 0; options.push([only, 0.2]); } else if (backward(time) && left.length) { const g = left.at(-1)!; options.length = 0; options.push([g, 0.2], [null, 5.5]); for (const r of right) options.push([r, 4]); }
     const nextBeam: State[] = [];
     for (const s of beam) for (const [g, c] of options) {
       let cost = s.cost + c;
@@ -521,11 +539,12 @@ function weigh(t: readonly Token[], w: readonly string[], groups: readonly Group
     const before = groups[k - 1], next = groups[k + 1];
     let a = g.i, b = g.j;
     while (a > 0 && a > g.i - 7 && !(a < g.i && /^(and|then|but|so|puis|et|mais|donc|ensuite|apres)$/.test(w[a]!)) && a > (before && !before.unknown ? before.j : 0) && !/^[.,;:!?]$/.test(w[a - 1]!)) a--;
-    while (b < w.length && b < g.j + 5 && b < (next && !next.unknown ? next.i : w.length) && !(b > g.j && /^(and|then|but|so|puis|et|mais|donc|ensuite|apres)$/.test(w[b]!)) && !/^[.,;:!?]$/.test(w[b]!)) b++;
+    while (b < w.length && b < g.j + 5 && b < (next && !next.unknown ? next.i : w.length) && !(b > g.j && /^(and|then|but|so|puis|et|mais|donc|ensuite|apres|before|avant|while|pendant)$/.test(w[b]!)) && !/^[.,;:!?]$/.test(w[b]!)) b++;
     const covered = (i: number) => atoms.some((x) => x.i <= i && i < x.j && ((isTag(x.sense, 'person') && /^(with|avec|and|et|chez)$/.test(w[x.i - 1] ?? '')) || x.time || x.fact || isTag(x.sense, 'verb', 'me', 'then', 'and', 'or', 'but', 'with', 'fix', 'softfix', 'play', 'drank', 'glass', 'consume', 'company', 'people', 'did', 'didit', 'today', 'twice', 'little', 'future', 'neutral')));
     const odd = (i: number) => !inTime[i] && t[i]!.kind === 'word' && !(i >= g.i && i < g.j && atoms.some((x) => x.i <= i && i < x.j && x.sense)) && !HARMLESS.has(w[i]!) && !covered(i);
     // A clear "I did it" ("scrolled", "2 beers", "fifa 30 min"): only a telling word nearby, or a name just before, makes it uncertain.
     const strong = g.count > 0 || g.words.some((x) => /^(scroll|doom|gamed|quelques|played|joue|drank|bu|me suis|masturbated|wasted|perdu|traine|passe|jerked|fapped)/.test(x)) || (['play', 'drank', 'drunk', 'consume'] as const).some((x) => g.tags.has(x)) || g.times.length > 0 || /^(was|been|stayed|got|lost)$/.test(w[g.i - 1] ?? '');
+    if (strong) b = Math.min(b, g.j + 2);
     const near = Array.from({ length: b - a }, (_, x) => a + x).filter((x) => x < g.i || x >= g.j || !atoms.some((y) => y.i <= x && x < y.j));
     const strange = strong ? near.some((x) => SUSPECT.has(w[x]!)) || (g.i > a && t[g.i - 1]!.kind === 'word' && odd(g.i - 1) && !ORDINARY_WORDS.has(w[g.i - 1]!)) : near.some(odd);
     const alone = g.link !== 'none' && g.link !== 'verb' || k === 0 || (before!.j <= a && linkBetween(before!.j, g.i, atoms, w) !== 'none');

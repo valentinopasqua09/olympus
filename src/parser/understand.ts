@@ -152,6 +152,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         if (real(g) && g.times.some((t) => t.part && t.full)) { items.push({ ...start, activity: 'rest', title: 'rest' }); return; }
         const until = g.times.find((t) => t.to && !t.from), length = g.times.find((t) => t.minutes !== undefined);
         if (until && real(g)) items.push({ ...start, activity: 'wake', title: '', times: [{ ...until, from: until.to! }].map(({ to: _to, ...x }) => x) });
+        else if (real(g) && ((length && length.minutes! <= 180) || g.times.some((t) => t.from && t.to && t.from.some(([a]) => t.to!.some(([b]) => b > a && b - a <= 180 && a >= 600 && a < 1200))))) items.push({ ...start, activity: 'nap', title: 'nap' });
         else if (length && real(g)) out.sleepMinutes = length.minutes!;
         else if (g.times.some((t) => t.from && !t.to) && real(g)) items.push({ ...start, activity: 'bed', title: '' });
         return;
@@ -196,7 +197,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         // "Actually I didn't go to the gym" takes back what I said before.
         const before = n > 0 || linkedByFix(reading, g) ? items.findLastIndex((x) => same(x as never, wish)) : -1;
         if (before >= 0) items.splice(before, 1);
-        if (!item.slip) out.notDone.push({ ...wish, why });
+        if (!item.slip && !out.notDone.some((x) => same({ ...x, business: null }, { ...wish, business: null }))) out.notDone.push({ ...wish, why });
         return;
       }
       if (item.slip && item.sure < 0.6) { if ((g.tags.has('earn') || g.tags.has('spend')) && !g.tags.has('play')) return; item.asks = item.slip; item.slip = null; items.push(item); return; }
@@ -205,10 +206,12 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (item.activity === 'study' && !g.tags.has('work') && !g.tags.has('homework') && ['comma', 'and'].includes(g.link) && item.times.some((t) => t.from) && lastItem?.activity === 'class' && lastItem.text === n && !lastItem.times.some((t) => t.from && t.to) && (lastItem.subject === null ? !lastItem.times.length : lastItem.listed)) { item.activity = 'class'; item.listed = true; if (lastItem.subject === null) items.pop(); }
       if (item.activity === 'class' && item.subject && !item.times.length && g.link === 'comma' && lastItem?.activity === 'class' && lastItem.subject === null && lastItem.times.length && lastItem.text === n) { lastItem.subject = item.subject; lastItem.title = item.title; return; }
       // The same thing told again, in a later text or a few words later: one activity, better known.
-      const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length : x === items.at(-1) && ((x.activity === 'sport' && !x.times.length !== !item.times.length) || (x.activity === 'rest' && !(x.times.length && item.times.length)))));
+      const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length : x === items.at(-1) && ((x.activity === 'sport' && !x.times.length !== !item.times.length) || (x.activity === 'rest' && !(x.times.length && item.times.length)))
+        // "off to school, we had classes until 3"; "worked on stickers: 2 designs and 10 messages, it took me 2h"
+        || (x.text === n && x === items.at(-1) && !x.times.some((t) => t.from || t.to || t.minutes !== undefined) && ((x.activity === 'class' && item.times.length > 0) || (x.activity === 'business' && !g.senses.some((s) => s.k === 'business'))))));
       if (twin >= 0) {
         const old = items[twin]!;
-        items[twin] = { ...old, ...(item.subject ? { subject: item.subject } : {}), ...(item.sport ? { sport: item.sport, title: item.title } : {}), concepts: [...new Set([...old.concepts, ...item.concepts])], details: { ...old.details, ...item.details }, times: item.times.length ? item.times : old.times, sure: Math.max(old.sure, item.sure), group: { ...old.group, to: old.text === n ? g.to : old.group.to } };
+        items[twin] = { ...old, ...(item.subject ? { subject: item.subject } : {}), ...(item.sport ? { sport: item.sport, title: item.title } : {}), concepts: [...new Set([...old.concepts, ...item.concepts])], details: { ...old.details, ...item.details }, part: old.part ?? item.part, action: [...new Set([old.action, item.action].filter(Boolean))].join(', '), times: item.times.length ? item.times : old.times, sure: Math.max(old.sure, item.sure), group: { ...old.group, to: old.text === n ? g.to : old.group.to } };
         return;
       }
       // "physics test tomorrow so I revised from 5 to 8": the subject was said just before.
