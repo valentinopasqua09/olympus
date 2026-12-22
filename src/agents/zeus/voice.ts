@@ -1,0 +1,59 @@
+// How Zeus speaks. Few words, no shouting. Tomorrow he says it differently.
+import { daysBetween, type Day } from '../../core/day.ts';
+import type { Data } from '../types.ts';
+
+/** At least three ways to say each thing. {x} is replaced by the number behind the advice. */
+export const LINES = {
+  'job/exam': ['{subject}: {left} left, {days}, you do {usual} a day.', '{subject} exam in {days}. {left} of work. Now {usual} a day.', '{days} before {subject}. {left} to do. Your pace: {usual} a day.', '{subject}: expected {grade}, target {target}. {left} to close the gap.'],
+  'job/programme': ['{subject}: no exam in sight. Keep the thread. {usual} a day now.', 'A little {subject} today. You do {usual} a day.', '{subject} grows cold. Now {usual} a day.'],
+  'job/again': ['{subject}: nothing these last days. Start again, small.', 'Back to {subject}. It has been silent.', '{subject} waits since days. Open it.'],
+  'job/exam-start': ['{subject} exam in {days}. {left} of work, not started.', '{subject}: {days} left, {left} to do. Begin today.', 'Start {subject}. {left} of work, {days}.'],
+  'job/task': ['{task}: {left} left, due in {days}.', 'Finish {task}. {left}. {days} left.', '{subject} homework in {days}: {left} of work.'],
+  'job/anki': ['{subject} cards: {forgotten} is fading. 15 minutes.', '{forgotten} of {subject} is slipping away. Cards.', 'Hold what you know: {subject} cards. {forgotten} at risk.'],
+  'hercules/none': ['No training in 7 days. {sport}.', '7 days without sport. Today: {sport}.', 'The body waited 7 days. {sport}.'],
+  'hercules/muscles': ['{sport}. {muscles}: {days} without work.', '{muscles}: ready again. {sport}.', '{sport} today. {sessions} sessions this week, {muscles} next.', 'Ready at {readiness}%. {sport}: {muscles}.'],
+  'hercules/heart': ['{sport} for the heart. {sessions} sessions this week.', 'Heart work today: {sport}. Ready at {readiness}%.', '{sessions} sessions in 7 days. Add {sport}.'],
+  'hercules/recovery': ['Recovery. You are at {readiness}%.', 'Ready at {readiness}%: rest is the training today.', '{sessions} sessions this week. Let it settle.'],
+  'money/stop': ['{text}', '{business}: {hours} given, too little back. Change one thing.', 'Look at {business}. {perHour} an hour. Decide.'],
+  'money/step': ['{business}: {step}.', 'Next step: {step}. {hours} given so far.', '{business} moves today: {step}.'],
+  'money/earns': ['{business}: {perHour} an hour. {action}.', '{action}: it works {chance} of the time. {business}.', '{business} pays {perHour} an hour. Continue: {action}.'],
+  'money/clients': ['{business} needs clients: {action}.', 'Today: {action}. Works {chance} of the time.', '{business}: {hours} of work so far. Now {action}.'],
+  'money/general': ['Your general plan: {step}.', 'Money, one step: {step}.', 'Move the plan: {step}.'],
+  'money/idea': ['{idea}. {why}', 'An idea to test: {idea}. Start by {channel}.', 'Try small: {idea}. {why}'],
+  'life/none': ['{days} days without fun. Tonight is yours.', 'Nothing for you in {days} days. Take the evening.', '{days} days. Enough. Do something you love.'],
+  'life/mood': ['Mood at {mood}. Something you love today.', 'Your mood is {mood} out of 5. Go and breathe.', '{mood} out of 5 these days. See someone, or play.'],
+  'life/week': ['Fun this week: {done} of {wanted}.', '{done} of free time so far. You wanted {wanted}.', 'Free time is planned too: {done} done, {wanted} wanted.'],
+  'life/keep': ['{done} of free time this week. Keep an hour for you.', 'An hour that is only yours.', 'Work stops here. The evening is free.'],
+  'life/start': ['Free time is part of the plan.', 'Something you love, today too.', 'Work, then freedom. Both are planned.'],
+  'life/dream': ['{dream}, before {age}: {step}.', 'One step for {dream}: {step}.', '{dream} will not come alone. {step}.'],
+  'life/dream-now': ['{dream}: no margin left. {step} now.', 'It is now, or not before {age}: {dream}. {step}.', '{dream}. The time is today: {step}.'],
+  'life/dream-when': ['{dream}: {left} before you must start. {step}.', '{left} of margin for {dream}. {step}.', '{dream}, before {age}. Next: {step}.'],
+  // --- the day ---
+  'win/task': ['{what}: done, {minutes}.', 'Good: {what}. {minutes}.', '{minutes} of {what}. That counts.', '{what} is behind you. {minutes}.'],
+  'win/all': ['Everything planned is done.', 'The whole plan. Done.', 'All of it. As ordered.'],
+  'win/clean': ['No bad habit today.', 'Clean day. Not one slip.', 'You held: no bad habit.'],
+  'win/record': ['New best: {what}, {value}.', 'Record. {what}: {value}.', '{what}: {value}. Never higher.'],
+  'win/told': ['You told your day. That is the start.', 'You looked at the day as it was. Keep that.', 'You are here, and you said it. Good.'],
+  'problem/task': ['{what} was left behind: {points} points.', 'Missing: {what}. {points} points.', '{what} did not happen. {points} points.'],
+  'problem/habit': ['{what} cost you {points} points.', '{points} points lost to {what}.', '{what}: {points} points. Look at it.'],
+  'problem/none': ['Nothing to correct.', 'No problem worth a word.', 'Nothing broke today.'],
+  'order/first': ['Tomorrow, {time}: {what}. {minutes}.', 'First thing tomorrow: {what}, {time}, {minutes}.', '{time} tomorrow. {what}. {minutes}.'],
+  'order/rest': ['Tomorrow: rest.', 'Rest tomorrow. That is the order.', 'Tomorrow you recover.'],
+  'order/sleep': ['In bed at {time}. Tomorrow starts tonight.', 'Sleep first. {time}.', 'Lights out at {time}.'],
+  'bad-day': ['It happens. Tomorrow starts with one thing.', 'A hard day. It is over.', 'This one is behind you.', 'One day. Not you.'],
+  'bed': ['In bed at {time}.', 'Screens off. Bed at {time}.', 'The day ends at {time}.'],
+  'bed/exam': ['{subject} tomorrow. In bed at {time}.', 'Sleep wins exams. {time}.', 'Bed at {time}. {subject} tomorrow.'],
+  'morning': ['Today: {n}. First: {what}, {time}.', '{n} today. Start with {what} at {time}.', 'The plan is ready. {what}, {time}. {n} in all.'],
+} as const;
+export type Code = keyof typeof LINES;
+const hash = (s: string): number => { let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; return h; };
+
+/** Says it. The variant turns every day, so the same words never come back the next day. */
+export function say(code: string, data: Data, day: Day, about = ''): string {
+  const all: readonly string[] | undefined = LINES[code as Code]; if (!all) return '';
+  const line = all[(((daysBetween('2020-01-01', day) + hash(code + about)) % all.length) + all.length) % all.length]!;
+  const text = line.replace(/\{(\w+)\}/g, (_, k: string) => String(data[k] ?? '')).replace(/\s+([.,:])/g, '$1').replace(/([.:])\s*\1/g, '$1').trim();
+  return text ? text[0]!.toUpperCase() + text.slice(1) : '';
+}
+/** When I write that I am not well at all. No grade, no order. */
+export const CALM = ['That sounds very hard.', 'No grade today. Nothing to prove.', 'Talk to someone you trust, today.', 'You can call 3114 at any hour. It is free, in France, day and night.'] as const;

@@ -31,7 +31,7 @@ describe('the wall around the truth', () => {
     const walk = (x: unknown) => { if (typeof x === 'object' && x !== null) for (const [k, v] of Object.entries(x)) { if (!Array.isArray(x)) keys.add(k); walk(v); } };
     seen.forEach(walk);
     for (const secret of ['mastery', 'understanding', 'hoursNeeded', 'sleepDebt', 'trust', 'motivation', 'stress', 'claims', 'lie', 'real', 'traps', 'quality', 'strength', 'cardio', 'hormone', 'blocks', 'sleepHours', 'truth', 'diligence', 'obedience', 'optimism']) expect(keys, secret).not.toContain(secret);
-    for (const m of seen) expect(Object.keys(m).sort()).toEqual(['changes', 'day', 'fixes', 'now', 'text', 'tz']);
+    for (const m of seen) expect(Object.keys(m).sort()).toEqual(['answers', 'changes', 'day', 'fixes', 'now', 'text', 'tz']);
     expect(run.days.some((d) => d.said?.claims.some((c) => c.lie))).toBe(true);
   });
   it('what crosses is a frozen copy: the app cannot reach back into the life', () => {

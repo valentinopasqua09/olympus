@@ -20,8 +20,15 @@ const TITLES: Record<Subject, string[]> = {
   cs: ['Python basics', 'Loops', 'Functions in code', 'Lists', 'Dictionaries', 'Recursion', 'Sorting', 'Complexity', 'Graphs', 'Trees', 'SQL', 'Object programming', 'Dynamic programming', 'Networks', 'Binary numbers', 'Regular expressions'],
 };
 const HOLIDAYS: [string, string][] = [['10-17', '11-02'], ['12-19', '12-31'], ['01-01', '01-03'], ['02-13', '02-28'], ['04-10', '04-25'], ['07-04', '08-31']];
+const HOMEWORK: Record<string, number> = { 'Exercise sheet': 65, 'Problem set': 85, 'Lab report': 100, Exercises: 45 };
 const PLACES: [string, string][] = [['America/New_York', 'New York'], ['Asia/Tokyo', 'Tokyo'], ['Europe/London', 'London'], ['Atlantic/Reykjavik', 'Reykjavik'], ['America/Sao_Paulo', 'Sao Paulo'], ['Asia/Kathmandu', 'Kathmandu']];
 
+/** The school holidays as a student knows them: written in the calendar in advance. */
+export function holidays(start: Day, days: number): { from: Day; until: Day }[] {
+  const out: { from: Day; until: Day }[] = [];
+  for (let i = 0; i < days; i++) { const day = addDays(start, i), last = out.at(-1); if (!isHoliday(day)) continue; if (last && last.until === addDays(day, -1)) last.until = day; else out.push({ from: day, until: day }); }
+  return out;
+}
 export const isHoliday = (day: Day): boolean => HOLIDAYS.some(([a, b]) => day.slice(5) >= a && day.slice(5) <= b);
 
 export function buildYear(person: Person, start: Day, days: number, rng: Rng): Year {
@@ -87,7 +94,10 @@ export function buildYear(person: Person, start: Day, days: number, rng: Rng): Y
     if (final) exams.push({ id: `${subject}-final`, subject, title: 'Final exam', day: final, start: 8 * 60, minutes: 230, coefficient: 3, concepts: mine.filter((c) => c.taughtOn < final).map((c) => c.id), knownFrom: start });
     for (let i = 3 + s; i < school.length - 6; i += r.int(5, 9)) {
       const known = mine.filter((c) => c.taughtOn <= school[i]!);
-      if (known.length) homework.push({ id: `${subject}-hw-${i}`, subject, title: r.pick(['Exercise sheet', 'Problem set', 'Lab report', 'Exercises']), givenOn: school[i]!, due: school[Math.min(school.length - 1, i + r.int(2, 6))]!, minutes: Math.round(r.lognormal(70, 0.4) / 5) * 5, concepts: known.slice(-2).map((c) => c.id) });
+      if (known.length) homework.push({ id: `${subject}-hw-${i}`, subject, title: r.pick(Object.keys(HOMEWORK)), givenOn: school[i]!, due: school[Math.min(school.length - 1, i + r.int(2, 6))]!, minutes: 0, concepts: known.slice(-2).map((c) => c.id) });
+      const h = homework.at(-1)!;
+      // Longer for a lab report, for hard concepts and for a subject the person finds hard. The rest is luck.
+      if (known.length && !h.minutes) h.minutes = Math.max(10, Math.round((HOMEWORK[h.title]! * Math.exp(P.homeworkDifficulty * (known.slice(-2).reduce((s, c) => s + c.difficulty, 0) / known.slice(-2).length - 3)) / person.aptitude[subject] * r.lognormal(1, P.homeworkLuck)) / 5) * 5);
     }
   });
   exams.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.start - b.start));

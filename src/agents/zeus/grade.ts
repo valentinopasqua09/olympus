@@ -1,7 +1,8 @@
 // The grade of the day, out of 20: what I did of what was planned, the advice I followed, and my bad habits.
 import type { Activity, Agent, Severity, Subject } from '../../core/model/kinds.ts';
 import { AGENTS } from '../../core/model/kinds.ts';
-import type { World } from '../world.ts';
+import type { Plan, World } from '../world.ts';
+import { lates } from './timetable.ts';
 
 /** What a bad habit costs, each time. */
 export const COST: Record<Severity, number> = { minor: 0.1, major: 0.35, ruins: 0.65 };
@@ -94,11 +95,17 @@ export function gradeDay(world: World, day: string): DayGrade {
   if (d.distress) return { grade: null, why: 'distress' };
   if (d.sick || world.period(day, 'sick')) return { grade: null, why: 'sick' };
   if (!plan || (!plan.blocks.length && !plan.advice.length)) return { grade: null, why: 'no-plan' };
-  const slips = Object.fromEntries(Object.entries(d.slips).filter(([h]) => !world.habitOff(h)));
-  if (!d.blocks.length && !Object.keys(slips).length && d.wake === null && d.bed === null) return { grade: null, why: 'nothing-understood' };
-  return { why: null, grade: gradeOf({
+  const grade = gradeWith(world, plan, d);
+  if (!d.blocks.length && !grade.slips.length && d.wake === null && d.bed === null) return { grade: null, why: 'nothing-understood' };
+  return { why: null, grade };
+}
+type Facts = { slips: Record<string, number>; wake: number | null; bed: number | null; blocks: Parameters<typeof doneOf>[0] };
+/** The grade these facts would give against this plan. */
+export function gradeWith(world: World, plan: Plan, d: Facts): Grade {
+  const slips = Object.fromEntries(Object.entries({ ...d.slips, ...lates(d, world.me) }).filter(([h]) => !world.habitOff(h)));
+  return gradeOf({
     lines: plan.blocks.map((b) => ({ agent: b.agent ?? 'life', title: b.title, activity: b.activity, subject: b.subject, sport: b.sport ?? null, minutes: b.end - b.start, weight: b.weight, rest: b.rest })),
     advice: plan.advice.map((a) => ({ agent: a.agent, title: a.title, priority: a.priority, activity: a.activity, subject: a.subject, sport: a.sport ?? null, minutes: a.minutes })),
     done: doneOf(d.blocks), slips, severities: world.severities, weights: world.weights,
-  }) };
+  });
 }

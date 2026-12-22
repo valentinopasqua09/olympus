@@ -38,7 +38,11 @@ export type Question =
   | { ask: 'activity'; block: number; options: Activity[] }
   | { ask: 'subject'; block: number }
   | { ask: 'slip'; habit: string; quote: string; /** The line of the timetable it is about, if any. */ block: number | null }
-  | { ask: 'wake' | 'bed'; options: number[] };
+  | { ask: 'wake' | 'bed'; options: number[] }
+  /** Planned, and I did not mention it. Yes (1), partly (0.5), no (0). */
+  | { ask: 'done'; title: string; activity: Activity; subject: Subject | null; sport: string | null; start: number; minutes: number }
+  /** A habit I often have, and I said nothing about it today. Yes or no. */
+  | { ask: 'habit'; habit: string };
 
 export interface Understood {
   blocks: ReadBlock[];

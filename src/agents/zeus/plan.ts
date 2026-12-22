@@ -1,0 +1,94 @@
+// The plan of a day: the best use of my real free time, with the proposals of the four agents.
+import type { Day } from '../../core/day.ts';
+import type { Agent } from '../../core/model/kinds.ts';
+import type { FieldsOf } from '../../core/model/kinds.ts';
+import { minutesOf, type World } from '../world.ts';
+import { clamp } from '../stats.ts';
+import { inForce, valueAt, type AgentMind, type Condition, type Proposal } from '../types.ts';
+import { hercules } from '../hercules/hercules.ts';
+import { job } from '../job/job.ts';
+import { life } from '../life/life.ts';
+import { money } from '../money/money.ts';
+import { conditionsFor, lightDay } from './conditions.ts';
+import { bedtime, capacity, focusAt, usualWake, USEFUL } from './habits.ts';
+import { solve, piecesOf, type Problem, type Task } from './solve.ts';
+
+export const MINDS: Record<Agent, AgentMind> = { money, job, hercules, life };
+export const STEP = 15, TRAVEL = 25, MEAL = 45;
+export interface Busy { start: number; end: number; title: string; kind: 'class' | 'exam' | 'event' | 'meal' | 'travel' }
+export type PlannedBlock = FieldsOf<'plan'>['blocks'][number];
+export interface DayPlan { fields: FieldsOf<'plan'>; busy: Busy[]; proposals: Proposal[]; conditions: Condition[]; /** What the day brings, for tests. */ worth: number; capacity: number }
+
+/** What is already decided in a day: classes, exams, events, meals. */
+export function busyOf(world: World, day: Day, done: readonly { start: number; end: number }[] = []): Busy[] {
+  const out: Busy[] = [], free = (a: number, b: number) => out.every((x) => b <= x.start || a >= x.end) && done.every((x) => b <= x.start || a >= x.end);
+  for (const e of world.exams) if (e.day === day && e.start !== null) out.push({ start: e.start, end: e.start + 120, title: e.title, kind: 'exam' });
+  for (const c of world.classesOn(day)) if (free(c.start, c.end)) out.push({ start: c.start, end: c.end, title: c.title, kind: 'class' });
+  const school = [...out];
+  for (const e of world.all('fixedEvent')) if (e.day === day) out.push({ start: e.start, end: Math.max(e.end, e.start + 15), title: e.title, kind: 'event' });
+  if (school.length) { const first = Math.min(...school.map((x) => x.start)), last = Math.max(...school.map((x) => x.end)); out.push({ start: first - TRAVEL, end: first, title: 'On the way', kind: 'travel' }, { start: last, end: last + TRAVEL, title: 'On the way', kind: 'travel' }); }
+  for (const [title, at, until] of [['Lunch', world.me.lunch, world.me.lunch + 120], ['Dinner', world.me.dinner, world.me.dinner + 120]] as const) for (let t = at; t <= until; t += 5) if (free(t, t + MEAL)) { out.push({ start: t, end: t + MEAL, title, kind: 'meal' }); break; }
+  return out.sort((a, b) => a.start - b.start);
+}
+const atSchool = (busy: readonly Busy[], m: number): boolean => { const s = busy.filter((b) => b.kind === 'class' || b.kind === 'exam'); return s.length > 0 && m > Math.min(...s.map((b) => b.start)) && m < Math.max(...s.map((b) => b.end)); };
+
+/** Which proposals are worth looking at: everything that could enter the day. */
+function shortlist(proposals: readonly Proposal[], weights: Record<Agent, number>): Proposal[] {
+  const score = (p: Proposal) => weights[p.agent] * valueAt(p, p.minutes.ideal), sorted = [...proposals].sort((a, b) => score(b) - score(a) || (a.id < b.id ? -1 : 1)), out: Proposal[] = [], count = new Map<string, number>();
+  for (const p of sorted) { const kind = `${p.agent}/${p.what.activity}`, n = count.get(kind) ?? 0; if (n >= (p.what.activity === 'study' ? 5 : 2)) continue; count.set(kind, n + 1); out.push(p); if (out.length === 13) break; }
+  return out;
+}
+const groupOf = (p: Proposal): string | null => (p.what.rest || p.tags.includes('sport') ? 'body' : p.tags.includes('fun') ? 'fun' : p.what.activity === 'anki' ? p.id : p.tags.includes('dream') ? p.id : null);
+
+export function problemOf(world: World, day: Day, busy: readonly Busy[], proposals: readonly Proposal[], conditions: readonly Condition[], from: number, bed: number, room: number): Problem {
+  const slots: number[] = [], until = bed - 30;
+  for (let t = Math.ceil(from / STEP) * STEP; t + STEP <= until; t += STEP) if (busy.every((b) => t + STEP <= b.start || t >= b.end)) slots.push(t);
+  const meals = busy.filter((b) => b.kind === 'meal'), focus = slots.map((t) => focusAt(world, t + STEP / 2)), school = slots.map((t) => atSchool(busy, t));
+  const tasks = proposals.map((p): Task => {
+    const windows = inForce(conditions, p.agent, day).filter((c) => c.kind === 'blockedWindow'), sport = p.tags.includes('sport'), fun = p.tags.includes('fun'), quiet = p.what.activity === 'study' || p.what.activity === 'anki', least = Math.min(p.minutes.max, Math.max(STEP, Math.ceil(p.minutes.min / STEP) * STEP));
+    const fit = slots.map((t, i) => {
+      if (windows.some((w) => t + STEP > w.params.start! && t < w.params.end!)) return 0;
+      if (school[i] && !quiet) return 0; // between two classes: only what fits on a table
+      if (sport) { if (t + STEP > bed - 90 || t < world.me.wake + 30) return 0; const after = Math.min(999, ...meals.filter((m) => m.end <= t).map((m) => t - m.end)); return after < 60 ? 0.35 : t >= 990 && t <= 1200 ? 1 : 0.85; }
+      if (fun) return t >= 1080 ? 1 : t >= 840 ? 0.8 : 0.5; // work first, then freedom without guilt
+      if (p.what.rest) return t >= 1080 ? 1 : 0.8;
+      if (p.what.activity === 'business' && (t < 540 || t >= 1260)) return 0.3;
+      return Math.max(0.05, focus[i]!);
+    });
+    const w = world.weights[p.agent];
+    return { id: p.id, agent: p.agent, group: groupOf(p), work: USEFUL.includes(p.what.activity), energy: p.what.activity === 'sport' ? 'medium' : p.energy, min: least, max: Math.max(least, Math.floor(p.minutes.max / STEP) * STEP), value: p.value.map(([m, v]) => [m, v * w] as const), fit };
+  });
+  const most: Problem['most'] = {}, minimum: Problem['least'] = {};
+  for (const a of ['money', 'job', 'hercules', 'life'] as const) for (const c of inForce(conditions, a, day)) {
+    if (c.kind === 'maxMinutes' && !c.params.tag) most[a] = Math.min(most[a] ?? Infinity, c.params.minutes!);
+    if (c.kind === 'minMinutes') minimum[a] = Math.max(minimum[a] ?? 0, c.params.minutes!);
+  }
+  return { step: STEP, slots, tasks, capacity: room, most, least: minimum };
+}
+
+/** Plans a day. `from`: replan only what is left of it, knowing what is already done. */
+export function planDay(world: World, day: Day, seed: string, options: { from?: number; now?: number } = {}): DayPlan {
+  const conditions = conditionsFor(world, day), light = lightDay(world, day), bed = bedtime(world, day).bed, before = options.from === undefined ? [] : (world.day(day)?.blocks ?? []);
+  const busy = busyOf(world, day, before), start = options.from ?? Math.max(world.me.wake, usualWake(world)) + 30, room = capacity(world, day);
+  const did = before.filter((b) => USEFUL.includes(b.activity)).reduce((s, b) => s + minutesOf(b), 0), trip = world.period(day, 'trip');
+  let proposals = (['job', 'hercules', 'money', 'life'] as const).flatMap((a) => MINDS[a].propose(world, conditions, seed));
+  if (before.some((b) => b.activity === 'sport')) proposals = proposals.filter((p) => !p.tags.includes('sport')); // one training a day is enough
+  if (trip) proposals = proposals.filter((p) => p.agent !== 'money' && !(p.agent === 'hercules' && ['gym', 'swimming', 'climbing'].includes(p.what.sport ?? '')));
+  // A travel day or an exam day asks for less.
+  const today = room.minutes * (trip ? 0.35 : light ? 0.2 : busy.some((b) => b.kind === 'exam') ? 0.7 : 1), problem = problemOf(world, day, busy, shortlist(proposals, world.weights), conditions, start, bed, clamp(today - did, 0, 900)), best = solve(problem);
+  const byId = new Map(proposals.map((p) => [p.id, p])), totals = new Map<string, number>(), pieces = piecesOf(problem, best.day);
+  for (const x of pieces) totals.set(problem.tasks[x.task]!.id, (totals.get(problem.tasks[x.task]!.id) ?? 0) + (x.to - x.from) * STEP);
+  const blocks = pieces.map((x): PlannedBlock => {
+    const p = byId.get(problem.tasks[x.task]!.id)!, minutes = (x.to - x.from) * STEP, all = totals.get(p.id)!, from = problem.slots[x.from]!;
+    return { start: from, end: from + minutes, agent: p.agent, title: p.title, activity: p.what.activity, subject: p.what.subject, sport: p.what.sport, business: p.what.business, part: p.what.part, action: p.what.action, concepts: p.what.concepts, weight: Math.round(((valueAt(p, all) * minutes) / all) * 100) / 100, rest: p.what.rest };
+  });
+  // Advice: the few things that count the most today, one line each.
+  const ranked = [...totals].map(([id, minutes]) => ({ p: byId.get(id)!, minutes, v: valueAt(byId.get(id)!, minutes) * world.weights[byId.get(id)!.agent] })).filter((x) => !x.p.what.rest).sort((a, b) => b.v - a.v || (a.p.id < b.p.id ? -1 : 1)).slice(0, 4);
+  const advice = ranked.map(({ p, minutes, v }): FieldsOf<'plan'>['advice'][number] => ({ agent: p.agent, title: p.title, priority: clamp(Math.round((5 * v) / ranked[0]!.v), 1, 5), activity: p.what.activity, subject: p.what.subject, sport: p.what.sport, minutes, code: p.reason.code, data: p.reason.data }));
+  return {
+    busy, proposals, conditions, worth: best.worth, capacity: problem.capacity,
+    fields: { day, madeAt: options.now ?? world.now, blocks, advice, conditions: conditions.filter((c) => day >= c.from && day <= c.until).map((c) => ({ agent: c.agent, kind: c.kind, from: c.from, until: c.until, code: c.code, data: { ...c.data, why: c.why, ...Object.fromEntries(Object.entries(c.params).filter(([, v]) => v !== undefined)) } as Record<string, string | number> })), bed, light: light !== null },
+  };
+}
+/** I am late or the day changed: a new plan for the hours that are left. What is done stays done. */
+export const replan = (world: World, seed: string): DayPlan => planDay(world, world.today, seed, { from: Math.max(world.minute + 5, world.me.wake) });

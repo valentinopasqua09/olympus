@@ -3,7 +3,7 @@ import type { Activity, Subject } from '../../src/core/model/kinds.ts';
 import type { ExamResult, TrueBlock, TrueDay } from '../life.ts';
 import type { Person } from '../people.ts';
 import { clamp, type Rng } from '../rng.ts';
-import { COUNT_WORDS, DRINKS, FILLERS, FIXES, LINKS, MISHEARD, MOODS, NOTHING_SAID, PHRASES, SPORT_NAMES, SUBJECT_NAMES, THINGS_FR, TRAPS, type Lang } from './phrases.ts';
+import { BUSINESS_DETAILS, COUNT_WORDS, DRINKS, FILLERS, FIXES, LINKS, MISHEARD, MOODS, NOTHING_SAID, PHRASES, SPORT_NAMES, SUBJECT_NAMES, THINGS_FR, TRAPS, type Lang } from './phrases.ts';
 
 /** What the person meant. Missing = not said, so the app must ask or leave it empty, never invent it. */
 export interface Claim {
@@ -118,6 +118,8 @@ export function speak(person: Person, today: TrueDay, results: readonly ExamResu
       if (d.kg) { words += ` ${d.exercise} ${d.sets}x${d.reps} ${r.pick([`${d.kg}kg`, `${d.kg} kg`, l === 'fr' ? `à ${d.kg} kilos` : `at ${d.kg}`])}`; claim.details = d; }
       else if (d.km) { words += ` ${l === 'fr' ? d.km.replace('.', ',') : d.km} km`; claim.details = d; }
     }
+    // Drawn apart, so that the other words of the day stay the same.
+    if (b.activity === 'business' && b.action) { const q = rng.fork(`business/${today.day}/${b.start}`); if (q.chance(0.35 + 0.5 * detail)) { words += `, ${q.pick(BUSINESS_DETAILS[l][b.action]!)}`; claim.details = { action: b.action }; } }
     if (b.activity === 'anki' && r.chance(0.5 * detail)) { words += ` ${b.details!.cards} ${l === 'fr' ? 'cartes' : 'cards'}`; claim.details = { cards: b.details!.cards! }; }
     if (b.drinks && r.chance(0.8)) {
       const [one, many] = r.pick(DRINKS[l]);

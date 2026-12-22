@@ -17,6 +17,8 @@ export const PARAMS = {
   classUnderstanding: p(0.27, guess),
   hoursPerConcept: p(1.9, guess),
   hoursDifficultyGrowth: p(0.27, guess),
+  homeworkDifficulty: p(0.16, guess),
+  homeworkLuck: p(0.27, guess),
   examNoise: p(0.055, guess),
   examHardness: p(1.15, guess),
   examFloor: p(0.07, guess),

@@ -25,7 +25,7 @@ function live(d: WorkedDay) {
   const split = (activity: string, name: string | null) => ({ subject: activity === 'study' || activity === 'anki' ? name as never : null, sport: activity === 'sport' ? name : null });
   if (d.plan.length || d.advice) save([change('plan', DAY, {
     day: DAY, madeAt: now, bed: null, light: false, conditions: [],
-    blocks: d.plan.map(([agent, activity, name, minutes, weight = 1, rest]) => ({ start: 600, end: 600 + minutes, agent, title: name ?? activity, activity, ...split(activity, name), business: null, part: null, action: '', weight, rest: rest === 'rest' })),
+    blocks: d.plan.map(([agent, activity, name, minutes, weight = 1, rest]) => ({ start: 600, end: 600 + minutes, agent, title: name ?? activity, activity, ...split(activity, name), business: null, part: null, action: '', concepts: [], weight, rest: rest === 'rest' })),
     advice: (d.advice ?? []).map(([agent, activity, name, minutes, priority]) => ({ agent, title: name ?? activity, priority, activity, ...split(activity, name), minutes, code: '', data: {} })),
   }) as Change]);
   if (d.text.length) save(confirm(state, DAY, understand(d.text.map((text) => ({ text, writtenAt: d.nextMorning ? 33 * 60 : 23 * 60 + 40 })), contextOf(state, DAY))));

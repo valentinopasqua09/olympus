@@ -22,8 +22,11 @@ function wall(at: number, tz: string): number {
   return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);
 }
 
-const iso = (utc: number): Day => new Date(utc).toISOString().slice(0, 10);
-const midnight = (day: Day): number => Date.parse(`${day}T00:00:00Z`);
+/** Same question, same answer: the same few hundred days are asked thousands of times. */
+function remember<A, B>(make: (a: A) => B): (a: A) => B { const seen = new Map<A, B>(); return (a) => { let b = seen.get(a); if (b === undefined) { b = make(a); if (seen.size > 5000) seen.clear(); seen.set(a, b); } return b; }; }
+const isoText = remember((utc: number): Day => new Date(utc).toISOString().slice(0, 10));
+const iso = (utc: number): Day => (utc % (24 * HOUR) === 0 ? isoText(utc) : new Date(utc).toISOString().slice(0, 10));
+const midnight = remember((day: Day): number => Date.parse(`${day}T00:00:00Z`));
 
 export const isTimeZone = (tz: string): boolean => { try { format(tz); return true; } catch { return false; } };
 export const isDay = (text: string): boolean => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(midnight(text)) && iso(midnight(text)) === text;

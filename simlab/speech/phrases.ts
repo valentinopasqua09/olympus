@@ -3,6 +3,11 @@ import type { Activity, Subject } from '../../src/core/model/kinds.ts';
 
 export type Lang = 'en' | 'fr';
 type Bank = Partial<Record<Activity, string[]>>;
+/** What was done for the business, added after the sentence. */
+export const BUSINESS_DETAILS: Record<Lang, Record<string, string[]>> = {
+  en: { 'cold messages': ['sent cold messages', 'did some cold emails'], flyers: ['gave out flyers', 'put up a few posters'], 'social post': ['made an insta post for it', 'posted about it on insta'], 'asking friends': ['asked friends if they knew someone', 'asked around'], 'marketplace ad': ['wrote an ad on leboncoin', 'put a listing online'], selling: ['did the orders', 'delivered stuff'], setup: ['set things up', 'did the website'] },
+  fr: { 'cold messages': ['envoyé des messages de prospection', 'prospecté par message'], flyers: ['distribué des flyers', 'collé des affiches'], 'social post': ["fait un post insta pour ça", 'posté dessus sur insta'], 'asking friends': ["demandé à des potes s'ils connaissaient quelqu'un", 'demandé autour de moi'], 'marketplace ad': ['mis une annonce sur leboncoin', 'publié une annonce'], selling: ['fait les commandes', 'livré'], setup: ['préparé le site', 'mis en place le truc'] },
+};
 /** {x} = the thing, with its article in French. {b} = the bare name. {t} = time words, removed when nothing is said about time. */
 export const PHRASES: Record<Lang, Bank> = {
   en: {

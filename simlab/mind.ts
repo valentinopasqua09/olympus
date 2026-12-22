@@ -8,6 +8,8 @@ export class Mind {
   readonly #traces = new Map<string, [time: number, weight: number][]>();
   readonly #memory: number;
   constructor(memory: number) { this.#memory = memory; }
+  /** The same mind, to try "what if". */
+  copy(): Mind { const m = new Mind(this.#memory); for (const [k, v] of this.#understanding) m.#understanding.set(k, v); for (const [k, v] of this.#traces) m.#traces.set(k, [...v]); return m; }
 
   /** `time` in days. `quality` 0-1: attention during this work. */
   learn(concept: SimConcept, minutes: number, quality: number, time: number): void {

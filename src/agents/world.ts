@@ -16,6 +16,8 @@ export const FIRST_SEVERITY: Record<string, Severity> = { alcohol: 'major', scro
 const ME: Omit<RowOf<'profile'>, 'key'> = { birthDate: null, heightCm: null, wake: 480, bed: 1410, lunch: 750, dinner: 1170, weightJob: 0.4, weightHercules: 0.25, weightMoney: 0.2, weightLife: 0.15, minFunMinutesWeek: 240, tutorialStep: 0 };
 export const minutesOf = (b: { start: number; end: number }): number => Math.max(0, b.end - b.start);
 
+const both = (a: Record<string, number>, b: Record<string, number>): Record<string, number> => { const out = { ...a }; for (const [k, n] of Object.entries(b)) if (n > (out[k] ?? 0)) out[k] = n; return out; };
+
 export class World {
   readonly state: LogState; readonly now: number; readonly tz: string; readonly today: Day;
   /** Minutes since midnight of my day (25 h = 1:00 at night). */
@@ -45,13 +47,22 @@ export class World {
     return this.once('days', () => {
       const map = new Map<Day, DayRecord>();
       const of = (day: Day) => { let d = map.get(day); if (!d) map.set(day, d = { day, told: false, wake: null, bed: null, slips: {}, sick: false, distress: false, pains: [], wishes: [], blocks: [] }); return d; };
-      for (const f of this.all('dayFacts')) Object.assign(of(f.day), { told: f.told, wake: f.wake, bed: f.bed, slips: f.slips, sick: f.sick, distress: f.distress, pains: f.pains, wishes: f.wishes });
+      for (const f of this.all('dayFacts')) Object.assign(of(f.day), { told: f.told, wake: f.wake, bed: f.bed, slips: both(f.slips, f.tapped), sick: f.sick, distress: f.distress, pains: f.pains, wishes: f.wishes });
+      // Glasses typed in the quick log are the same fact as glasses told in the text.
+      for (const h of this.all('healthDay')) if (h.drinks !== null) { const d = map.get(h.day); if (d?.told) { const { alcohol: _told, ...others } = d.slips; d.slips = h.drinks > 0 ? { ...others, alcohol: Math.max(1, d.slips.alcohol ?? 0) } : others; } }
       for (const b of this.all('block')) of(b.day).blocks.push(b);
       for (const d of map.values()) d.blocks.sort((a, b) => a.start - b.start || (a.key < b.key ? -1 : 1));
       return [...map.values()].filter((d) => d.day <= this.today).sort((a, b) => (a.day < b.day ? -1 : 1));
     });
   }
   day(day: Day): DayRecord | undefined { return this.once('dayMap', () => new Map(this.days.map((d) => [d.day, d]))).get(day); }
+  /** Hours in bed before this day, if I told both ends. */
+  sleep(day: Day): number | null {
+    const up = this.day(day)?.wake, down = this.day(addDays(day, -1))?.bed;
+    if (up === null || up === undefined || down === null || down === undefined) return null;
+    const h = (up + 1440 - down) / 60;
+    return h >= 1 && h <= 16 ? h : null;
+  }
   /** The last `n` days before today, only those I told. */
   last(n: number): DayRecord[] { const from = addDays(this.today, -n); return this.days.filter((d) => d.day >= from && d.day < this.today && d.told); }
   get plans(): Map<Day, Plan> { return this.once('plans', () => new Map(this.all('plan').map((p) => [p.day, p]))); }

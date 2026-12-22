@@ -51,7 +51,7 @@ export const KINDS = {
   // --- money ---
   business: { title, type: oneOf(['service', 'product']), budget: cents(0), status: oneOf(['idea', 'active', 'paused', 'stopped'], 'idea'), archived: flag(false) },
   /** business = null: a step of my general plan. */
-  planStep: { business: idOrNone, part: maybe(oneOf(PARTS)), title, order: number(-1e9, 1e9, 0), done: flag(false) },
+  planStep: { business: idOrNone, part: maybe(oneOf(PARTS)), title, order: number(-1e9, 1e9, 0), done: flag(false), doneOn: maybe(day()) },
   moneyEntry: { business: idOrNone, type: oneOf(['investment', 'cost', 'revenue']), cents: cents(), day: day(), note: text(500, '') },
   cash: { day: day(), cents: cents() },
   rejectedIdea: { idea: id },
@@ -73,13 +73,15 @@ export const KINDS = {
   block: {
     day: day(), start: clockMinutes(), end: clockMinutes(), activity: oneOf(ACTIVITIES), title: text(300, ''),
     subject: maybe(subject), concepts: list(id, 50), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''),
-    sport: maybe(text(40)), effort: maybe(number(1, 10)), details: record(text(200)), confidence: number(0, 1, 1),
+    sport: maybe(text(40)), effort: maybe(number(1, 10)), details: record(text(200)), confidence: number(0, 1, 1), /** I did not say how long: the length is a guess. */ guessed: flag(false),
   },
   /** What the timetable alone can't hold: when I got up, went to bed, bad habits (one count per habit). Confirmed by me. */
   dayFacts: {
     day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), slips: record(integer(0, 100)), confirmed: flag(false),
     /** I told this day myself. False: only the bedtime is known, from the next day. */
     told: flag(false), sick: flag(false), distress: flag(false), pains: list(text(60), 20),
+    /** Bad habits tapped in the quick log. The larger of the two counts is kept: text or taps. */
+    tapped: record(integer(0, 100)),
     /** What I said I want to do the next day. */
     wishes: list(object({ activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)) }), 20),
   },
@@ -89,7 +91,7 @@ export const KINDS = {
   /** Frozen when given: a day is graded against the plan I really received. */
   plan: {
     day: day(), madeAt: number(0, 1e15),
-    blocks: list(object({ start: clockMinutes(), end: clockMinutes(), agent: maybe(oneOf(AGENTS)), title, activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''), weight: number(0, 100, 1), rest: flag(false) }), 100),
+    blocks: list(object({ start: clockMinutes(), end: clockMinutes(), agent: maybe(oneOf(AGENTS)), title, activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''), concepts: list(id, 50), weight: number(0, 100, 1), rest: flag(false) }), 100),
     advice: list(object({ agent: oneOf(AGENTS), title, priority: integer(1, 5), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), minutes: maybe(integer(0, DAY_MINUTES)), code: text(60, ''), data: record(oneNumberOrText) }), 20),
     /** What Zeus imposed on the agents that day. */
     conditions: list(object({ agent: oneOf(AGENTS), kind: text(40), from: day(), until: day(), code: text(60), data: record(oneNumberOrText) }), 40),

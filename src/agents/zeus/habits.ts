@@ -1,0 +1,74 @@
+// What I usually manage to do, and when. Learned from my own days: Zeus plans that, plus a small challenge.
+import { addDays, type Day } from '../../core/day.ts';
+import type { Activity } from '../../core/model/kinds.ts';
+import { minutesOf, type DayRecord, type World } from '../world.ts';
+import { clamp, mean, median, quantile } from '../stats.ts';
+import { doneOf } from './grade.ts';
+
+/** Tuned on training lives only. */
+export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6 };
+export const USEFUL: readonly Activity[] = ['study', 'anki', 'sport', 'business'];
+export const usefulMinutes = (d: DayRecord): number => doneOf(d.blocks).filter((b) => USEFUL.includes(b.activity)).reduce((s, b) => s + b.minutes, 0);
+
+/** Share of the plan I really did that day (0-1), by minutes. null: no plan, or I did not tell. */
+export function completion(world: World, day: Day): number | null {
+  const d = world.day(day), plan = world.plans.get(day); if (!d?.told || !plan) return null;
+  const asked = plan.blocks.filter((b) => !b.rest), total = asked.reduce((s, b) => s + minutesOf(b), 0); if (!total) return null;
+  const pool = new Map<string, number>(), name = (b: { activity: Activity; subject: string | null; sport?: string | null }) => `${b.activity}/${b.subject ?? b.sport ?? ''}`;
+  for (const b of doneOf(d.blocks)) pool.set(name(b), (pool.get(name(b)) ?? 0) + b.minutes);
+  let done = 0; for (const b of asked) { const m = Math.min(minutesOf(b), pool.get(name(b)) ?? 0); done += m; pool.set(name(b), (pool.get(name(b)) ?? 0) - m); }
+  return done / total;
+}
+/** Minutes of real work I can do on a day like this one. Classes take energy, so school days are counted apart. */
+export function capacity(world: World, day: Day): { minutes: number; usual: number; days: number; done: number | null } {
+  const school = world.classesOn(day).length > 0, like = world.last(42).filter((d) => !d.sick && !d.distress && !world.period(d.day, 'trip') && world.classesOn(d.day).length > 0 === school).slice(-16), first = school ? PACE.school : PACE.free;
+  const real = like.length ? quantile(like.map(usefulMinutes), PACE.share) : first, usual = (real * like.length + first * PACE.weight) / (like.length + PACE.weight);
+  const shares = world.last(21).map((d) => completion(world, d.day)).filter((x) => x !== null), done = shares.length >= 4 ? mean(shares) : null;
+  // Doing almost everything: a bit more. Doing half: ask for less, but never give up.
+  const trust = done === null ? 1 : clamp(0.72 + 0.42 * done, 0.8, 1.12);
+  return { minutes: clamp(usual * PACE.challenge * trust, 45, 540), usual, days: like.length, done };
+}
+/** How long I usually do something, from the days when I said it. */
+export const usualLength = (world: World) => (b: { activity: Activity; subject: string | null; sport: string | null }): number | null => {
+  const l = world.last(60).flatMap((d) => d.blocks).filter((x) => x.activity === b.activity && x.subject === b.subject && x.sport === b.sport && !x.guessed).map(minutesOf);
+  return l.length >= 4 ? median(l) : null;
+};
+/** When I really get up, compared with my target. */
+export function usualWake(world: World): number {
+  const l = world.last(21).map((d) => d.wake).filter((w) => w !== null), target = world.me.wake;
+  return l.length >= 5 ? clamp(median(l), target - 60, target + 150) : target;
+}
+/** Hours of the day when I do what is planned: 1 = as usual. Morning, early afternoon, afternoon, evening. */
+export function bestHours(world: World): number[] {
+  return world.once('zeus/hours', () => {
+    const at = (m: number) => (m < 720 ? 0 : m < 900 ? 1 : m < 1140 ? 2 : 3), did = [0, 0, 0, 0], asked = [0, 0, 0, 0];
+    for (const d of world.last(60)) {
+      const plan = world.plans.get(d.day); if (!plan) continue;
+      for (const b of plan.blocks) {
+        if (b.rest || !USEFUL.includes(b.activity)) continue;
+        const hit = d.blocks.some((x) => x.activity === b.activity && (!b.subject || x.subject === b.subject) && x.start < b.end + 45 && x.end > b.start - 45);
+        asked[at(b.start)]!++; did[at(b.start)]! += Number(hit);
+      }
+    }
+    const all = (did.reduce((s, x) => s + x, 0) + 4) / (asked.reduce((s, x) => s + x, 0) + 8);
+    return did.map((n, i) => clamp((n + 12 * all) / (asked[i]! + 12) / all, 0.6, 1.4));
+  });
+}
+const CURVE: [number, number][] = [[420, 0.7], [540, 0.92], [630, 1], [720, 0.88], [810, 0.66], [870, 0.66], [960, 0.86], [1050, 0.9], [1140, 0.76], [1260, 0.55], [1350, 0.34], [1440, 0.15], [1680, 0.05]];
+/** How good this minute is for hard work, 0-1. Shifted for people who live later. */
+export function focusAt(world: World, minute: number): number {
+  const shift = (world.me.wake - 480) * 0.6, m = minute - shift; let v = CURVE[0]![1];
+  for (let i = 1; i < CURVE.length; i++) { const [a, x] = CURVE[i - 1]!, [b, y] = CURVE[i]!; if (m >= a && m <= b) { v = x + ((y - x) * (m - a)) / (b - a); break; } if (m > b) v = y; }
+  return v * bestHours(world)[minute < 720 ? 0 : minute < 900 ? 1 : minute < 1140 ? 2 : 3]!;
+}
+/** When to go to bed tonight: my target, or earlier for a full night before what waits for me tomorrow. Never later. */
+export function bedtime(world: World, day: Day): { bed: number; why: 'target' | 'early' | 'debt' | 'exam' } {
+  const next = addDays(day, 1), first = [...world.classesOn(next).map((c) => c.start), ...world.exams.filter((e) => e.day === next && e.start !== null).map((e) => e.start!)].sort((a, b) => a - b)[0];
+  const up = Math.min(world.me.wake, first === undefined ? 9999 : first - 65), need = 8 * 60 + 15, full = up + 1440 - need, exam = world.exams.some((e) => e.day === next), nights = shortNights(world, day);
+  let bed = Math.min(world.me.bed, full), why: 'target' | 'early' | 'debt' | 'exam' = bed < world.me.bed ? (exam ? 'exam' : 'early') : 'target';
+  if (nights >= 2) { bed -= 30; why = 'debt'; }
+  return { bed: Math.max(bed, 20 * 60 + 30, up + 1440 - 10 * 60), why };
+}
+/** Short nights in a row, ending today. */
+export const SHORT = 6.5;
+export function shortNights(world: World, day: Day): number { let n = 0; for (let i = 0; i < 7; i++) { const h = world.sleep(addDays(day, -i)); if (h === null || h >= SHORT) break; n++; } return n; }

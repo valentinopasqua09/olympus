@@ -23,18 +23,21 @@ export interface TrueDay {
   sleepDebt: number; hormone: number; cardio: number; strength: number; money: MoneyMove[]; examsSat: ExamResult[];
 }
 /** What a coach (the app, or a rival) asks for the next day. */
-export interface GuidanceItem { activity: Activity; subject?: Subject; sport?: string; minutes: number; start?: number; priority: number }
+export interface GuidanceItem { activity: Activity; subject?: Subject; sport?: string; minutes: number; start?: number; priority: number; /** For the business: what to do exactly. */ part?: Part; action?: string; /** For study: what to work on. */ concepts?: string[] }
 export interface Guidance { items: GuidanceItem[]; bed?: number }
 interface Option extends Omit<TrueBlock, 'start' | 'end'> { pull: number; minutes: number; item?: GuidanceItem; homework?: SimHomework }
 type Duty = Omit<TrueBlock, 'advised'> & { event?: SimEvent; exam?: SimExam };
 
 const HOME = 'Europe/Paris';
 export const DAY_LIMIT = 27 * 60 + 30;
+/** Somebody who follows the advice to study also takes the advised topic, this often. Assumption. */
+const FOLLOWS_TOPIC = 0.75;
 
 export class Life {
   readonly person: Person; readonly year: Year;
   readonly mind: Mind; readonly body: Body; readonly businesses: Business[] = []; readonly results: ExamResult[] = [];
   readonly history: TrueDay[] = [];
+  readonly finished: { id: string; index: number; minutes: number }[] = [];
   readonly #rng: Rng; readonly #concepts: Map<string, SimConcept>;
   readonly #homeworkLeft = new Map<string, number>();
   #index = 0; #bed: number; #mood = 0.2; #stress = 0.2; #motivation: number; #trust = 0.5; #lastSport = -2; #fun = 0;
@@ -132,14 +135,18 @@ export class Life {
     const attention = () => clamp(0.92 - 0.045 * body.sleepDebt - 0.35 * tired + 0.12 * (this.#motivation - 0.5) - (body.sick ? 0.35 : 0)
       - 0.1 * Math.abs(clamp((t - (person.bedHabit - 14 * 60)) / 60 / 12, -1, 1.4) - 0.25) + r.normal(0, 0.04), 0.12, 1);
 
-    const study = (minutes: number, subject: Subject, hw?: SimHomework): string[] => {
+    const study = (minutes: number, subject: Subject, hw?: SimHomework, asked?: readonly string[]): string[] => {
       const exam = this.year.exams.find((e) => e.subject === subject && e.day > day && e.knownFrom <= day);
-      const pool = hw ? hw.concepts : (exam?.concepts ?? this.year.concepts.filter((c) => c.subject === subject && c.taughtOn <= day).slice(-4).map((c) => c.id));
+      // Nobody revises what was not taught yet.
+      const taught = exam?.concepts.filter((id) => this.#concepts.get(id)!.taughtOn <= day) ?? [];
+      const pool = hw ? hw.concepts : (taught.length ? taught : this.year.concepts.filter((c) => c.subject === subject && c.taughtOn <= day).slice(-4).map((c) => c.id));
       const scored = pool.map((id) => ({ id, score: (1 - mind.mastery(id, time())) * (0.5 + this.#concepts.get(id)!.importance / 5) + r.normal(0, 0.12) })).sort((a, b) => b.score - a.score);
-      const chosen = scored.slice(0, minutes > 50 ? 2 : 1).map((x) => x.id);
+      // Told what to work on, most people do it, when it exists and was taught.
+      const named = (asked ?? []).filter((id) => (this.#concepts.get(id)?.taughtOn ?? '9') <= day).slice(0, 2);
+      const chosen = !hw && named.length && r.chance(FOLLOWS_TOPIC) ? named : scored.slice(0, minutes > 50 ? 2 : 1).map((x) => x.id);
       const quality = attention();
       for (const id of chosen) mind.learn(this.#concepts.get(id)!, minutes / chosen.length, quality, time());
-      if (hw) this.#homeworkLeft.set(hw.id, (this.#homeworkLeft.get(hw.id) ?? hw.minutes) - minutes);
+      if (hw) { const before = this.#homeworkLeft.get(hw.id) ?? hw.minutes; this.#homeworkLeft.set(hw.id, before - minutes); if (before > 0 && before <= minutes) this.finished.push({ id: hw.id, index: i, minutes: hw.minutes }); }
       return chosen;
     };
 
@@ -188,6 +195,8 @@ export class Life {
           const realistic = Math.exp(-Math.max(0, asked / 420 - 1) * 1.5);
           o.pull += this.#trust * person.obedience * (P.adviceBase + P.advicePriority * plan.item.priority) * near * realistic * (1 - 0.5 * clamp(tired));
           o.minutes = Math.max(15, Math.min(o.minutes * 1.3, plan.minutes)); o.item = plan.item; o.advised = true;
+          // Looking for clients the way the coach says, if the business is ready for it.
+          if (o.activity === 'business' && o.part === 'clients' && plan.item.action && plan.item.action in ACTIONS) o.action = plan.item.action;
         }
         // The noise depends on the slot and the option only: same luck for every rival.
         o.pull += 0.75 * r.fork(`${slot}/${o.activity}/${o.subject ?? ''}`).gumbel();
@@ -202,7 +211,7 @@ export class Life {
       const h = minutes / 60;
       did.set(b.activity, (did.get(b.activity) ?? 0) + h);
       switch (b.activity) {
-        case 'study': b.concepts = study(minutes, b.subject!, hw); tired += h / 5.5; break;
+        case 'study': b.concepts = study(minutes, b.subject!, hw, item?.concepts); tired += h / 5.5; break;
         case 'anki': {
           const seen = this.year.concepts.filter((c) => c.subject === b.subject && c.taughtOn < day);
           const q = attention();
