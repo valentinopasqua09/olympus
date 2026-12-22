@@ -79,3 +79,43 @@ video-games | jeux vidéo de 20h à 23h
 masturbation | jerked off after waking up
 masturbation | masturbation once in the evening
 masturbation | je me suis masturbé avant de dormir
+# Second exam, 40 more, first sight: 26 seen, 11 asked, 3 missed. "then my phone for an hour" is still not understood: it is shown as unknown words.
+alcohol | gym at 6 then beers with the team
+alcohol | had a glass of red with my steak
+alcohol | j'ai bu un peu de champagne au mariage
+?alcohol | finished a bottle of wine with Emma
+alcohol | on a enchaîné les shots chez Lucas
+alcohol | cocktails with my cousins at 10
+alcohol | grabbed a beer after football
+alcohol | I drank way too much
+alcohol | bu quelques verres avec des collègues
+alcohol | whisky before bed
+alcohol | j'étais bourré à minuit
+alcohol | sipped on a cider while cooking
+?scrolling | kept scrolling instead of sleeping
+scrolling | opened instagram and lost 40 minutes
+scrolling | tiktok in bed until 1:30
+scrolling | j'ai scrollé toute la matinée
+scrolling | insta et tiktok pendant 2h après les cours
+scrolling | ended up on my phone for two hours
+scrolling | reels from 9 to 10
+scrolling | je suis resté sur mon tel jusqu'à minuit
+scrolling | binged tiktok after dinner
+scrolling | snapchat and instagram for half an hour
+scrolling | mindless scrolling at lunch, 25 min
+video-games | rocket league with Tom from 9 to 11
+video-games | j'ai geek toute l'après-midi
+video-games | played some games on my pc
+video-games | gta until 1am
+?video-games | one quick game of fifa before class
+?video-games | j'ai fini ma soirée sur la ps5
+video-games | wasted my sunday on minecraft
+video-games | played clash royale on the bus
+video-games | 3h de jeux vidéo
+video-games | gaming with my brother after dinner
+video-games | on a joué à mario kart
+video-games | ranked games on valorant from 8 to 11
+masturbation | masturbated twice
+masturbation | wanked this morning
+masturbation | j'ai fait une branlette sous la douche
+?masturbation | jerked off instead of sleeping

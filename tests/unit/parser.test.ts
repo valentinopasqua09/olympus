@@ -30,7 +30,7 @@ describe('sentences', () => {
 });
 
 describe('traps', () => {
-  it.each(['traps', 'traps2', 'traps3'])('%s: never a false bad habit', (name) => {
+  it.each(['traps', 'traps2', 'traps3', 'traps4'])('%s: never a false bad habit', (name) => {
     const cases = load(name);
     expect(cases.length).toBeGreaterThanOrEqual(60);
     expect(cases.filter((c) => Object.keys(tell(c.text, CONTEXT, c.writtenAt).slips).length > 0).map((c) => c.text)).toEqual([]);
@@ -55,7 +55,7 @@ describe('traps', () => {
   it('the simple ones do not even deserve a question', () => { expect(load('traps').filter((c) => asksSlip(tell(c.text))).map((c) => c.text)).toEqual([]); });
   it('real ones, written as I would write them, are seen', () => {
     const lines = readFileSync('tests/parser/habits.txt', 'utf8').split('\n').filter((x) => x && !x.startsWith('#')).map((x) => x.split(' | ') as [string, string]);
-    expect(lines.length).toBeGreaterThan(75);
+    expect(lines.length).toBeGreaterThan(110);
     for (const [habit, text] of lines) { const u = tell(text), found = Object.keys(u.slips).filter((k) => !k.startsWith('late')); if (habit.startsWith('?')) expect(asksSlip(u) || found.length > 0, text).toBe(true); else expect(found, text).toEqual([habit]); }
   });
   it('and Zeus is not blind: the real ones are found', () => {

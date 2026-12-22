@@ -199,7 +199,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         if (g.neg || g.intent || g.almost || g.skip || g.avoided || g.future || g.day !== 'today' || g.about) return;
         const other = reading.tokens.slice(Math.max(0, g.i - 6), g.i).some((t) => /^(m|me|moi)$/.test(t.w));
         if (g.other && !other) return;
-        const certain = !g.doubt && !g.other && (has('alcohol', 'drunk') || g.count > 0 || /trop|too much|un verre|a drink|drinks|coup/.test([...g.words, ...reading.tokens.slice(g.i, g.j + 2).map((t) => t.w)].join(' ')));
+        const certain = !g.doubt && !g.other && (has('alcohol', 'drunk') || g.count > 0 || /trop|too much|way too|un verre|verres|a drink|drinks|coup/.test([...g.words, ...reading.tokens.slice(g.i, g.j + 2).map((t) => t.w)].join(' ')));
         if (certain) { alcohol = true; drinks += g.count; } else doubt('alcohol', g);
         return;
       }
