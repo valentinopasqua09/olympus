@@ -1,0 +1,24 @@
+# Real Safari on an iPhone simulator: every week, and by hand at each gate.
+name: iPhone
+on:
+  schedule: [{ cron: '41 2 * * 1' }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          sudo safaridriver --enable
+          ID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const k=Object.keys(d).filter(x=>x.includes("iOS")&&d[x].some(y=>y.name.startsWith("iPhone"))).sort((a,b)=>a.localeCompare(b,"en",{numeric:true})).pop();console.log(d[k].find(y=>y.name.startsWith("iPhone")).udid)')
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+      - run: node scripts/ios-safari.ts
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: iphone-screenshot, path: ios.png, if-no-files-found: ignore }

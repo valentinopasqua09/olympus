@@ -1,0 +1,56 @@
+// Real Safari in an iPhone simulator (GitHub macOS runner). Needs `npm run build` first.
+// Loads the app, stops the server, reopens the app: it must still work.
+import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const APP = 'http://localhost:4173/olympus/';
+const DRIVER = 'http://localhost:4799';
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await fetch(DRIVER + path, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { 'Content-Type': 'application/json' } });
+  const { value } = await r.json() as { value: T & { error?: string; message?: string } };
+  if (value?.error) throw new Error(`${value.error}: ${value.message}`);
+  return value;
+}
+async function until(what: string, test: () => Promise<boolean>, seconds: number) {
+  const end = Date.now() + seconds * 1000;
+  let last: unknown;
+  while (Date.now() < end) {
+    try { if (await test()) { console.log('ok  ', what); return; } } catch (e) { last = e; }
+    await sleep(1000);
+  }
+  throw new Error(`FAILED: ${what} ${last ?? ''}`);
+}
+
+const server = spawn('node', ['node_modules/vite/bin/vite.js', 'preview', '--port', '4173', '--strictPort'], { stdio: 'inherit' });
+const driver = spawn('safaridriver', ['-p', '4799'], { stdio: 'inherit' });
+let session = '';
+try {
+  await until('server started', async () => (await fetch(APP)).ok, 20);
+  await until('driver started', async () => (await fetch(`${DRIVER}/status`)).ok, 20);
+  const created = await call<{ sessionId: string; capabilities: Record<string, unknown> }>('POST', '/session', {
+    capabilities: { alwaysMatch: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' } },
+  });
+  session = `/session/${created.sessionId}`;
+  console.log('Safari', created.capabilities.browserVersion, 'on', created.capabilities['safari:deviceName'], created.capabilities['safari:platformVersion']);
+  const js = <T>(script: string) => call<T>('POST', `${session}/execute/sync`, { script, args: [] });
+
+  await call('POST', `${session}/url`, { url: APP });
+  await until('app saved on the device', () => js<boolean>("return !!document.querySelector('.row.ok') && !!navigator.serviceWorker.controller"), 40);
+
+  server.kill('SIGKILL');
+  await until('server is really off', async () => fetch(APP).then(() => false, () => true), 15);
+  await call('POST', `${session}/url`, { url: 'about:blank' });
+  await call('POST', `${session}/url`, { url: APP });
+  await until('app opens with the server off', () => js<boolean>("return document.querySelector('h1')?.textContent === 'Olympus' && document.querySelector('img').naturalWidth > 0"), 20);
+  await until('no sideways scrolling', () => js<boolean>('return document.documentElement.scrollWidth <= innerWidth'), 5);
+  writeFileSync('ios.png', Buffer.from(await call<string>('GET', `${session}/screenshot`), 'base64'));
+} catch (e) {
+  console.error(e);
+  process.exitCode = 1;
+} finally {
+  if (session) await call('DELETE', session).catch(() => undefined);
+  server.kill('SIGKILL');
+  driver.kill();
+}
