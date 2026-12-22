@@ -201,6 +201,9 @@ function part(t: readonly Token[], i: number): Time | null {
   else if (eq(t[k], 'toute', 'tout')) { full = true; k++; }
   else if (!(eq(t[k], 'this', 'ce', 'cet', 'cette', 'in', 'the', 'le', 'l', 'dans', 'la', 'at', 'during', 'pendant', 'en', 'du'))) {
     if (eq(t[k], 'tonight')) return { i, j: i + 1, part: 'evening' };
+    // "matin : maths, après-midi : physique", "morning maths, evening gym"
+    const bare = word(k), after = bare ? t[bare.j] : undefined;
+    if (bare && bare.p !== 'day' && t[i]!.w !== 'night' && (i === 0 || (t[i - 1]!.kind !== 'word' && t[i - 1]!.kind !== 'number')) && (eq(after, ':', '-') || (after?.kind === 'word' && t[i]!.w !== 'soiree' && !eq(after, 'run', 'routine', 'session', 'walk', 'class', 'was', 'etait')))) return { i, j: eq(after, ':', '-') ? bare.j + 1 : bare.j, part: bare.p!, leansRight: true };
     return null;
   }
   while (eq(t[k], 'the', 'la', 'le', 'l', 'ma', 'my', 'fin', 'debut', 'milieu', 'late', 'early', 'd', 'de', 'long')) k++;

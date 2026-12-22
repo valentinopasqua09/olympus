@@ -20,6 +20,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   const working = has('cards', 'homework', 'work') || g.senses.some((s) => s.k === 'subject');
   const act = g.senses.filter((s): s is Act => s.k === 'act' && !(s.a === 'transport' && working)).reduce<Act | undefined>((best, s) => (!best || light(s) >= light(best) ? s : best), undefined);
   const concepts = g.senses.filter((s) => s.k === 'concept'), named = g.senses.find((s) => s.k === 'subject');
+  const other = concepts.find((c) => c.s === null)?.title;
   const subject = named?.k === 'subject' ? named.s : concepts[0]?.s ?? act?.subject ?? null;
   const business = g.senses.find((s) => s.k === 'business'), part = g.senses.find((s) => s.k === 'part'), habit = g.senses.find((s) => s.k === 'habit');
   const muscles = g.senses.filter((s) => s.k === 'muscle').map((s) => s.name), lifts = g.senses.filter((s) => s.k === 'exercise').map((s) => s.name);
@@ -29,7 +30,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   });
   const study = () => {
     const exam = has('exam') ? context.exams.find((e) => !subject || e.subject === subject) : undefined;
-    return make('study', subject ?? 'study', { subject, concepts: concepts.flatMap((c) => (c.id ? [c.id] : [])), vagueSubject: subject === null, sure: subject ? (has('work', 'homework') || timed ? 1 : 0.7) : 0.6, ...(exam ? {} : {}) });
+    return make('study', subject ?? other ?? 'study', { subject, concepts: concepts.flatMap((c) => (c.id ? [c.id] : [])), vagueSubject: subject === null && !other, sure: subject || other ? (has('work', 'homework') || timed ? 1 : 0.7) : 0.6, ...(exam ? {} : {}) });
   };
   if (g.minor) return null;
   if (g.unknown) return timed ? make('other', '', { what: true, sure: 0.3 }) : null;
@@ -70,9 +71,9 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   if (has('class')) {
     if (has('work', 'homework') && subject) return study();
     const mine = subject ? context.classes.filter((c) => c.subject === subject) : context.classes;
-    return make('class', subject ?? 'class', { subject, ...(mine.length ? { known: { start: mine[0]!.start, end: mine.at(-1)!.end } } : {}) });
+    return make('class', subject ?? other ?? 'class', { subject, ...(mine.length ? { known: { start: mine[0]!.start, end: mine.at(-1)!.end } } : {}) });
   }
-  if (subject || has('homework')) return concepts.length && !named && !has('work', 'homework') && !timed ? null : study();
+  if (subject || other || has('homework')) return concepts.length && !named && !has('work', 'homework') && !timed ? null : study();
   if (has('work')) return timed || !real(g) ? study() : null;
   if (has('watch')) return make('hobby', 'watching', { sure: 0.7 });
   if (has('play')) return timed ? make('other', 'played', { what: true, sure: 0.3 }) : null;
@@ -136,7 +137,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       // --- facts that are not activities ---
       const grade = g.facts.find((f) => f.f === 'grade'), money = g.facts.filter((f) => f.f === 'money');
       if (grade && real(g) && g.tags.has('exam') && g.times.some((t) => t.from)) { const known = g.senses.find((x) => x.k === 'subject'); if (known?.k === 'subject') items.push({ ...start, activity: 'exam', title: known.s, subject: known.s }); }
-      if (grade && real(g)) { const s = g.senses.find((x) => x.k === 'subject' || x.k === 'concept'); if (s?.k === 'subject' || s?.k === 'concept') { out.grades = [...out.grades.filter((x) => x.subject !== s.s || !correction), { subject: s.s, value: grade.value }]; } else out.unknown.push({ quote: quote(g.from, g.to), span }); return; }
+      if (grade && real(g)) { const s = g.senses.find((x) => x.k === 'subject' || x.k === 'concept'); if ((s?.k === 'subject' || s?.k === 'concept') && s.s !== null) { out.grades = [...out.grades.filter((x) => x.subject !== s.s || !correction), { subject: s.s, value: grade.value }]; } else out.unknown.push({ quote: quote(g.from, g.to), span }); return; }
       if (money.length) {
         if (!real(g)) return;
         const near = reading.groups[k - 1], b = g.senses.find((x) => x.k === 'business'), nearBusiness = near?.senses.find((x) => x.k === 'business');
@@ -225,6 +226,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       const ranges = g.times.filter((t) => t.from && t.to);
       if (ranges.length > 1) { item.times = [ranges[0]!]; for (const r of ranges.slice(1)) items.push({ ...item, times: [r] }); }
     });
+    for (const x of reading.lonelyTimes) if (x.minutes !== undefined || (x.from && x.to)) { let b = x.j; while (b < reading.tokens.length && b < x.j + 4 && reading.tokens[b]!.kind === 'word' && !reading.groups.some((g) => b >= g.i && b < g.j)) b++; const from = reading.tokens[x.i]!.from, to = reading.tokens[b - 1]!.to; if (!reading.leftovers.some(([p, q]) => p < b && q > x.i)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
     for (const [a, b] of reading.leftovers) { const from = reading.tokens[a]!.from, to = reading.tokens[b - 1]!.to; if (!items.some((x) => x.what && x.text === n && x.group.from <= from && x.group.to >= to)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
   });
 
