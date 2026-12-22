@@ -39,6 +39,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   if (has('alcohol', 'glass', 'drank', 'drunk')) return null; // counted apart
 
   // Going to a class of something is that thing, except for school subjects.
+  if (business && act?.id === 'chores:paperwork') return businessOf();
   if (act && !(act.a === 'business' && subject && !business) && !(act.a === 'scrolling' && has('post') && (business || part || nearBusiness || context.businesses.length === 1))) {
     if (act.a === 'sport' && has('watch')) return make('hobby', 'watching');
     if (act.a === 'sport' || (muscles.length || lifts.length) && act.sport === 'gym') return sportOf(act);
@@ -47,6 +48,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     if (has('cards') && act.a === 'hobby') return make('hobby', act.title);
     if (subject && (has('watch') || act.id === 'scrolling:youtube')) return study();
     if (SLIP_ACTS.has(act.a)) return has('watch') && act.a === 'video-games' ? make('hobby', 'watching') : make(act.a, act.title, { slip: act.a, ...(act.doubt ? { sure: 0.4 } : {}) });
+    if (['social', 'meal'].includes(act.a) && g.words.some((x) => /^(with|avec) /.test(x) && /(parents|family|famille|mum|mom|dad|mere|pere|grand|brother|sister|frere|soeur|cousin|aunt|uncle|tante|oncle)/.test(x))) return make('family', 'family');
     if (act.a === 'meal' && has('company')) return make('social', 'friends');
     if ((/^(bus|train|metro|tram|rer)$/.test(g.key) || (act.id === 'rest:break' && !g.times.some((x) => x.from || x.to))) && (!timed || act.id === 'rest:break')) return null;
     return make(act.a, act.title);
@@ -203,6 +205,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (!m) { if (g.unknown && g.times.length === 0) return; return; }
       const item: Item = { ...m, times: g.times, writtenAt, group: g, text: n };
       if (g.day === 'yesterday' || g.other || (g.about && item.slip)) return;
+      if (item.activity === 'social' && /(with|avec)$/.test(g.words.at(-1) ?? '') && /^((my|mes|ma|mon|the|la|les) )?(parents|family|famille|mum|mom|dad|mere|pere|maman|papa|grandparents|grandma|grandpa|brothers?|sisters?|freres?|soeurs?|cousins?|cousines?)( |$)/.test(reading.tokens.slice(g.j, g.j + 2).map((x) => x.w).join(' '))) { item.activity = 'family'; item.title = 'family'; }
       // "my aunt came over": the family, not a friend.
       if (item.activity === 'social' && g.senses.some((x) => x.k === 'act' && x.id === 'social:visit')) { if (reading.tokens.slice(Math.max(0, g.i - 5), g.j + 5).some((x) => /^(aunt|uncle|cousins?|grandma|grandpa|grandparents|parents|brother|sister|nephew|niece|mum|mom|dad|family|tante|oncle|cousines?|mamie|papi|papy|frere|soeur|famille|neveu|mere|pere|maman|papa)$/.test(x.w))) { item.activity = 'family'; item.title = 'family'; } }
       // "worked on logo design from 10 to 12, sent 20 emails"
@@ -222,6 +225,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       // "two classes, physics at 8 and maths at 10", "class from 1 to 5, amphi de maths"
       const lastItem = items.at(-1);
       if (item.activity === 'study' && !g.tags.has('work') && !g.tags.has('homework') && ['comma', 'and'].includes(g.link) && item.times.some((t) => t.from) && lastItem?.activity === 'class' && lastItem.text === n && !lastItem.times.some((t) => t.from && t.to) && (lastItem.subject === null ? !lastItem.times.length : lastItem.listed)) { item.activity = 'class'; item.listed = true; if (lastItem.subject === null) items.pop(); }
+      // "cours de maths de 8h à 10h puis physique de 10h à 12h": the next hour of class.
+      const until = lastItem?.activity === 'class' && lastItem.text === n ? lastItem.times.find((t) => t.from && t.to)?.to : undefined, next = item.times.find((t) => t.from && t.to)?.from;
+      if (item.activity === 'study' && !g.tags.has('work') && !g.tags.has('homework') && until && next && ['then', 'and', 'comma', 'none'].includes(g.link) && until.some(([a]) => next.some(([b]) => b >= a && b - a <= 15))) item.activity = 'class';
       if (item.activity === 'class' && item.subject && !item.times.length && g.link === 'comma' && lastItem?.activity === 'class' && lastItem.subject === null && lastItem.times.length && lastItem.text === n) { lastItem.subject = item.subject; lastItem.title = item.title; return; }
       // The same thing told again, in a later text or a few words later: one activity, better known.
       const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length : x === items.at(-1) && ((x.activity === 'sport' && (!x.times.length !== !item.times.length || (g.link === 'comma' && x.times.length === 1 && item.times.length === 1 && complete(x.times[0]!, item.times[0]!)))) || (x.activity === 'rest' && !(x.times.length && item.times.length)))

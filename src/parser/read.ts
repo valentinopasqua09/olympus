@@ -222,6 +222,10 @@ export function read(text: string, context: ReadingContext): Reading {
     if ((s.k === 'business' || s.k === 'part') && g.senses.some((x) => x.k === 'subject' && x.s === 'cs') && ['none', 'verb'].includes(l) && !g.times.length && far <= 5) return true;
     // "tidied my notes", "bike in front of a series"
     if (f.act?.id === 'chores:cleaning' && isTag(s, 'class', 'homework') && l === 'none' && far <= 2) return true;
+    // "answered client emails for logo design", "compte rendu de TP de chimie"
+    if (s.k === 'act' && s.id === 'chores:paperwork' && /mail/.test(a.words) && f.business && l === 'none' && far <= 2) return true;
+    if (s.k === 'business' && f.act?.id === 'chores:paperwork' && ['none', 'verb'].includes(l) && far <= 5) return true;
+    if (isTag(s, 'class') && f.has('homework') && !f.subject && /^(de|d|du|of|for|pour)$/.test(prep) && l === 'none' && far <= 2) return true;
     if (s.k === 'subject' && !f.subject && !f.act && f.has('work', 'homework') && /^(was|etait)$/.test(w[a.i - 1] ?? '') && /^(it|c)$/.test(w[a.i - 2] ?? '')) return true;
     if (['stop', 'then', 'but', 'me'].includes(l) || far > (s.k === 'act' && s.id === 'business:business' ? 14 : 5)) return false;
     // "bike cleaning from 5 to 6, my project": only repeats what it was.
@@ -367,7 +371,8 @@ export function read(text: string, context: ReadingContext): Reading {
           // "planned 2h of maths but only did 45 min": it was done after all, for 45 min.
           let m = n + 1; while (isTag(atoms[m]?.sense, 'verb', 'me', 'neg') || (isTag(atoms[m]?.sense, 'work') && /^(it|that|this|dessus|ca)$/.test(w[atoms[m]!.j] ?? ''))) m++;
           if (atoms[m]?.time?.minutes !== undefined && !isAct(atoms[m + 1]?.i !== undefined && atoms[m + 1]!.i <= atoms[m]!.j + 1 ? atoms[m + 1] : undefined) && !atoms[m]!.time!.leansRight && last && (last.intent || last.neg)) { last.intent = last.neg = last.future = false; last.only = a.j; atoms.splice(n + 1, m - n - 1); link = 'none'; }
-          clear(false, 'other', 'about'); break;
+          else if (atoms[m]?.time?.leansRight && last && (last.intent || last.neg)) link = stronger(link, 'then');
+          clear(false, 'other', 'about'); if (scope.neg.used) scope.neg = off(); break;
         }
         case 'consume': consume = a.j; loose = [...loose, 'consume']; break;
         case 'earn': case 'spend': case 'invest': case 'got': case 'post': case 'weigh':

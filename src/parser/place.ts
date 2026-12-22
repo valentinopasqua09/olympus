@@ -40,7 +40,9 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
     if (n.from && n.to) for (const [a, ca] of n.from) for (const [b, cb] of n.to) { const end = b < a && b + 1440 - a <= 600 && a >= 1020 ? b + 1440 : b; if (end > a) options.push([a, end, ca + cb + Math.max(0, (end - a) / 60 - (d.activity === 'class' ? 10 : 5)) * 0.8]); }
     if (!options.length && n.from) for (const [a, c] of n.from) { options.push([a, a + (n.minutes ?? usual), c]); if (d.activity === 'bed' && a < 480) options.push([a + 1440, a + 1440, c]); }
     if (!options.length && n.to) for (const [b, c] of n.to) options.push([b - (n.minutes ?? Math.min(usual, 60)), b, c]);
-    if (!options.length) { for (const s of beam) s.at.push(null); return; }
+    // "had dinner then we played cards until 10": what follows a dinner is in the evening.
+    const table = d.activity === 'meal' && d.title === 'dinner' ? context.dinner - 60 : d.activity === 'meal' && d.title === 'lunch' ? context.lunch - 60 : 0;
+    if (!options.length) { for (const s of beam) { s.at.push(null); s.last = Math.max(s.last, table); } return; }
     const next: State[] = [];
     for (const s of beam) for (const [a, b, c] of options) {
       let cost = s.cost + c + outside(d, n.from || d.activity === 'bed' ? a : b);
