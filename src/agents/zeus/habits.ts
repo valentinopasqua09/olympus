@@ -1,12 +1,12 @@
 // What I usually manage to do, and when. Learned from my own days: Zeus plans that, plus a small challenge.
-import { addDays, type Day } from '../../core/day.ts';
+import { addDays, daysBetween, type Day } from '../../core/day.ts';
 import type { Activity } from '../../core/model/kinds.ts';
 import { minutesOf, type DayRecord, type World } from '../world.ts';
 import { clamp, mean, median, quantile } from '../stats.ts';
 import { doneOf } from './grade.ts';
 
 /** Tuned on training lives only. */
-export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6, most: 1.45, /** Minutes at most while I have told fewer than 5 days. */ unknown: 180, /** A list nobody follows gets shorter: this many things, and this many more when all is done. */ few: 2, more: 6 };
+export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6, most: 1.45, /** Minutes at most while I have told fewer than 5 days. */ unknown: 180, /** Minutes at most on the first days after being ill. */ easy: 120, /** A list nobody follows gets shorter: this many things, and this many more when all is done. */ few: 2, more: 6 };
 export const USEFUL: readonly Activity[] = ['study', 'anki', 'sport', 'business'];
 export const usefulMinutes = (d: DayRecord): number => doneOf(d.blocks).filter((b) => USEFUL.includes(b.activity)).reduce((s, b) => s + b.minutes, 0);
 
@@ -19,6 +19,13 @@ export function completion(world: World, day: Day): number | null {
   let done = 0; for (const b of asked) { const m = Math.min(minutesOf(b), pool.get(name(b)) ?? 0); done += m; pool.set(name(b), (pool.get(name(b)) ?? 0) - m); }
   return done / total;
 }
+/** I was ill: days since the last ill day, while I should still go gently. One easy day per ill day, 3 at most. No news since then: probably still ill, 4 days at most. */
+export function easing(world: World, day: Day): { since: number; heard: boolean } | null {
+  const ill: Day[] = []; for (let i = 10; i >= 1; i--) { const d = addDays(day, -i), f = world.day(d); if ((f?.told && f.sick) || world.period(d, 'sick')) ill.push(d); }
+  const last = ill.at(-1); if (!last) return null;
+  const since = daysBetween(last, day), heard = world.days.some((d) => d.told && d.day > last && d.day < day);
+  return since <= (heard ? Math.min(3, ill.length) : 4) ? { since, heard } : null;
+}
 /** Minutes of real work I can do on a day like this one. Classes take energy, so school days are counted apart. */
 export function capacity(world: World, day: Day): { minutes: number; usual: number; days: number; done: number | null } {
   const school = world.classesOn(day).length > 0, normal = world.last(42).filter((d) => !d.sick && !d.distress && !world.period(d.day, 'trip'));
@@ -30,8 +37,8 @@ export function capacity(world: World, day: Day): { minutes: number; usual: numb
   // Doing almost everything: a bit more. Doing half: ask for less, but never give up.
   const trust = done === null ? 1 : clamp(0.72 + 0.42 * done, 0.8, 1.12);
   // Whatever the day, never close to twice what I usually manage.
-  const all = world.last(90).slice(-28).map(usefulMinutes), most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown; // the planner may go 30 minutes over
-  return { minutes: clamp(usual * PACE.challenge * trust, 45, most), usual, days: like.length, done };
+  const all = world.last(90).slice(-28).map(usefulMinutes), most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown, top = easing(world, day) ? Math.min(most, PACE.easy) : most; // the planner may go 30 minutes over
+  return { minutes: clamp(usual * PACE.challenge * trust, 45, top), usual, days: like.length, done };
 }
 /** How many things in a day, from the share of my lists that I really do. */
 export const thingsFor = (done: number | null): number => (done === null ? 7 : clamp(Math.round(PACE.few + PACE.more * done), 3, 7));

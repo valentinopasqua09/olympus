@@ -10,7 +10,7 @@ import { painful } from '../hercules/hercules.ts';
 import { fun, mood } from '../life/life.ts';
 import { stopSignal } from '../money/money.ts';
 import { minutesOf } from '../world.ts';
-import { lastNight, shortNights } from './habits.ts';
+import { easing, lastNight, shortNights } from './habits.ts';
 
 const make = (agent: Agent, kind: ConditionKind, params: Condition['params'], from: Day, until: Day, rank: Condition['rank'], code: string, data: Data, why: string): Condition => ({ agent, kind, params, from, until, rank, code, data, why });
 /** Yesterday I was ill or in distress, or I said I am ill: a light day. */
@@ -23,6 +23,8 @@ export function conditionsFor(world: World, day: Day = world.today): Condition[]
     const why = light === 'sick' ? 'You are ill. Rest comes first.' : 'Hard moment. Today stays light.';
     out.push(make('hercules', 'requireRest', {}, day, day, 1, `${light}/rest`, {}, why), make('money', 'maxMinutes', { minutes: 0 }, day, day, 1, `${light}/money`, {}, why), make('job', 'maxMinutes', { minutes: 30 }, day, day, 1, `${light}/job`, { minutes: 30 }, why));
   }
+  const ease = light ? null : easing(world, day);
+  if (ease) out.push(make('hercules', 'maxMinutes', { minutes: 30 }, day, day, 1, 'sick/easy', { days: ease.since }, ease.heard ? 'You were ill. Start again gently: a short day, 30 min of easy sport at most.' : 'Ill, and no news since. A short day, 30 min of easy sport at most.'));
   const pain = painful(world);
   if (pain.words.length) {
     const last = world.days.filter((d) => d.pains.length && d.day <= day).at(-1)!.day, until = addDays(last, 7), first = world.days.find((d) => d.day >= addDays(last, -6) && d.pains.length)!.day;

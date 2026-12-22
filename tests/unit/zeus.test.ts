@@ -8,7 +8,7 @@ import { money } from '../../src/agents/money/money.ts';
 import { valueAt, type Condition, type ConditionKind } from '../../src/agents/types.ts';
 import { minutesOf, type Plan, type World } from '../../src/agents/world.ts';
 import { conditionsFor, settle } from '../../src/agents/zeus/conditions.ts';
-import { bedtime, thingsFor } from '../../src/agents/zeus/habits.ts';
+import { bedtime, easing, thingsFor } from '../../src/agents/zeus/habits.ts';
 import { MOST, noticesOf, prepare, useful } from '../../src/agents/zeus/notices.ts';
 import { morningPlan, planDay, replan } from '../../src/agents/zeus/plan.ts';
 import { dayReport, monthReport, weekReport } from '../../src/agents/zeus/report.ts';
@@ -69,6 +69,20 @@ describe('the plan', () => {
     expect(at(null)).toBe(true); expect(at('walking')).toBe(false);
   });
   it('ill or in distress: almost nothing', () => { for (const f of [{ sick: true }, { distress: true }]) { const w = student().told(ago(1), f).world(), p = planOf(w); expect(p.light).toBe(true); expect(p.blocks.filter((b) => !b.rest && b.agent !== 'life').reduce((s, b) => s + minutesOf(b), 0)).toBeLessThanOrEqual(30); expect(p.blocks.some((b) => b.activity === 'sport' && !b.rest)).toBe(false); } });
+  it('after being ill, a gentle restart, then normal days again', () => {
+    // Ill for `ill` days, until `gap` days ago. After that, days I told or not.
+    const at = (ill: number, gap: number, told: boolean) => { const d = student(); for (let i = 1; i < gap; i++) d.told(ago(i), { told }); for (let i = gap; i < gap + ill; i++) d.told(ago(i), { sick: true }); return d.world(); };
+    const work = (w: World) => planOf(w).blocks.filter((b) => !b.rest && b.agent !== 'life').reduce((s, b) => s + minutesOf(b), 0), sport = (w: World) => planOf(w).blocks.filter((b) => !b.rest && b.activity === 'sport').reduce((s, b) => s + minutesOf(b), 0);
+    // Somebody who works a lot: a normal day is long, the same day after a fever is short.
+    const hard = (ill: number) => { const d = student(); for (let i = 1; i <= 30; i++) { const sick = i >= 2 && i < 2 + ill; d.told(ago(i), { sick }); if (!sick) for (const [k, subject] of (['maths', 'physics', 'cs'] as const).entries()) d.block(ago(i), 'study', 540 + k * 150, { subject, minutes: 110 }); } return work(d.world()); };
+    expect(hard(0)).toBeGreaterThan(200); expect(hard(2)).toBeGreaterThan(30); expect(hard(2)).toBeLessThanOrEqual(150);
+    for (const w of [at(3, 2, true), at(3, 3, true)]) { expect(planOf(w).light).toBe(false); expect(work(w)).toBeGreaterThan(30); expect(work(w)).toBeLessThanOrEqual(150); expect(sport(w)).toBeLessThanOrEqual(30); }
+    // One ill day brings one easy day, the light one. Long ago is over.
+    expect(easing(at(1, 2, true), TODAY)).toBeNull(); expect(easing(at(5, 4, true), TODAY)).toBeNull(); expect(easing(student().world(), TODAY)).toBeNull();
+    // No news since I said I was ill: probably still ill, for a few days only.
+    expect(easing(at(1, 3, false), TODAY)).toEqual({ since: 3, heard: false }); expect(easing(at(1, 5, false), TODAY)).toBeNull();
+    expect(conditionsFor(at(1, 3, false), TODAY).find((c) => c.code === 'sick/easy')?.why).toMatch(/no news/);
+  });
   it('never takes sleep: bedtime is my target or earlier', () => { for (const wake of [360, 450, 600]) { const d = student().put('profile', 'me', { wake }).put('classBlock', 'c', { weekday: 5, start: 480, end: 600 }), w = d.world(), b = bedtime(w, TODAY).bed; expect(b).toBeLessThanOrEqual(w.me.bed); expect(b).toBeGreaterThanOrEqual(1230); } });
   it('a list I never follow gets shorter, a list I finish does not', () => {
     const plan: Omit<Plan, 'key' | 'day' | 'basis' | 'changed'> = { blocks: [{ start: 1000, end: 1090, agent: 'job', title: 'Maths', activity: 'study', subject: 'maths', sport: null, business: null, part: null, action: '', concepts: [], weight: 10, rest: false }], advice: [], conditions: [], bed: 1380, light: false, madeAt: 0 };

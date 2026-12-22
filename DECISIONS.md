@@ -91,6 +91,7 @@ Format: choice / reason / rejected alternative.
 - **D63 No business that pays:** one new idea a day at most, next to "change one thing, or stop".
 - **D64 A rule of the critic corrected (53, late work after a short night):** it now reads the night I told, not the hidden one. It judged Zeus on a night nobody had told him about. The corrected rule caught at once a gym session at 22:00 after 5.5 h of sleep: the order now covers sport too.
 - **D65 A lower ceiling for the day:** 1.45 times what I usually manage (was 1.6), and 180 minutes while fewer than 5 days are told (was 540). The usual is read on the last 28 told days within 90 days, so people who write rarely are covered too. Rejected: keeping 1.6, the critic found days at twice the usual.
+- **D66 A gentle restart after being ill:** 1 easy day per ill day told, 3 at most, and up to 4 days when nothing was told since (probably still ill). Work about 2 h, easy sport 30 min. Found on validation lives: 2 days asked twice what the person had managed lately, just after a fever. Rejected: teaching the critic to ignore ill days, which would have made the fault disappear without helping anybody. New critic rule 58 watches it.
 
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/

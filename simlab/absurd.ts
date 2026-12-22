@@ -22,6 +22,7 @@ const RULES_TEXT = [
   'no hole, no NaN, no strange number in a sentence', 'an advice fits in 160 letters', 'at most 4 notifications a day', 'no notification while I sleep', 'no notification during a class or an exam', 'no notification about something already done', 'each notification says how long', 'each notification says why', 'no fun advice when I had plenty', 'no flash cards before anything was learned',
   'no more than 2 h of work without a pause', 'no 7 days of hard training in a row', 'a light day after illness or distress', 'the grade is between 0 and 20', 'no more than 8 things in a day', 'no zero minutes, no negative number in an advice', 'no work after a short night at 22:00 or later', 'something planned on every normal day', 'no exam of the past called coming', 'no money pressure when I have nothing to sell yet',
   'every sentence is well written: one session, not 1 sessions; a capital letter after a full stop',
+  'a gentle restart after two ill days or more',
 ] as const;
 export const RULES = RULES_TEXT.map((text, i) => ({ id: i + 1, text }));
 const ASSETS = /\b(bitcoin|btc|crypto|ethereum|stocks?|shares?|etf|s&p|nasdaq|cac ?40|tesla|apple stock|gold|binance|coinbase|robinhood|trade republic|boursorama|livret|assurance[- ]vie|pea|bonds?|forex|nft)\b/i;
@@ -61,6 +62,8 @@ export class Critic {
       c(29, rows(state, 'mySport').some((x) => x.sport === s.sport), () => s.title);
     }
     if (yesterday?.sick) c(16, !sports.length, () => sports[0]!.title); c(17, sports.length <= 1, () => sports.map((s) => s.title).join(' + '));
+    // Two ill days told among the last three: short days, whatever happened since.
+    if ([1, 2, 3].filter((n) => facts(addDays(day, -n))?.sick).length >= 2) c(58, long(work) <= 150 && long(sports) <= 60, () => `${long(work)} min`);
     if (yesterday?.sick || yesterday?.distress) c(49, long(work) <= 45, () => `${long(work)} min`);
     for (const s of said.filter((x) => x.code.startsWith('job/exam'))) { const subject = plan.advice.find((a) => a.title === s.about)?.subject; c(18, exams.some((e) => e.subject === subject && e.day > day && e.grade === null), () => s.text); c(55, exams.some((e) => e.subject === subject && e.day > day), () => s.text); }
     for (const s of said.filter((x) => x.code === 'job/task')) c(19, rows(state, 'studyTask').some((t) => s.about.includes(t.title) && !t.done && t.due !== null && t.due > day), () => s.text);
