@@ -1,7 +1,6 @@
 // Real Safari in an iPhone simulator (GitHub macOS runner). Needs `npm run build` first.
 // Loads the app, stops the server, reopens the app: it must still work.
 import { execFileSync, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const APP = 'http://localhost:4173/olympus/';
@@ -23,6 +22,9 @@ async function until(what: string, test: () => Promise<boolean>, seconds: number
   }
   throw new Error(`FAILED: ${what} ${last ?? ''}`);
 }
+
+/** Taken from outside: Safari's own screenshot command froze on GitHub's Intel Macs. */
+const picture = () => execFileSync('xcrun', ['simctl', 'io', process.env.IOS_UDID ?? 'booted', 'screenshot', 'ios.png'], { timeout: 90_000 });
 
 const server = spawn('node', ['node_modules/vite/bin/vite.js', 'preview', '--port', '4173', '--strictPort'], { stdio: 'inherit' });
 const driver = spawn('safaridriver', ['-p', '4799'], { stdio: 'inherit' });
@@ -60,14 +62,17 @@ try {
   await call('POST', `${session}/url`, { url: APP });
   await until('app opens with the server off', () => js<boolean>("return document.querySelector('h1')?.textContent === 'Olympus' && document.querySelector('img').naturalWidth > 0"), 20);
   await until('no sideways scrolling', () => js<boolean>('return document.documentElement.scrollWidth <= innerWidth'), 5);
-  writeFileSync('ios.png', Buffer.from(await call<string>('GET', `${session}/screenshot`), 'base64'));
+  picture();
+  console.log('ok   picture taken');
 } catch (e) {
   console.error(e);
   process.exitCode = 1;
   // Shows what was on the simulator when it failed.
-  try { execFileSync('xcrun', ['simctl', 'io', process.env.IOS_UDID ?? 'booted', 'screenshot', 'ios.png'], { timeout: 30_000 }); } catch { console.log('no screenshot'); }
+  try { picture(); } catch { console.log('no screenshot'); }
 } finally {
-  if (session) await call('DELETE', session).catch(() => undefined);
+  if (session) await Promise.race([call('DELETE', session).catch(() => undefined), sleep(15_000)]);
   server.kill('SIGKILL');
   driver.kill();
 }
+// A frozen Safari must not keep the job alive.
+process.exit();
