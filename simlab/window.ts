@@ -1,15 +1,20 @@
 // The only opening in the wall. The app gets plain copies of what the person says or types. Never the truth.
 import { addDays, momentOf } from '../src/core/day.ts';
+import type { Activity, Subject } from '../src/core/model/kinds.ts';
 import { change, type Change } from '../src/core/model/read.ts';
 import { Life, type Guidance, type TrueDay } from './life.ts';
 import type { Person } from './people.ts';
 import { clamp, Rng } from './rng.ts';
 import { speak, type Said } from './speech/speak.ts';
 
-/** `now` is a real instant (ms). `changes` = what the person typed in forms. */
-export interface Message { now: number; tz: string; day: string; text: string | null; changes: Change[] }
+/** One line of the timetable that the person corrects: what it really was. */
+export interface Fix { line: number; activity: Activity; subject: Subject | null; sport: string | null }
+/** `now` is a real instant (ms). `changes` = what the person typed in forms. `fixes` = corrections of the timetable the app showed. */
+export interface Message { now: number; tz: string; day: string; text: string | null; changes: Change[]; fixes: Fix[] }
+/** A line of the timetable, as the person sees it on the screen. */
+export interface Line { start: number; activity: Activity; subject: Subject | null; sport: string | null }
 /** Anything that plays the role of the app: the real engines, or a rival. */
-export interface AppUnderTest { receive(message: Message): void; guide(now: number, tz: string, day: string): Guidance }
+export interface AppUnderTest { receive(message: Message): void; guide(now: number, tz: string, day: string): Guidance; /** What the app understood of a day, if it shows it. */ timetable?(day: string): Line[] }
 export interface SimDay { truth: TrueDay; said: Said | null; guidance: Guidance }
 export interface Run { person: Person; seed: string; life: Life; days: SimDay[] }
 
@@ -36,11 +41,23 @@ function formsOf(life: Life, today: string, index: number, rng: Rng): Change[] {
   for (const h of year.homework) if (h.givenOn === today) add(change('studyTask', h.id, { subject: h.subject, title: h.title, due: h.due, concepts: h.concepts }) as Change);
   for (const g of results) if (g.toldOn === today) add(change('exam', g.exam.id, { grade: g.grade }) as Change);
   for (const t of year.trips) if (addDays(t.from, -7) === today) add(change('period', `trip-${t.from}`, { type: 'trip', from: t.from, until: t.until, title: t.place }) as Change);
-  for (const b of life.businesses) if (b.bornOn === index) add(change('business', b.id, { title: b.title, type: b.type, budget: b.budget, status: 'active' }) as Change);
+  for (const b of life.businesses) if (index === 0 || b.bornOn === index - 1) add(change('business', b.id, { title: b.title, type: b.type, budget: b.budget, status: 'active' }) as Change);
   return out;
 }
 
 export const nobody: AppUnderTest = { receive() {}, guide: () => ({ items: [] }) };
+
+/** The person checks the timetable and corrects one line that got the wrong name. Most of the time. */
+function correct(said: Said, lines: readonly Line[], rng: Rng): Fix[] {
+  const fits = (l: Line, c: Said['claims'][number]) => c.what === l.activity && (!c.subject || c.subject === l.subject) && (!c.sport || !l.sport || c.sport === l.sport);
+  const left = said.claims.filter((c) => c.about === 'today' && c.real), wrong: number[] = [];
+  lines.forEach((l, i) => { const near = left.map((c, k) => ({ k, gap: fits(l, c) ? Math.abs(c.real![0] - l.start) : Infinity })).sort((a, b) => a.gap - b.gap)[0]; if (near && near.gap < Infinity) left.splice(near.k, 1); else wrong.push(i); });
+  const c = left[0];
+  if (wrong.length !== 1 || left.length !== 1 || !rng.chance(CORRECTS)) return [];
+  return [{ line: wrong[0]!, activity: c!.what as Activity, subject: c!.subject ?? null, sport: c!.sport ?? null }];
+}
+/** How often somebody bothers to correct a wrong line. An assumption: the app makes it one tap. */
+const CORRECTS = 0.8;
 
 export function simulate(person: Person, seed: string, start: string, count: number, app: AppUnderTest = nobody): Run {
   const life = new Life(person, seed, start, count);
@@ -52,15 +69,16 @@ export function simulate(person: Person, seed: string, start: string, count: num
     const before = life.year.trips.find((t) => day >= t.from && day <= t.until)?.tz ?? 'Europe/Paris';
     const forms = formsOf(life, day, i, rng);
     const morning = momentOf(day, 5 * 60, before);
-    if (forms.length) app.receive(pass({ now: morning, tz: before, day, text: null, changes: forms }));
+    if (forms.length) app.receive(pass({ now: morning, tz: before, day, text: null, changes: forms, fixes: [] }));
     const guidance = structuredClone(app.guide(morning, before, day));
     if (late) app.receive(pass(late));
     late = null;
     const truth = life.nextDay(guidance);
     const said = speak(person, truth, life.results, (id) => life.businesses.find((b) => b.id === id)!.title, rng);
     if (said) {
-      const message: Message = { now: momentOf(day, said.writtenAt, truth.tz), tz: truth.tz, day, text: said.text, changes: [] };
-      if (said.writtenAt > 28 * 60) late = message; else app.receive(pass(message));
+      const message: Message = { now: momentOf(day, said.writtenAt, truth.tz), tz: truth.tz, day, text: said.text, changes: [], fixes: [] };
+      if (said.writtenAt > 28 * 60) late = message;
+      else { app.receive(pass(message)); const fixes = correct(said, app.timetable?.(day) ?? [], rng.fork(`fix/${day}`)); if (fixes.length) app.receive(pass({ ...message, text: null, fixes })); }
     }
     days.push({ truth, said, guidance });
   }

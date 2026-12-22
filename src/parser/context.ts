@@ -1,0 +1,22 @@
+// Gathers from the log what Zeus must know before he reads the text of one day.
+import { weekday, type Day } from '../core/day.ts';
+import type { LogState } from '../core/log/state.ts';
+import { row, rows } from '../core/model/read.ts';
+import type { ReadingContext } from './types.ts';
+import { lessonCounts } from './understand.ts';
+
+export const EMPTY_CONTEXT: ReadingContext = { lunch: 750, dinner: 1170, wakeTarget: 480, bedTarget: 1410, classes: [], exams: [], businesses: [], concepts: [], habits: [], learned: [] };
+
+export function contextOf(state: LogState, day: Day): ReadingContext {
+  const me = row(state, 'profile', 'me');
+  const away = rows(state, 'period').some((p) => day >= p.from && day <= p.until);
+  return {
+    lunch: me?.lunch ?? EMPTY_CONTEXT.lunch, dinner: me?.dinner ?? EMPTY_CONTEXT.dinner, wakeTarget: me?.wake ?? EMPTY_CONTEXT.wakeTarget, bedTarget: me?.bed ?? EMPTY_CONTEXT.bedTarget,
+    classes: away ? [] : rows(state, 'classBlock').filter((c) => c.weekday === weekday(day) && (!c.from || day >= c.from) && (!c.until || day <= c.until)).map(({ start, end, subject }) => ({ start, end, subject })).sort((a, b) => a.start - b.start),
+    exams: rows(state, 'exam').filter((e) => e.day === day).map(({ subject, start }) => ({ subject, start })),
+    businesses: rows(state, 'business').filter((b) => !b.archived).map((b) => ({ id: b.key, title: b.title })),
+    concepts: rows(state, 'concept').map((c) => ({ id: c.key, subject: c.subject, title: c.title })),
+    habits: rows(state, 'habit').filter((h) => h.active && h.words.length > 0).map((h) => ({ key: h.key, words: h.words })),
+    learned: rows(state, 'learnedWord').filter((l) => lessonCounts(l.word, l.times)).map(({ word, activity, subject, sport }) => ({ word, activity, subject, sport })),
+  };
+}

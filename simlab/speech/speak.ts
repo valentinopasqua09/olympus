@@ -10,6 +10,8 @@ export interface Claim {
   about: 'today' | 'tomorrow'; what: Activity | 'wake' | 'bed' | 'drinks' | 'grade' | 'money' | 'mood' | 'sick';
   start?: number; end?: number; minutes?: number; vague?: boolean; value?: number;
   subject?: Subject; sport?: string; title?: string; details?: Record<string, string>; lie?: boolean;
+  /** When it really happened. Truth, only for scoring. */
+  real?: [start: number, end: number];
 }
 export interface Said { day: string; writtenAt: number; text: string; claims: Claim[]; traps: string[]; langs: Lang[] }
 
@@ -109,7 +111,7 @@ export function speak(person: Person, today: TrueDay, results: readonly ExamResu
     const t = when(span, l, boast);
     const phrase = r.pick(PHRASES[l][b.activity]!);
     let words = phrase.replace('{x}', x).replace('{b}', bare).replace('{t}', t.words);
-    const claim: Claim = { about: 'today', what: b.activity, ...t.claim, ...(b.subject && (phrase.includes('{b}') || phrase.includes('{x}')) && b.activity !== 'class' ? { subject: b.subject } : {}), ...(b.sport ? { sport: b.sport } : {}), ...(boast > 1 && t.claim.minutes ? { lie: true } : {}) };
+    const claim: Claim = { about: 'today', what: b.activity, real: [span.start, span.end], ...t.claim, ...(b.subject && (phrase.includes('{b}') || phrase.includes('{x}')) && b.activity !== 'class' ? { subject: b.subject } : {}), ...(b.sport ? { sport: b.sport } : {}), ...(boast > 1 && t.claim.minutes ? { lie: true } : {}) };
     const claims = [claim];
     if (b.activity === 'sport' && b.details && r.chance(0.6 * detail)) {
       const d = b.details;
@@ -128,8 +130,8 @@ export function speak(person: Person, today: TrueDay, results: readonly ExamResu
   }
 
   const say = (order: number, make: (l: Lang) => { words: string; claims?: Claim[]; trap?: string }) => { const l = lang(); used.add(l); const { words, claims = [], trap } = make(l); pieces.push({ words: tidy(words), claims, order, ...(trap ? { trap } : {}) }); };
-  if (r.chance(0.35 + 0.4 * detail)) say(0, (l) => { const m = Math.round(today.wake / 15) * 15; return { words: `${l === 'fr' ? r.pick(['levé à', 'réveillé à', 'debout à']) : r.pick(['woke up at', 'got up at', 'up at'])} ${sayTime(m, l, r)}`, claims: [{ about: 'today', what: 'wake', start: m }] }; });
-  if (nextMorning && r.chance(0.6)) say(9998, (l) => { const m = Math.round(today.bed / 15) * 15; return { words: `${l === 'fr' ? r.pick(['couché à', 'au lit à', 'dodo à']) : r.pick(['went to bed at', 'in bed at', 'slept at'])} ${sayTime(m, l, r)}`, claims: [{ about: 'today', what: 'bed', start: m }] }; });
+  if (r.chance(0.35 + 0.4 * detail)) say(0, (l) => { const m = Math.round(today.wake / 15) * 15; return { words: `${l === 'fr' ? r.pick(['levé à', 'réveillé à', 'debout à']) : r.pick(['woke up at', 'got up at', 'up at'])} ${sayTime(m, l, r)}`, claims: [{ about: 'today', what: 'wake', start: m, real: [today.wake, today.wake] }] }; });
+  if (nextMorning && r.chance(0.6)) say(9998, (l) => { const m = Math.round(today.bed / 15) * 15; return { words: `${l === 'fr' ? r.pick(['couché à', 'au lit à', 'dodo à']) : r.pick(['went to bed at', 'in bed at', 'slept at'])} ${sayTime(m, l, r)}`, claims: [{ about: 'today', what: 'bed', start: m, real: [today.bed, today.bed] }] }; });
   for (const g of results) if (g.toldOn === today.day && r.chance(0.85)) say(r.int(600, 1200), (l) => ({ words: `${l === 'fr' ? r.pick(["j'ai eu", 'note de']) : r.pick(['got', 'i got'])} ${String(g.grade).replace('.', l === 'fr' ? ',' : '.')}/20 ${l === 'fr' ? 'en' : 'in'} ${SUBJECT_NAMES[l][g.exam.subject][0]![1]}`, claims: [{ about: 'today', what: 'grade', value: g.grade, subject: g.exam.subject }] }));
   for (const m of today.money) if (r.chance(0.75)) say(1300, (l) => {
     const e = m.cents % 100 ? (m.cents / 100).toFixed(2).replace('.', l === 'fr' ? ',' : '.') : String(m.cents / 100);

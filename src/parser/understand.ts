@@ -1,0 +1,286 @@
+// The door of the parser: my texts of one day in, a timetable with its doubts out.
+import type { Activity, FieldsOf, Part, Subject } from '../core/model/kinds.ts';
+import { DICTIONARY, match, type Sense, type Tag } from './lexicon.ts';
+import { place, type Draft } from './place.ts';
+import { read, SLIP_ACTS, type Group, type Reading } from './read.ts';
+import type { DayText, NotDone, Question, ReadBlock, ReadingContext, Span, Understood } from './types.ts';
+
+interface Item extends Draft {
+  subject: Subject | null; concepts: string[]; sport: string | null; business: string | null; part: Part | null; action: string; details: Record<string, string>;
+  sure: number; group: Group; text: number; slip: string | null; /** A bad habit Zeus is not sure about. */ asks?: string; count: number; what: boolean; vagueSubject: boolean;
+}
+type Act = Extract<Sense, { k: 'act' }>;
+const PRODUCTIVE = new Set<Activity>(['study', 'anki', 'sport', 'business']);
+
+/** What a group of words means, once its words are put together. */
+function meaning(g: Group, context: ReadingContext, nearBusiness: string | null): Omit<Item, 'group' | 'text' | 'times' | 'writtenAt'> | null {
+  const has = (...t: Tag[]) => t.some((x) => g.tags.has(x));
+  // "Tennis with my brother" is tennis, "dinner with my family" is family, "cooked dinner" is cooking.
+  const light = (s: Act) => (s.id === 'sport:sport' ? 1 : s.a === 'rest' ? 1 : s.a === 'meal' ? 2 : s.a === 'social' ? 3 : s.a === 'family' ? 4 : 5);
+  const working = has('cards', 'homework', 'work') || g.senses.some((s) => s.k === 'subject');
+  const act = g.senses.filter((s): s is Act => s.k === 'act' && !(s.a === 'transport' && working)).reduce<Act | undefined>((best, s) => (!best || light(s) >= light(best) ? s : best), undefined);
+  const concepts = g.senses.filter((s) => s.k === 'concept'), named = g.senses.find((s) => s.k === 'subject');
+  const subject = named?.k === 'subject' ? named.s : concepts[0]?.s ?? act?.subject ?? null;
+  const business = g.senses.find((s) => s.k === 'business'), part = g.senses.find((s) => s.k === 'part'), habit = g.senses.find((s) => s.k === 'habit');
+  const muscles = g.senses.filter((s) => s.k === 'muscle').map((s) => s.name), lifts = g.senses.filter((s) => s.k === 'exercise').map((s) => s.name);
+  const timed = g.times.length > 0;
+  const make = (activity: Activity, title: string, more: Partial<Item> = {}) => ({
+    activity, title, subject: null, concepts: [], sport: null, business: null, part: null, action: '', details: {}, sure: g.doubt ? 0.5 : g.repaired ? 0.85 : 1, slip: null, count: Math.max(1, SLIP_ACTS.has(activity) ? g.count : 1), what: false, vagueSubject: false, ...more,
+  });
+  const study = () => {
+    const exam = has('exam') ? context.exams.find((e) => !subject || e.subject === subject) : undefined;
+    return make('study', subject ?? 'study', { subject, concepts: concepts.map((c) => c.id), vagueSubject: subject === null, sure: subject ? (has('work', 'homework') || timed ? 1 : 0.7) : 0.6, ...(exam ? {} : {}) });
+  };
+  if (g.minor) return null;
+  if (g.unknown) return timed ? make('other', '', { what: true, sure: 0.3 }) : null;
+  if (habit && !act) return make('other', habit.key, { slip: habit.key });
+  if (has('alcohol', 'glass', 'drank', 'drunk')) return null; // counted apart
+
+  // Going to a class of something is that thing, except for school subjects.
+  if (act && !(act.a === 'business' && subject && !business) && !(act.a === 'scrolling' && has('post') && (business || part || context.businesses.length === 1))) {
+    if (act.a === 'sport' && has('watch')) return make('hobby', 'watching');
+    if (act.a === 'sport' || (muscles.length || lifts.length) && act.sport === 'gym') return sportOf(act);
+    if (act.learned) return make(act.a, act.title, { subject: act.subject ?? null, sport: act.sport ?? null, ...(SLIP_ACTS.has(act.a) ? { slip: act.a } : {}) });
+    if (act.a === 'business' || (business && act.a !== 'study')) return businessOf();
+    if (has('cards') && act.a === 'hobby') return make('hobby', act.title);
+    if (subject && has('watch')) return study();
+    if (SLIP_ACTS.has(act.a)) return has('watch') && act.a === 'video-games' ? make('hobby', 'watching') : make(act.a, act.title, { slip: act.a, ...(act.doubt ? { sure: 0.4 } : {}) });
+    if (act.a === 'meal' && has('company')) return make('social', 'friends');
+    if (/^(bus|train|metro|tram|rer)$/.test(g.key) && !timed) return null;
+    return make(act.a, act.title);
+  }
+  if ((muscles.length || lifts.length || g.facts.some((f) => f.f === 'km' && f.km >= 1)) && !subject) {
+    if (!muscles.length && !lifts.length) return sportOf({ k: 'act', a: 'sport', id: 'sport:running', title: 'running', sport: 'running' });
+    const alone = muscles.length + lifts.length === 1 && !timed && !g.facts.length && !has('day', 'session', 'work', 'play');
+    if (alone && !/^(leg|chest|pecs|push|squat|deadlift|bench press|developpe)/.test(g.key)) return null;
+    return sportOf({ k: 'act', a: 'sport', id: 'sport:gym', title: 'gym', sport: 'gym' });
+  }
+  if (business || part || (act?.a === 'scrolling')) return businessOf();
+  if (has('cards')) return has('play') ? make('hobby', 'board games') : make('anki', subject ?? 'anki', { subject });
+  if (has('exam')) {
+    if (has('work', 'homework', 'watch')) return study();
+    const today = context.exams.find((e) => !subject || e.subject === subject);
+    if (!today && !timed && !subject) return null;
+    const known = today?.start != null ? { start: today.start, end: today.start + 120 } : undefined;
+    return make('exam', subject ?? today?.subject ?? 'exam', { subject: subject ?? today?.subject ?? null, ...(known ? { known } : {}) });
+  }
+  if (has('class')) {
+    if (has('work', 'homework') && subject) return study();
+    const mine = subject ? context.classes.filter((c) => c.subject === subject) : context.classes;
+    return make('class', subject ?? 'class', { subject, ...(mine.length ? { known: { start: mine[0]!.start, end: mine.at(-1)!.end } } : {}) });
+  }
+  if (subject || has('homework')) return concepts.length && !named && !has('work', 'homework') && !timed ? null : study();
+  if (has('work')) return timed || !real(g) ? study() : null;
+  if (has('watch')) return make('hobby', 'watching', { sure: 0.7 });
+  if (has('play')) return timed ? make('other', 'played', { what: true, sure: 0.3 }) : null;
+  if (has('session')) return timed ? make('sport', 'sport', { sure: 0.5, what: true }) : null;
+  if (has('people', 'company')) return timed || has('company') ? make('social', 'friends', { sure: 0.8 }) : null;
+  return null;
+
+  function sportOf(a: Act) {
+    const details: Record<string, string> = {};
+    for (const f of g.facts) { if (f.f === 'sets') { details.sets = String(f.sets); details.reps = String(f.reps); if (f.kg !== undefined) details.kg = String(f.kg); } else if (f.f === 'km') details.km = String(f.km); else if (f.f === 'kg') details.kg = String(f.kg); }
+    if (lifts.length) details.exercise = lifts[0]!;
+    if (muscles.length) details.muscles = muscles.join(' ');
+    const session = g.senses.find((s): s is Act => s.k === 'act' && s.session !== undefined)?.session;
+    if (session) details.session = session;
+    const sport = g.senses.find((s): s is Act => s.k === 'act' && s.sport !== undefined)?.sport ?? a.sport ?? (muscles.length || lifts.length ? 'gym' : null);
+    return make('sport', session ?? sport ?? 'sport', { sport, details, sure: (g.doubt ? 0.5 : 1) * (sport ? 1 : 0.8) });
+  }
+  function businessOf() {
+    const id = business?.id ?? (context.businesses.length === 1 ? context.businesses[0]!.id : nearBusiness);
+    const p = part?.k === 'part' ? part : has('post') ? { part: 'clients' as const, action: 'social post' } : null;
+    if (!business && !timed && !has('work') && !act && !(part && nearBusiness)) return null;
+    return make('business', id ?? 'business', { business: id, part: p?.part ?? null, action: p?.action ?? '', sure: id ? 1 : 0.7 });
+  }
+}
+
+const same = (a: { activity: string; subject: Subject | null; sport: string | null; business?: string | null }, b: { activity: string; subject: Subject | null; sport: string | null; business?: string | null }) =>
+  a.activity === b.activity && (a.subject === b.subject || !a.subject || !b.subject) && (a.sport === b.sport || !a.sport || !b.sport) && (!a.business || !b.business || a.business === b.business);
+const real = (g: Group) => !g.neg && !g.intent && !g.almost && !g.skip && !g.other && !g.avoided && !g.future && g.day === 'today' && !g.dropped;
+
+function moodOf(g: Group, reading: Reading): number | null {
+  const s = g.senses.find((x) => x.k === 'mood');
+  if (!s || g.day !== 'today' || g.about) return null;
+  const w = reading.tokens.map((t) => t.w), near = w.slice(Math.max(0, g.i - 4), g.i), next = w[g.j] ?? '';
+  // "my teacher was funny it was ok": a whole sentence about the day is mine, except right after a person.
+  if (g.other && (g.j - g.i < 2 || near.some((x) => /^(he|she|they|il|elle|ils|elles|mum|mom|dad|brother|sister|friend|friends|mere|pere|frere|soeur|pote|potes|ami|amie|copine|copain)$/.test(x)))) return null;
+  const edge = (x: string | undefined) => x === undefined || /^[.,;!?]$/.test(x);
+  let left = g.i - 1;
+  while (/^(pretty|so|very|really|super|quite|kinda|kind|of|a|bit|assez|plutot|un|peu|vraiment|tres|trop|and|et|but|mais|also)$/.test(w[left] ?? '')) left--;
+  const mine = g.j - g.i > 1 || near.some((x) => /^(feel|felt|feeling|am|m|suis|sens|sentais|etais|humeur|mood|day|journee|moral)$/.test(x)) || /^(day|journee|mood|humeur|today|aujourd)$/.test(next) || (edge(w[left]) && (edge(w[g.j]) || /^(about|because|by|but|and|et|mais|car|parce|a|par|pour|de|d|today|aujourd|ce|this|with|que|que)$/.test(w[g.j] ?? ''))) || ((near.at(-1) === 'un' || near.at(-1) === 'peu' || near.at(-1) === 'bit' || near.at(-1) === 'so') && near.length > 0);
+  if (!mine) return null;
+  return g.neg ? (s.v >= 4 ? 2 : s.v <= 2 ? 3 : 2) : s.v;
+}
+
+export function understand(texts: readonly DayText[], context: ReadingContext): Understood {
+  const out: Understood = { blocks: [], wake: null, bed: null, lastBed: null, sleepMinutes: null, mood: null, drinks: null, sick: false, pains: [], weightKg: null, grades: [], money: [], slips: {}, notDone: [], tomorrow: [], questions: [], unknown: [], distress: false };
+  let items: Item[] = [];
+  const doubts: { habit: string; quote: string }[] = [];
+  let alcohol = false, drinks = 0;
+
+  texts.forEach(({ text, writtenAt }, n) => {
+    const reading = read(text, context), quote = (a: number, b: number) => text.slice(a, b).trim();
+    out.distress ||= reading.distress;
+    const doubt = (habit: string, g: Group) => { doubts.push({ habit, quote: context_(text, g) }); };
+    const correction = n > 0 && reading.tokens.slice(0, 3).some((t) => /^(actually|no|non|wait|sorry|pardon|enfin|correction|fait|oops|forgot|not)$/.test(t.w));
+    reading.groups.forEach((g, k) => {
+      const has = (...t: Tag[]) => t.some((x) => g.tags.has(x));
+      if (g.dropped) return;
+      const span: Span = { text: n, from: g.from, to: g.to };
+      const start = { times: g.times, writtenAt, subject: null, concepts: [], sport: null, business: null, part: null, action: '', details: {}, sure: 1, group: g, text: n, slip: null, count: 1, what: false, vagueSubject: false };
+
+      // --- facts that are not activities ---
+      const grade = g.facts.find((f) => f.f === 'grade'), money = g.facts.filter((f) => f.f === 'money');
+      if (grade && real(g)) { const s = g.senses.find((x) => x.k === 'subject' || x.k === 'concept'); if (s?.k === 'subject' || s?.k === 'concept') { out.grades = [...out.grades.filter((x) => x.subject !== s.s || !correction), { subject: s.s, value: grade.value }]; } else out.unknown.push({ quote: quote(g.from, g.to), span }); return; }
+      if (money.length) {
+        if (!real(g)) return;
+        const near = reading.groups[k - 1], b = g.senses.find((x) => x.k === 'business'), nearBusiness = near?.senses.find((x) => x.k === 'business');
+        const business = b?.k === 'business' ? b.id : nearBusiness?.k === 'business' && near!.j >= g.i - 4 ? nearBusiness.id : null;
+        const type = has('invest') ? 'investment' as const : has('spend') ? 'cost' as const : has('earn', 'got') ? 'revenue' as const : reading.tokens[g.i - 1]?.w === 'sent' ? 'cost' as const : null;
+        if (type) for (const m of money) out.money.push({ type, cents: m.cents, business }); else out.unknown.push({ quote: quote(g.from, g.to), span });
+        return;
+      }
+      if (has('sick') && g.senses.length === 0) { if (real(g)) out.sick = true; return; }
+      if (has('neutral') && g.senses.length === 0) return;
+      if (has('hurt')) { if (real(g)) { const b = g.senses.find((x) => x.k === 'body' || x.k === 'muscle'); if (b?.k === 'body' || b?.k === 'muscle') out.pains.push(b.name); } return; }
+      const kilos = g.facts.find((f) => f.f === 'kg');
+      if (has('weigh') && kilos) { if (real(g)) out.weightKg = kilos.kg; return; }
+      const mood = moodOf(g, reading);
+      if (g.senses.some((x) => x.k === 'mood')) { if (mood !== null) out.mood = mood; return; }
+      if (has('slept') && g.senses.length === 0) {
+        if (real(g) && g.times.some((t) => t.part && t.full)) { items.push({ ...start, activity: 'rest', title: 'rest' }); return; }
+        const until = g.times.find((t) => t.to && !t.from), length = g.times.find((t) => t.minutes !== undefined);
+        if (until && real(g)) items.push({ ...start, activity: 'wake', title: '', times: [{ ...until, from: until.to! }].map(({ to: _to, ...x }) => x) });
+        else if (length && real(g)) out.sleepMinutes = length.minutes!;
+        else if (g.times.some((t) => t.from && !t.to) && real(g)) items.push({ ...start, activity: 'bed', title: '' });
+        return;
+      }
+      const night = g.times.find((t) => t.from)?.from?.[0]?.[0];
+      if ((has('wake') || has('bed') || has('asleep')) && g.senses.length === 0) {
+        // "went to bed at 12:30 and woke up at 7", "woke up at noon because I slept at 4": that was the night before.
+        if ((has('bed') || (has('asleep') && night !== undefined && night >= 1230)) && !g.neg && !g.other && night !== undefined) {
+          const after = reading.groups[k + 1], before = reading.groups[k - 1], link = (a: number, b: number) => reading.tokens.slice(a, b).map((t) => t.w);
+          const thenWoke = after?.tags.has('wake') && after.i - g.j <= 12 && !link(g.j, after.i).some((x) => /^[.;!?]$/.test(x)), because = before?.tags.has('wake') && link(before.j, g.i).some((x) => /^(because|since|as|cause|car|parce|vu)$/.test(x));
+          const m = g.times.find((t) => t.from)!.from!, hour = m.find(([x]) => x >= 1200)?.[0] ?? m[0]![0];
+          if (g.day === 'yesterday' || thenWoke || because || Math.min(...m.map(([x]) => (x < 480 ? x + 1440 : x))) > writtenAt + 15) { if (g.day !== 'tomorrow' && !g.future && !g.intent) out.lastBed = hour < 480 ? hour + 1440 : hour; return; }
+        }
+        if (real(g) && has('asleep') && !g.times.length && (/^(on|sur|in|dans|en|devant)$/.test(reading.tokens[g.j]?.w ?? '') || reading.groups.slice(k + 1).some((x) => !x.unknown && x.senses.some((s) => s.k === 'act' || s.k === 'subject')))) items.push({ ...start, activity: 'nap', title: 'nap', sure: 0.6 });
+        if (!real(g) || !g.times.some((t) => t.from || t.to)) return;
+        const nap = has('asleep') && night !== undefined && night > 660 && night < 1230;
+        if (nap) items.push({ ...start, activity: 'nap', title: 'nap' });
+        else items.push({ ...start, activity: has('wake') ? 'wake' : 'bed', title: '', times: g.times.map((t) => (t.from ? t : { ...t, from: t.to! })) });
+        return;
+      }
+      if (has('alcohol', 'glass', 'drank', 'drunk')) {
+        const free = g.words.some((x) => /sans alcool|alcohol free|non alcoholic/.test(x));
+        if (free || (has('soft') && !has('alcohol')) || (!has('alcohol', 'drunk', 'drank') && !has('consume') && g.count === 0)) return;
+        if (g.neg || g.intent || g.almost || g.skip || g.avoided || g.future || g.day !== 'today' || g.about) return;
+        const other = reading.tokens.slice(Math.max(0, g.i - 6), g.i).some((t) => /^(m|me|moi)$/.test(t.w));
+        if (g.other && !other) return;
+        const certain = !g.doubt && !g.other && (has('alcohol', 'drunk') || g.count > 0 || /trop|too much|un verre|a drink|drinks|coup/.test([...g.words, ...reading.tokens.slice(g.i, g.j + 2).map((t) => t.w)].join(' ')));
+        if (certain) { alcohol = true; drinks += g.count; } else doubt('alcohol', g);
+        return;
+      }
+
+      const named = reading.groups.slice(0, k).flatMap((x) => x.senses.flatMap((s) => (s.k === 'business' ? [s.id] : []))).at(-1) ?? null, m = meaning(g, context, named);
+      if (!m) { if (g.unknown && g.times.length === 0) return; return; }
+      const item: Item = { ...m, times: g.times, writtenAt, group: g, text: n };
+      if (g.day === 'yesterday' || g.other || (g.about && item.slip)) return;
+      const wish = { activity: item.activity as Activity, subject: item.subject, sport: item.sport };
+      if (g.day === 'tomorrow' || (g.future && !g.intent)) { if (!g.neg && !item.what && !item.slip) out.tomorrow.push(wish); return; }
+      if (!real(g)) {
+        if (item.what || (g.intent && g.skip)) return;
+        const why: NotDone['why'] = g.neg || g.avoided ? 'denied' : g.skip ? 'skipped' : g.almost ? 'almost' : 'intended';
+        // "Actually I didn't go to the gym" takes back what I said before.
+        const before = n > 0 || linkedByFix(reading, g) ? items.findLastIndex((x) => same(x as never, wish)) : -1;
+        if (before >= 0) items.splice(before, 1);
+        if (!item.slip) out.notDone.push({ ...wish, why });
+        return;
+      }
+      if (item.slip && item.sure < 0.6) { if ((g.tags.has('earn') || g.tags.has('spend')) && !g.tags.has('play')) return; item.asks = item.slip; item.slip = null; items.push(item); return; }
+      // The same thing told again, in a later text or a few words later: one activity, better known.
+      const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length : x === items.at(-1) && ((x.activity === 'sport' && !x.times.length !== !item.times.length) || (x.activity === 'rest' && !(x.times.length && item.times.length)))));
+      if (twin >= 0) {
+        const old = items[twin]!;
+        items[twin] = { ...old, ...(item.subject ? { subject: item.subject } : {}), ...(item.sport ? { sport: item.sport, title: item.title } : {}), concepts: [...new Set([...old.concepts, ...item.concepts])], details: { ...old.details, ...item.details }, times: item.times.length ? item.times : old.times, sure: Math.max(old.sure, item.sure), group: { ...old.group, to: old.text === n ? g.to : old.group.to } };
+        return;
+      }
+      // "physics test tomorrow so I revised from 5 to 8": the subject was said just before.
+      if (item.vagueSubject) { const near = new Set(reading.groups.slice(Math.max(0, k - 3), k).filter((x) => x.i > g.i - 16 && !/^[.;!?]$/.test(reading.tokens.slice(x.j, g.i).map((t) => t.w).find((y) => /^[.;!?]$/.test(y)) ?? '')).flatMap((x) => x.senses.flatMap((s) => (s.k === 'subject' ? [s.s] : [])))); if (near.size === 1) { item.subject = [...near][0]!; item.title = item.subject; item.sure = 0.7; item.vagueSubject = false; } }
+      items.push(item);
+      // "from 2 to 3 and from 5 to 6": the same activity twice.
+      const ranges = g.times.filter((t) => t.from && t.to);
+      if (ranges.length > 1) { item.times = [ranges[0]!]; for (const r of ranges.slice(1)) items.push({ ...item, times: [r] }); }
+    });
+    for (const [a, b] of reading.leftovers) { const from = reading.tokens[a]!.from, to = reading.tokens[b - 1]!.to; if (!items.some((x) => x.what && x.text === n && x.group.from <= from && x.group.to >= to)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
+  });
+
+  // "Maths and physics from 2 to 4": the time is for both.
+  items.forEach((x, i) => {
+    const before = items[i - 1];
+    if (!before || before.times.length || !x.times.length || x.group.link !== 'and' || before.activity !== x.activity || !PRODUCTIVE.has(x.activity as Activity) || before.text !== x.text) return;
+    const t = x.times.find((y) => y.from && y.to) ?? x.times.find((y) => y.minutes !== undefined);
+    if (!t) return;
+    if (t.from && t.to) { const a = t.from[0]![0], b = t.to[0]![0], half = Math.round((((b - a + 1440) % 720 || 720) / 2) / 5) * 5; before.times = [{ i: t.i, j: t.j, from: t.from, minutes: half, vague: true }]; x.times = [{ i: t.i, j: t.j, to: t.to, minutes: half, vague: true }]; }
+    else { const half = Math.round(t.minutes! / 10) * 5; before.times = [{ i: t.i, j: t.j, minutes: half, vague: true }]; x.times = [{ i: t.i, j: t.j, minutes: half, vague: true }]; }
+  });
+
+  // One getting up and one going to bed: the last one said is the good one.
+  for (const a of ['wake', 'bed'] as const) { const last = items.findLastIndex((x) => x.activity === a); items = items.filter((x, i) => x.activity !== a || i === last); }
+  const { placed, wake, bed } = place(items, context);
+  out.wake = wake; out.bed = bed; out.drinks = drinks || null;
+  const asks: { weight: number; q: Question }[] = doubts.map((d) => ({ weight: 100, q: { ask: 'slip', habit: d.habit, quote: d.quote, block: null } }));
+  items.forEach((x, i) => {
+    if (x.activity === 'wake' || x.activity === 'bed') return;
+    const p = placed[i]!, n = out.blocks.length;
+    const words = texts[x.text]!.text.slice(x.group.from, x.group.to);
+    const block: ReadBlock = {
+      activity: x.activity, title: x.what && !x.title ? words : x.title, subject: x.subject, concepts: x.concepts, sport: x.sport, business: x.business, part: x.part, action: x.action, details: { ...x.details, ...cards(x.group) },
+      start: p.start, end: p.end, said: p.said, confidence: Math.round(x.sure * p.sure * 100) / 100, spans: [{ text: x.text, from: x.group.from, to: x.group.to }], words: x.group.key,
+    };
+    out.blocks.push(block);
+    if (x.slip) out.slips[x.slip] = (out.slips[x.slip] ?? 0) + x.count;
+    if (x.asks) asks.push({ weight: 100, q: { ask: 'slip', habit: x.asks, quote: context_(texts[x.text]!.text, x.group), block: n } });
+    else if (x.what) asks.push({ weight: 80, q: { ask: 'activity', block: n, options: guesses(block) } });
+    else if (x.vagueSubject) asks.push({ weight: 50, q: { ask: 'subject', block: n } });
+    else if (p.said.minutes === null && PRODUCTIVE.has(x.activity) && !(x.activity === 'anki')) asks.push({ weight: 60, q: { ask: 'minutes', block: n, options: [...new Set([p.end - p.start, 30, 60, 90, 120])].sort((a, b) => a - b).slice(0, 5) } });
+  });
+  if (alcohol) out.slips.alcohol = 1;
+  if (wake !== null && wake > context.wakeTarget + 30) out.slips['late-wake'] = 1;
+  if (bed !== null && bed > context.bedTarget + 30) out.slips['late-bed'] = 1;
+  if (wake === null && texts.length) asks.push({ weight: 20, q: { ask: 'wake', options: [-30, 0, 30, 60, 120].map((d) => context.wakeTarget + d) } });
+  if (bed === null && texts.some((t) => t.writtenAt >= 1680)) asks.push({ weight: 30, q: { ask: 'bed', options: [-30, 0, 30, 60, 120].map((d) => context.bedTarget + d) } });
+  out.questions = asks.sort((a, b) => b.weight - a.weight).slice(0, 3).map((a) => a.q);
+  return out;
+}
+
+/** The words around, cut at whole words: what I see in the question. */
+function context_(text: string, g: Group): string {
+  const a = Math.max(0, g.from - 25), b = Math.min(text.length, g.to + 15);
+  return text.slice(a === 0 ? 0 : text.indexOf(' ', a) + 1, b === text.length ? b : Math.max(g.to, text.lastIndexOf(' ', b))).trim();
+}
+function linkedByFix(reading: Reading, g: Group): boolean {
+  return reading.tokens.slice(Math.max(0, g.i - 7), g.i).some((t) => /^(wait|actually|fait|attends|pardon|sorry|oops)$/.test(t.w));
+}
+function cards(g: Group): Record<string, string> {
+  const d: Record<string, string> = {};
+  for (const f of g.facts) { if (f.f === 'cards') d[f.fresh ? 'new' : 'cards'] = String(f.n); if (f.f === 'percent' && f.p <= 100) d.correct = String(f.p / 100); }
+  return d;
+}
+function guesses(b: ReadBlock): Activity[] {
+  const night = b.start >= 1200;
+  return night ? ['hobby', 'social', 'video-games', 'study', 'chores'] : ['study', 'sport', 'hobby', 'social', 'chores'];
+}
+
+/** What Zeus learns when I correct a block. `past` = how many times I already made this correction. */
+export function lessonFrom(block: ReadBlock, right: { activity: Activity; subject: Subject | null; sport: string | null }, past = 0): FieldsOf<'learnedWord'> | null {
+  if (!block.words || (block.activity === right.activity && block.subject === right.subject && block.sport === right.sport)) return null;
+  return { word: block.words, ...right, times: past + 1 };
+}
+/** A clear word ("maths", "beer") needs the same correction twice: maybe I only made a mistake in my text. */
+export function lessonCounts(word: string, times: number): boolean {
+  const w = word.split(' '), known = match(DICTIONARY, w, 0);
+  const clear = known !== null && known.words.length === w.length && (known.sense.k === 'subject' || (known.sense.k === 'act' && (known.sense.a === 'sport' || SLIP_ACTS.has(known.sense.a)) && !known.sense.doubt));
+  return times >= (clear ? 2 : 1);
+}

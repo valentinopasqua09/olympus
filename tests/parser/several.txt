@@ -1,0 +1,15 @@
+# Several texts in one day, "||" between them. The later ones complete or correct the first ones.
+maths from 9 to 11 || gym from 5 to 6 => study:maths 9:00-11:00; sport:gym 17:00-18:00
+maths from 9 to 11 || actually maths was from 9 to 12 => study:maths 9:00-12:00
+I went to the gym || forgot to say the gym was from 6 to 7 => sport:gym 18:00-19:00
+woke up at 8 || oops I woke up at 7 30 => wake 7:30
+played fifa for an hour || sorry I didn't play fifa => 
+did physics from 2 to 3 || in fact I didn't do physics, I did chemistry from 2 to 3 => not study:physics; study:chemistry 14:00-15:00
+one beer with friends || another beer => !alcohol; drinks 2
+muscu de 18h à 19h || en fait c'était de 18h à 20h la muscu => sport:gym 18:00-20:00
+bossé les maths de 14h à 15h || re maths de 20h à 21h => study:maths 14:00-15:00; study:maths 20:00-21:00
+j'ai lu 30 min || puis 45 min de guitare || couché à 23h => hobby 30m; hobby 45m; bed 23:00
+j'ai fait 1h de chimie || pardon 2h de chimie => study:chemistry 120m
+j'ai rien bu || bon ok j'ai bu une bière => !alcohol; drinks 1
+scrolled 20 min || scrolled again for 30 min => scrolling 20m; scrolling 30m
+maths de 10h à 11h || j'ai pas fait de maths finalement => not study:maths

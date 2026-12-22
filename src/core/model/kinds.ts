@@ -70,7 +70,8 @@ export const KINDS = {
   },
   /** What the timetable alone can't hold: when I got up, went to bed, slips without a time. Confirmed by me. */
   dayFacts: { day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), slips: record(integer(0, 100)), confirmed: flag(false) },
-  learnedWord: { word: text(100), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)) },
+  /** `times`: how often I made the same correction. */
+  learnedWord: { word: text(100), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), times: integer(1, 1e6, 1) },
   // --- zeus ---
   /** Frozen when given: a day is graded against the plan I really received. */
   plan: {

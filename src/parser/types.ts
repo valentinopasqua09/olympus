@@ -1,0 +1,56 @@
+// What Zeus understands from a text. Plain data only.
+import type { Activity, Part, Subject } from '../core/model/kinds.ts';
+
+/** A piece of the text I wrote: which text of the day, and where. */
+export interface Span { text: number; from: number; to: number }
+
+/** What I know before reading: comes from the log, never from the text. */
+export interface ReadingContext {
+  lunch: number; dinner: number; wakeTarget: number; bedTarget: number;
+  /** Today's classes, exams and fixed events. */
+  classes: { start: number; end: number; subject: Subject | null }[];
+  exams: { subject: Subject; start: number | null }[];
+  businesses: { id: string; title: string }[];
+  concepts: { id: string; subject: Subject; title: string }[];
+  /** Habits I added myself, with the words I use for them. */
+  habits: { key: string; words: string[] }[];
+  learned: { word: string; activity: Activity; subject: Subject | null; sport: string | null }[];
+}
+export interface DayText { text: string; /** Minutes of my day. More than 28 h = written the next morning. */ writtenAt: number }
+
+export interface ReadBlock {
+  activity: Activity; title: string; subject: Subject | null; concepts: string[]; sport: string | null;
+  business: string | null; part: Part | null; action: string; details: Record<string, string>;
+  /** Best guess, always filled. */
+  start: number; end: number;
+  /** Only what I really said. */
+  said: { start: number | null; end: number | null; minutes: number | null; vague: boolean };
+  confidence: number; spans: Span[];
+  /** The words that made Zeus choose this activity: what he learns from when I correct him. */
+  words: string;
+}
+export interface NotDone { activity: Activity; subject: Subject | null; sport: string | null; why: 'denied' | 'intended' | 'skipped' | 'almost' }
+export interface Wish { activity: Activity; subject: Subject | null; sport: string | null }
+export interface Money { type: 'investment' | 'cost' | 'revenue'; cents: number; business: string | null }
+/** One tap to answer. `options` are values, the screen writes the words. */
+export type Question =
+  | { ask: 'minutes'; block: number; options: number[] }
+  | { ask: 'activity'; block: number; options: Activity[] }
+  | { ask: 'subject'; block: number }
+  | { ask: 'slip'; habit: string; quote: string; /** The line of the timetable it is about, if any. */ block: number | null }
+  | { ask: 'wake' | 'bed'; options: number[] };
+
+export interface Understood {
+  blocks: ReadBlock[];
+  wake: number | null; bed: number | null; /** Going to bed the night before: belongs to the day before. */ lastBed: number | null; sleepMinutes: number | null;
+  mood: number | null; drinks: number | null; sick: boolean; pains: string[]; weightKg: number | null;
+  grades: { subject: Subject; value: number }[];
+  money: Money[];
+  /** Habit key -> how many times. Only what is certain: a doubt becomes a question. */
+  slips: Record<string, number>;
+  notDone: NotDone[]; tomorrow: Wish[];
+  questions: Question[];
+  /** Words that meant nothing to Zeus. Shown, never hidden. */
+  unknown: { quote: string; span: Span }[];
+  distress: boolean;
+}
