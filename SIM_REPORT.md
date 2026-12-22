@@ -7,8 +7,9 @@ Good scores only say that the app behaves sensibly for **invented** people. They
 ## Does the app reach its targets?
 ⚪ = not built yet, so not measured.
 
-- ⚪ Understands my text
-- ⚪ No false bad habit
+- 🟢 Understands my text: 98.6% (target 90%), times wrong by 10 min (median, target 15)
+- 🟢 False bad habits on 2,529 trap texts: 0 (target 0). On all 16,748 texts: 1
+- 🟢 Real bad habits seen: 98% · 1.3 quick questions per text
 - ⚪ Fair grade
 - ⚪ Predicts exam grades
 - ⚪ Estimates work time
@@ -38,5 +39,6 @@ They live here **without any app**.
 | Traveller | 7.7 h | 0:41 | 11 h | 14.0 | 3.2 | 8 h | 2.0 h | 3.4 | 84% |
 
 ## Honesty
+- Reading is easier here than in real life: these texts come from a generator. On 90 sentences written by hand after the parser was frozen, the first score was 94% line by line (81 of 90 completely right).
 - 8 main numbers have a published source, 26 are labelled "assumption".
 - The small weights inside `simlab/life.ts` are assumptions too.

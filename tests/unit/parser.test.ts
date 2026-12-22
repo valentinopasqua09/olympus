@@ -7,7 +7,7 @@ import { LogState } from '../../src/core/log/state.ts';
 import { change } from '../../src/core/model/read.ts';
 import { contextOf, EMPTY_CONTEXT } from '../../src/parser/context.ts';
 import type { ReadBlock, ReadingContext, Understood } from '../../src/parser/types.ts';
-import { lessonFrom, understand } from '../../src/parser/understand.ts';
+import { lessonCounts, lessonFrom, understand } from '../../src/parser/understand.ts';
 import { CONTEXT, got, parseCases } from '../parser/brief.ts';
 
 const load = (name: string) => parseCases(readFileSync(`tests/parser/${name}.txt`, 'utf8'));
@@ -30,12 +30,34 @@ describe('sentences', () => {
 });
 
 describe('traps', () => {
-  it.each(['traps', 'traps2'])('%s: never a false bad habit', (name) => {
+  it.each(['traps', 'traps2', 'traps3'])('%s: never a false bad habit', (name) => {
     const cases = load(name);
     expect(cases.length).toBeGreaterThanOrEqual(60);
     expect(cases.filter((c) => Object.keys(tell(c.text, CONTEXT, c.writtenAt).slips).length > 0).map((c) => c.text)).toEqual([]);
   });
+  it('a typing mistake never becomes a bad habit', () => {
+    expect(tell('had two beers then said no to a third').slips).toEqual({ alcohol: 1 });
+    for (const text of ["j'ai eu mon contôle de maths", "apres on m'a propoe une biere j'ai dit non", "on m'a propossé une bière j'ai dit non", "j'ai rien bu", 'a beer? I said no', 'my fiend was completely drunk', "un peu de lectuer de 9h à 10h"]) expect(tell(text).slips, text).toEqual({});
+  });
+  it('"wasted" is about drinking only when I was wasted', () => {
+    for (const text of ['the whole day was wasted', 'my morning was wasted', 'the math exam was wasted time', 'two hours got wasted', 'wasted my evening', 'my day was completely wasted', 'I totally wasted my morning']) { expect(tell(text).slips, text).toEqual({}); expect(asksSlip(tell(text)), text).toBe(false); }
+    for (const text of ['I was wasted', 'we got wasted at the party', 'I was completely wasted', 'I was so wasted', 'got totally wasted with the guys']) expect(tell(text).slips, text).toEqual({ alcohol: 1 });
+  });
+  it('my own names win over a bad habit', () => {
+    const mine: ReadingContext = { ...CONTEXT, businesses: [{ id: 'b1', title: 'phone cases' }] };
+    for (const text of ['spent time on my phone cases thing for an hour', 'spet time on my phone cases thing at 7', 'on my phone cases 1h']) { const u = tell(text, mine); expect(u.slips, text).toEqual({}); expect(u.blocks[0]!.business, text).toBe('b1'); }
+    expect(tell('on my phone for 1h', mine).slips).toEqual({ scrolling: 1 });
+  });
+  it('a second time is not one more bad habit when it is about something else', () => {
+    for (const text of ['played on the ps5 between 11:20 and noon, et chez mes gradns-parents midi-15h15', "j'ai traîné sur mon téléphone de 16h à 16h30, puis blorbu 18 heures-19h30", 'insta 10h-11h, un peu de lectuer 9h-10h']) expect(Object.values(tell(text).slips), text).toEqual([1]);
+    expect(tell('scrolled 4 to 5 and again 6 to 7').slips).toEqual({ scrolling: 2 });
+  });
   it('the simple ones do not even deserve a question', () => { expect(load('traps').filter((c) => asksSlip(tell(c.text))).map((c) => c.text)).toEqual([]); });
+  it('real ones, written as I would write them, are seen', () => {
+    const lines = readFileSync('tests/parser/habits.txt', 'utf8').split('\n').filter((x) => x && !x.startsWith('#')).map((x) => x.split(' | ') as [string, string]);
+    expect(lines.length).toBeGreaterThan(75);
+    for (const [habit, text] of lines) { const u = tell(text), found = Object.keys(u.slips).filter((k) => !k.startsWith('late')); if (habit.startsWith('?')) expect(asksSlip(u) || found.length > 0, text).toBe(true); else expect(found, text).toEqual([habit]); }
+  });
   it('and Zeus is not blind: the real ones are found', () => {
     const real = {
       alcohol: ['I drank 2 beers', 'I got drunk', "j'ai bu deux verres de vin", 'on a pris une pinte'], scrolling: ['scrolled for an hour', 'was on tiktok for 20 min', "j'ai scrollé 20 min", "j'ai traîné sur insta"],
@@ -79,9 +101,9 @@ describe('Zeus learns', () => {
   const day = '2027-02-03';
   const life = () => {
     const state = new LogState();
-    const write = (kind: 'learnedWord', key: string, fields: Record<string, Json>) => { const c = change(kind, key, fields as never); state.apply(createEvent({ id: `e${state.size}`, now: 1_800_000_000_000 + state.size, tz: 'Europe/Paris', deviceId: 'd', seen: state.seen }, c.kind, 1, c.key, c.fields as Record<string, Json>)); };
+    const write = (kind: 'learnedWord' | 'business', key: string, fields: Record<string, Json>) => { const c = change(kind, key, fields as never); state.apply(createEvent({ id: `e${state.size}`, now: 1_800_000_000_000 + state.size, tz: 'Europe/Paris', deviceId: 'd', seen: state.seen }, c.kind, 1, c.key, c.fields as Record<string, Json>)); };
     const correct = (block: ReadBlock, right: Parameters<typeof lessonFrom>[1], past = 0) => { const l = lessonFrom(block, right, past); if (l) write('learnedWord', l.word as string, l as unknown as Record<string, Json>); };
-    return { state, correct, tell: (text: string) => tell(text, contextOf(state, day)) };
+    return { state, write, correct, tell: (text: string) => tell(text, contextOf(state, day)) };
   };
   it('a word nobody knows: asked once, never again', () => {
     const me = life(), first = me.tell('did some krav from 3 to 4');
@@ -106,6 +128,14 @@ describe('Zeus learns', () => {
     const me = life();
     for (let past = 0; past < 9; past++) me.correct(me.tell('guitar from 3 to 4').blocks[0]!, { activity: 'scrolling', subject: null, sport: null }, past);
     expect(me.tell('guitar 1h').slips).toEqual({});
+  });
+  it('neither does a word with two meanings, nor the name of my own project', () => {
+    const wrong = { activity: 'scrolling', times: 9 };
+    for (const word of ['lecture', 'maths', 'gym', 'custom stickers', 'stickers', 'thermodynamics']) expect(lessonCounts({ word, ...wrong }, ['Custom stickers']), word).toBe(false);
+    expect(lessonCounts({ word: 'zorgfeed', activity: 'scrolling', times: 1 }, ['Custom stickers'])).toBe(true);
+    const me = life(); me.write('business', 'b1', { title: 'Custom stickers', type: 'product' });
+    for (let past = 0; past < 3; past++) me.correct(me.tell('custom stickers from 3 to 4').blocks[0]!, { activity: 'scrolling', subject: null, sport: null }, past);
+    expect(me.tell('custom stickers 1h').slips).toEqual({}); expect(me.tell('custom stickers 1h').blocks[0]!.business).toBe('b1');
   });
   it('confirming a line teaches nothing', () => { const b = tell('maths 1h').blocks[0]!; expect(lessonFrom(b, { activity: b.activity, subject: b.subject, sport: b.sport })).toBeNull(); });
   it('my own habits and concepts are words too', () => {
@@ -134,8 +164,8 @@ describe('any text at all', () => {
     for (const b of u.blocks) { expect(Number.isInteger(b.start) && Number.isInteger(b.end)).toBe(true); expect(b.end).toBeGreaterThan(b.start); expect(b.start).toBeGreaterThanOrEqual(240); expect(b.confidence).toBeGreaterThanOrEqual(0); expect(b.confidence).toBeLessThanOrEqual(1); }
     for (const q of u.questions) if ('block' in q && q.block !== null) expect(u.blocks[q.block]).toBeDefined();
   };
-  it('never breaks, never asks more than 3 questions, and gives a sane timetable', () => { fc.assert(fc.property(fc.array(soup, { minLength: 1, maxLength: 3 }), fc.integer({ min: 300, max: 2100 }), (texts, at) => whole(understand(texts.map((text, i) => ({ text, writtenAt: at + i })), CONTEXT))), { numRuns: 400, seed: 3 }); });
-  it('is repeatable', () => { fc.assert(fc.property(soup, (text) => { expect(tell(text)).toEqual(tell(text)); }), { numRuns: 60, seed: 4 }); });
+  it('never breaks, never asks more than 3 questions, and gives a sane timetable', () => fc.assert(fc.property(fc.array(soup, { minLength: 1, maxLength: 3 }), fc.integer({ min: 300, max: 2100 }), (texts, at) => whole(understand(texts.map((text, i) => ({ text, writtenAt: at + i })), CONTEXT))), { numRuns: 400, seed: 3 }));
+  it('is repeatable', () => fc.assert(fc.property(soup, (text) => { expect(tell(text)).toEqual(tell(text)); }), { numRuns: 60, seed: 4 }));
   it('accepts nothing, and an empty life', () => { whole(understand([], EMPTY_CONTEXT)); whole(tell('', EMPTY_CONTEXT)); whole(tell('🙂🙂 !!! ???', EMPTY_CONTEXT)); });
   it('reads 300 words quickly', () => { const text = load('stories11').map((c) => c.text).join(' ').split(' ').slice(0, 300).join(' '); tell(text); const t = performance.now(); whole(tell(text)); expect(performance.now() - t).toBeLessThan(500); });
 });

@@ -66,7 +66,9 @@ const double = (w: string) => w.replace(/(.)\1+/g, '$1');
 export class Vocabulary {
   readonly #known: Set<string>;
   readonly #targets = new Map<string, string[]>(); // first letter -> words worth repairing to
-  constructor(ordinary: Iterable<string>, targets: Iterable<string>) {
+  readonly #risky: ReadonlySet<string>;
+  constructor(ordinary: Iterable<string>, targets: Iterable<string>, risky: ReadonlySet<string> = new Set()) {
+    this.#risky = risky;
     this.#known = new Set(ordinary);
     // Mistyped ordinary words come back too: "apres" must win over "apero".
     for (const w of this.#known) if (w.length >= 4) this.#target(w);
@@ -74,11 +76,17 @@ export class Vocabulary {
   }
   #target(w: string): void { const l = this.#targets.get(w[0]!); if (l) l.push(w); else this.#targets.set(w[0]!, [w]); }
   has(w: string): boolean { return this.#known.has(w); }
+  /** People swap or forget letters more than they replace them. On a tie, a word that is no bad habit wins: "contole" is "controle", not "console". */
+  #typing(w: string, t: string): number {
+    if (double(w) === double(t)) return 0.7;
+    const kind = t.length > w.length ? 0.9 : t.length === w.length && [...w].sort().join('') === [...t].sort().join('') ? 0.85 : 1;
+    return kind + (this.#risky.has(t) ? 0.12 : 0);
+  }
   repair(w: string): string | null {
     if (w.length < 4 || this.#known.has(w)) return null;
     const max = w.length >= 9 ? 2 : 1, short = w.length === 4;
     let best: string | null = null, cost = max + 1;
-    for (const t of this.#targets.get(w[0]!) ?? []) { if (short && t.length !== 5 && !(t.length === 4 && [...t].sort().join() === [...w].sort().join())) continue; let c = typos(w, t, max); if (c === 1 && double(w) === double(t)) c = 0.7; if (c < cost) { best = t; cost = c; } }
+    for (const t of this.#targets.get(w[0]!) ?? []) { if (short && t.length !== 5 && !(t.length === 4 && [...t].sort().join() === [...w].sort().join())) continue; let c = typos(w, t, max); if (c === 1) c = this.#typing(w, t); if (c < cost) { best = t; cost = c; } }
     return best;
   }
 }

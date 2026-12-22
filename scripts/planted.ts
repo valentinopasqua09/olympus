@@ -34,9 +34,10 @@ const BUGS: Bug[] = [
   ['plans count as done', READ, "intent: use('intent')", 'intent: false', PARSER],
   ['yesterday counts for today', UNDERSTAND, "if (g.day === 'yesterday' || g.other ||", 'if (g.other ||', PARSER],
   ['a doubt becomes a bad habit', UNDERSTAND, 'if (item.slip && item.sure < 0.6)', 'if (item.slip && item.sure < 0)', PARSER],
-  ['one wrong correction is enough', UNDERSTAND, 'times >= (clear ? 2 : 1)', 'times >= 1', PARSER],
+  ['one wrong correction is enough', UNDERSTAND, 'times >= (clear || mine ? 2 : 1)', 'times >= 1', PARSER],
   ['guitar can become a bad habit', UNDERSTAND, 'harmless && SLIP_ACTS.has(activity as Activity) ? false : ', '', PARSER],
-  ['corrections never learned', 'src/parser/context.ts', '.filter(lessonCounts)', '.filter(() => false)', PARSER],
+  ['corrections never learned', 'src/parser/context.ts', '.filter((l) => lessonCounts(l, names))', '.filter(() => false)', PARSER],
+  ['my project can become a bad habit', UNDERSTAND, 'const harmless = mine ||', 'const harmless =', PARSER],
   ['a fourth question', UNDERSTAND, '.slice(0, 3).map((a) => a.q)', '.map((a) => a.q)', PARSER],
   ['late after 29 minutes', UNDERSTAND, 'wake > context.wakeTarget + 30', 'wake > context.wakeTarget + 29', PARSER],
   ['unknown words hidden', UNDERSTAND, 'for (const [a, b] of reading.leftovers)', 'for (const [a, b] of [] as [number, number][])', PARSER],
@@ -44,6 +45,8 @@ const BUGS: Bug[] = [
   ['typing mistakes not repaired', 'src/parser/text.ts', 'if (w.length < 4 || this.#known.has(w)) return null;', 'if (w.length > 0) return null;', PARSER],
   ['order of the story ignored', 'src/parser/place.ts', 'if (a < s.last - 5) cost += 0.9 + Math.min(1.5, (s.last - a) / 400);', 'if (a < s.last - 5) cost += 0;', PARSER],
   ['distress not seen', READ, 'const distress = SERIOUS_PHRASES.some(', 'const distress = SERIOUS_PHRASES.slice(0, 3).some(', PARSER],
+  ['the wrong word repairs a typing mistake', 'src/parser/text.ts', 'if (c === 1) c = this.#typing(w, t);', '', PARSER],
+  ['a second time is one more bad habit', READ, '(!isSlip(g) || w.slice(said.j, time.i).every((x) => LINK_WORDS.test(x)))', 'true', PARSER],
   ['times one hour late', 'src/parser/place.ts', 'if (said.start !== null) start = said.start; if', 'if (said.start !== null) start = said.start + 60; if', READING],
 ];
 const only = process.argv[2]; // part of a name, to run just that one

@@ -42,9 +42,9 @@ describe('data model', () => {
     // @ts-expect-error a mood has no colour
     change('mood', 'x', { colour: 'red' });
   });
-  it('never crashes and never invents an invalid value, whatever is in the log', () => {
+  it('never crashes and never invents an invalid value, whatever is in the log', async () => {
     const kind = fc.constantFrom(...(Object.keys(KINDS) as Kind[]));
-    fc.assert(fc.property(kind.chain((k) => fc.tuple(fc.constant(k), fc.dictionary(fc.constantFrom(...Object.keys(KINDS[k])), fc.jsonValue() as fc.Arbitrary<Json>))), ([k, fields]) => {
+    await fc.assert(fc.property(kind.chain((k) => fc.tuple(fc.constant(k), fc.dictionary(fc.constantFrom(...Object.keys(KINDS[k])), fc.jsonValue() as fc.Arbitrary<Json>))), ([k, fields]) => {
       const s = new LogState();
       put(s, k, 'x', fields);
       for (const { key: _, ...rest } of rows(s, k)) expect(checkFields(k, rest as Record<string, Json>, false)).toEqual([]);

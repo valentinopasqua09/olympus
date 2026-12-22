@@ -1,6 +1,6 @@
 // Everyday words that are not activities, and first names. Known words are never "repaired" into something else, and a name is somebody else.
 // Same writing as the dictionary: `cook+` = cook, cooks, cooked, cooking · `aim+er` = French -er verb · `x~` = x, xs.
-export const EVERYDAY = `
+export const EVERYDAY = `thread reel short coupure disinfected desinfecte sober sobre raffle brewery batter piercing drawer raffle terrace terrasse graduation 
 library libraries bibliotheque~ cdi hall garden jardin balcony balcon terrace terrasse floor stairs escalier~ basement garage elevator ascenseur corridor couloir roof toit wall~ mur~ sofa couch canape~ chair~ chaise~ shelf fridge frigo oven four mirror bathtub
 regret+ regrett+er goutte~ drop~ straight directly direct behind ahead struggle struggled struggling catch caught holiday comic comics reply replies replied answer+ perm permanence park~ parc~ beach plage~ mountain~ montagne~ lake~ lac~ river riviere forest foret village~ countryside campagne centre center downtown square place~ bridge pont~ market marche~ church eglise station~ airport aeroport hotel~ castle chateau~ stadium stade stand~ stage camp~ campsite camping tent farm ferme
 london paris madrid rome lyon marseille bordeaux lille nantes toulouse nice france england spain italy germany belgium switzerland europe america french english spanish german italian francais anglais espagnol allemand italien

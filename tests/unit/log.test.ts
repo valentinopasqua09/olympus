@@ -110,9 +110,9 @@ describe('old, newer and broken data', () => {
     const s = build([event(9, { title: 'future' })], m);
     expect([s.size, s.all('task').length]).toEqual([1, 0]);
   });
-  it('accepts every real event after a round trip, and never throws on garbage', () => {
-    fc.assert(fc.property(events, (l) => { for (const e of l) expect(parseEvent(JSON.parse(JSON.stringify(e)))).toEqual(JSON.parse(JSON.stringify(e))); }));
-    fc.assert(fc.property(fc.anything(), (x) => { expect(parseEvent(x)).toBeNull(); }));
+  it('accepts every real event after a round trip, and never throws on garbage', async () => {
+    await fc.assert(fc.property(events, (l) => { for (const e of l) expect(parseEvent(JSON.parse(JSON.stringify(e)))).toEqual(JSON.parse(JSON.stringify(e))); }));
+    await fc.assert(fc.property(fc.anything(), (x) => { expect(parseEvent(x)).toBeNull(); }));
     const good = event(1, { a: 1 });
     for (const bad of [{ id: '' }, { at: NaN }, { clock: 'x' }, { schemaVersion: 1.5 }, { payload: { key: 'k', fields: [] } }, { payload: { key: 'k', fields: { a: Infinity } } }]) {
       expect(parseEvent({ ...good, ...bad })).toBeNull();

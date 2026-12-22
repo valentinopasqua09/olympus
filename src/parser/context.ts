@@ -10,6 +10,7 @@ export const EMPTY_CONTEXT: ReadingContext = { lunch: 750, dinner: 1170, wakeTar
 export function contextOf(state: LogState, day: Day): ReadingContext {
   const me = row(state, 'profile', 'me');
   const away = rows(state, 'period').some((p) => day >= p.from && day <= p.until);
+  const names = [...rows(state, 'business'), ...rows(state, 'concept')].map((x) => x.title);
   return {
     lunch: me?.lunch ?? EMPTY_CONTEXT.lunch, dinner: me?.dinner ?? EMPTY_CONTEXT.dinner, wakeTarget: me?.wake ?? EMPTY_CONTEXT.wakeTarget, bedTarget: me?.bed ?? EMPTY_CONTEXT.bedTarget,
     classes: away ? [] : rows(state, 'classBlock').filter((c) => c.weekday === weekday(day) && (!c.from || day >= c.from) && (!c.until || day <= c.until)).map(({ start, end, subject }) => ({ start, end, subject })).sort((a, b) => a.start - b.start),
@@ -17,6 +18,6 @@ export function contextOf(state: LogState, day: Day): ReadingContext {
     businesses: rows(state, 'business').filter((b) => !b.archived).map((b) => ({ id: b.key, title: b.title })),
     concepts: rows(state, 'concept').map((c) => ({ id: c.key, subject: c.subject, title: c.title })),
     habits: rows(state, 'habit').filter((h) => h.active && h.words.length > 0).map((h) => ({ key: h.key, words: h.words })),
-    learned: rows(state, 'learnedWord').filter(lessonCounts).map(({ word, activity, subject, sport }) => ({ word, activity, subject, sport })),
+    learned: rows(state, 'learnedWord').filter((l) => lessonCounts(l, names)).map(({ word, activity, subject, sport }) => ({ word, activity, subject, sport })),
   };
 }

@@ -1,6 +1,6 @@
 // From words to statements: what was done, denied, planned, corrected, by whom and on which day.
 import type { Activity } from '../core/model/kinds.ts';
-import { DICTIONARY, DICTIONARY_WORDS, ORDINARY_WORDS, SERIOUS_EXCEPT, SERIOUS_PHRASES, addTo, languageAt, match, type Entry, type Index, type Sense, type Tag } from './lexicon.ts';
+import { DICTIONARY, DICTIONARY_WORDS, ORDINARY_WORDS, RISKY_WORDS, SERIOUS_EXCEPT, SERIOUS_PHRASES, addTo, languageAt, match, type Entry, type Index, type Sense, type Tag } from './lexicon.ts';
 import { tokenize, Vocabulary, type Token } from './text.ts';
 import { bareAt, findTimes, number, NUMBER_WORDS, UNIT_WORDS, type Time } from './times.ts';
 import type { ReadingContext } from './types.ts';
@@ -62,7 +62,7 @@ export function lexiconFor(context: ReadingContext): Lexicon {
     if (known && known.words.length === w.length && known.sense.k === 'act') overrides.set(known.sense.id, { ...sense, title: known.sense.title });
     own(w, sense);
   }
-  const lexicon = { index, overrides, vocabulary: new Vocabulary(ORDINARY_WORDS, [...mine, ...DICTIONARY_WORDS, ...TIME_WORDS, ...NUMBER_WORDS, ...UNIT_WORDS]) };
+  const lexicon = { index, overrides, vocabulary: new Vocabulary(ORDINARY_WORDS, [...mine, ...DICTIONARY_WORDS, ...TIME_WORDS, ...NUMBER_WORDS, ...UNIT_WORDS], new Set([...RISKY_WORDS, ...NUMBER_WORDS])) };
   cache = { context, lexicon };
   return lexicon;
 }
@@ -166,6 +166,8 @@ export function read(text: string, context: ReadingContext): Reading {
       const e = match(lexicon.index, w, i, n);
       if (!e) break;
       const j = i + e.words.length;
+      // "spent time on my phone cases thing": my own names win over "on my phone".
+      if (Array.from({ length: j - i - 1 }, (_, k) => i + 1 + k).some((k) => ownEndsAt(lexicon.index, w, k) > j)) continue;
       const clash = Array.from({ length: j - i }, (_, k) => i + k).filter((k) => taken[k]);
       if (clash.length === 0 || (clash.length === 1 && clash[0] === j - 1 && inTime[j - 1] && LAST_WORD_MAY_BE_TIME.has(w[j - 1]!) && j - i > 1)) { const keep = taken[j - 1]; add(i, e); if (keep) taken[j - 1] = true; break; }
     }
@@ -235,7 +237,7 @@ export function read(text: string, context: ReadingContext): Reading {
     // "bike cleaning from 5 to 6, my project": only repeats what it was.
     if ((l === 'comma' || l === 'none') && s.k === 'act' && s.id === 'business:business' && f.business && !nextIsTime) return true;
     // "stayed in bed until 7:15 scrolling"
-    if (f.act?.a === 'rest' && s.k === 'act' && s.a === 'scrolling' && l === 'none' && far <= 1) return true;
+    if (f.act?.a === 'rest' && !last!.words.some((x) => /^medit/.test(x)) && s.k === 'act' && s.a === 'scrolling' && l === 'none' && far <= 1) return true;
     if (timeBetween && !linking) return false;
     if (l === 'comma' && s.k === 'act' && s.a === 'sport' && f.act?.id === 'sport:sport' && !g.times.length && far <= 2) return true;
     if (l === 'comma' || l === 'and') return (s.k === 'muscle' && f.muscle) || (drinkTags.some((x) => isTag(s, x)) && f.has(...drinkTags)) || (isTag(s, 'people') && f.has('people')) || (l === 'and' && s.k === 'act' && s.a === 'family' && f.act?.a === 'family');
@@ -259,7 +261,7 @@ export function read(text: string, context: ReadingContext): Reading {
         if (f.has('watch') && (s.a === 'hobby' || f.act.a === 'hobby')) return true;
         if (f.act.a === 'sport' && s.a === 'sport') return f.act.id === 'sport:sport' || s.id === 'sport:sport' || (f.act.sport === s.sport);
         if (['social', 'family', 'meal'].includes(f.act.a) && ['social', 'family', 'meal'].includes(s.a)) return true;
-        if (f.act.a === 'rest' && ['scrolling', 'nap'].includes(s.a)) return true;
+        if (f.act.a === 'rest' && ['scrolling', 'nap'].includes(s.a) && !g.words.some((x) => /^medit/.test(x))) return true;
         if (['chores:cooking', 'chores:shopping'].includes(f.act.id) && s.a === 'meal') return true;
         if (f.act.id === 'chores:helping' && s.a === 'chores') return true;
         // "foot sur la play"
@@ -465,6 +467,13 @@ export function read(text: string, context: ReadingContext): Reading {
   }
   // "my <word> was completely drunk": somebody, even when the word is misspelt.
   for (const g of groups) if (g.tags.has('drunk') && !g.other) { let k = g.i - 1; while (k > 0 && /^(completely|complete|\w+ly|so|very|really|super|completement|totalement|tres|trop|vraiment|a|bit|un|peu)$/.test(w[k]!)) k--; if (/^(was|is|got|were|etait|est|a|ete)$/.test(w[k] ?? '') && /^(my|mon|ma|his|her|son|sa|the|le|la)$/.test(w[k - 2] ?? '')) g.other = true; }
+  // "Got hammered at the party", not "hammered a nail" or "got hammered by the exam".
+  for (const g of groups) if (g.words.includes('hammered')) { let k = g.i - 1; while (k > 0 && /^(\w+ly|so|very|a|bit|too)$/.test(w[k]!)) k--; if (!/^(was|were|am|got|get|been)$/.test(w[k] ?? '') || /^(by|with|out|in|on|a|the|my|an)$/.test(w[g.j] ?? '')) g.dropped = true; }
+  // "I was wasted" is about drinking. "The whole day was wasted" and "was wasted time" are not.
+  for (const g of groups) if (g.words.some((x) => /wasted/.test(x))) {
+    let k = g.i - 1; while (k > 0 && /^(\w+ly|so|very|a|bit|too|was|were|am|got|get|been)$/.test(w[k]!)) k--;
+    if (/^(time|hours?|an|my|the|half|\d+|minutes?|mins?)$/.test(w[g.j] ?? '') || (!w.slice(Math.max(0, k), g.j).includes('got') ? !/^(i|we)$/.test(w[k] ?? '') : /^(time|hours?|day|morning|afternoon|evening|night|week|minutes?|mins?|it|lot)$/.test(w[k] ?? ''))) g.dropped = true;
+  }
   groups.sort((a, b) => a.i - b.i);
   // "with Zorglub", "at the zorg": it only completes what I was doing.
   for (const g of groups) if (g.unknown) {
@@ -487,6 +496,23 @@ export function read(text: string, context: ReadingContext): Reading {
     else if (time.before === 'bed' && next?.from && !next.to && next.i <= time.j + 1) { time.to = next.from; time.vague = true; delete time.before; times.splice(k + 1, 1); }
   }
   fixTimes(t, w, times, atoms);
+  // "20 min of flashcards on my phone": the phone is only the tool.
+  // "j'ai rien bu", "drank nothing", "the drink I like most", "an app on my phone".
+  for (const g of groups) {
+    if (g.tags.has('drank') && !g.tags.has('alcohol') && (w[g.i - 1] === 'rien' || /^(nothing|rien)$/.test(w[g.j] ?? ''))) g.neg = true;
+    if (g.words.length === 1 && g.words[0] === 'drink' && /^(the|my|a|favou?rite|energy|best|sports?)$/.test(w[g.i - 1] ?? '') && !g.tags.has('consume')) g.dropped = true;
+    if (/^(app|appli|application)$/.test(w[g.i - 1] ?? '') && /^(on|sur)$/.test(w[g.i]!)) g.about = g.minor = true;
+  }
+  // "On m'a proposé une bière, j'ai dit non": the answer counts, even when the verb is misspelt.
+  for (const g of groups) if (g.tags.has('alcohol') || g.tags.has('drank')) {
+    const after = ` ${w.slice(g.j, g.j + 6).join(' ')} `;
+    // "had two beers then said no to a third": the two were drunk.
+    if (g.count > 0 && / (had|drank|bu|took|pris|got|downed|finished|fini) /.test(` ${w.slice(Math.max(0, g.i - 5), g.j).join(' ')} `) && !/ (m|nous|me|us) /.test(` ${w.slice(Math.max(0, g.i - 6), g.j).join(' ')} `) && / (said no|dit non|refused?|declined) /.test(after)) { g.avoided = false; continue; }
+    if (/^ ([.,;?!] )?(but |mais |and |et )?(j ai |i |je |on a |we )?(dit non|said no|refused?|declined|passed on (it|that)|non merci|no thanks|no thank you) /.test(after)) g.neg = true;
+    else if (/ (on|il|elle|ils|elles|tom|lea) (m|nous) (a|ont) \w+ ((une?|des|du|de|la|deux|trois) )*$/.test(` ${w.slice(Math.max(0, g.i - 8), g.i).join(' ')} `) && !g.tags.has('drank')) g.doubt = true;
+  }
+  const samePhrase = (a: number, b: number) => b - a <= 4 && w.slice(a, b).every((x, k) => !inTime[a + k] && t[a + k]!.kind === 'word' && !/^(and|then|but|so|puis|et|mais|donc|ensuite|apres|after|before|avant|while|pendant|or|ou)$/.test(x));
+  groups.forEach((g, k) => { const b = groups[k - 1]; if (b && !b.unknown && samePhrase(b.j, g.i) && /^(on|sur)$/.test(w[g.i]!) && /(phone|tel|telephone|portable|ecran)$/.test(g.words.join(' ')) && (b.tags.has('cards') || b.tags.has('homework') || b.tags.has('work') || b.senses.some((s) => s.k === 'subject' || s.k === 'business' || (s.k === 'act' && ['hobby', 'family', 'business', 'study', 'sport'].includes(s.a)))|| b.words.some((x) => /^medit/.test(x))) && !b.tags.has('play') && !b.tags.has('consume')) g.about = g.minor = true; });
   const lonelyTimes = attach(times, groups, atoms, w);
   // "planned to study from 2 to 5 but I started at 3 and finished at 5:30": done, at another hour.
   for (const g of groups) if (g.intent && !g.neg && !g.skip && g.day === 'today') { const begun = g.times.find((x) => x.i > g.i + 3 && (x.from || x.to) && w.slice(Math.max(0, x.i - 3), x.i).some((y) => /^(started|began|commence|debute|finished|fini|termine)$/.test(y))); if (begun) { g.intent = false; g.only = begun.i; } }
@@ -530,7 +556,16 @@ function fixTimes(t: readonly Token[], w: readonly string[], times: Time[], atom
   }
 }
 
+/** Where a name of mine (project, concept, habit, learned word) that starts here ends. 0 = none starts here. */
+function ownEndsAt(index: Index, w: readonly string[], i: number): number {
+  let end = 0;
+  for (let n = 0, e = match(index, w, i); e; e = match(index, w, i, ++n)) if (['business', 'concept', 'habit'].includes(e.sense.k) && ('id' in e.sense || 'key' in e.sense) || (e.sense.k === 'act' && e.sense.learned)) end = Math.max(end, i + e.words.length);
+  return end;
+}
 const takesTime = (g: Group) => !g.dropped && !g.facts.some((f) => (f.f === 'grade' && !g.tags.has('exam')) || f.f === 'money') && (g.senses.length === 0 || !g.senses.every((s) => s.k === 'mood' || s.k === 'body')) || g.tags.has('wake') || g.tags.has('bed') || g.tags.has('asleep') || g.tags.has('slept') || g.tags.has('again') || g.unknown;
+// "on my phone 4-5, then <something> 6-7": the second range is more phone only if nothing else was said.
+const LINK_WORDS = /^([.,;]|and|et|then|puis|again|encore|also|aussi|ensuite|after|apres|later|from|de|that|ca|more|plus|like|genre|so|re)$/;
+const isSlip = (g: Group) => g.tags.has('alcohol') || g.senses.some((s) => s.k === 'act' && SLIP_ACTS.has(s.a));
 /** Gives each time to the right activity: usually the one just before, unless the sentence starts with the time. */
 function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: readonly string[]): Time[] {
   const able = groups.filter((g) => g.tags.size + g.senses.length > 0 || g.unknown ? takesTime(g) : false).filter((g) => !g.minor && (g.unknown || !(g.senses.length === 0 && [...g.tags].every((x) => ['sick', 'hurt', 'soft', 'people'].includes(x)) && !g.tags.has('people'))));
@@ -569,7 +604,7 @@ function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: reado
         // Two full ranges joined by "and" = the same activity twice.
         const said = clash ? times[s.chosen.lastIndexOf(g)]! : null;
         const parted = said && time.minutes !== undefined && said.minutes !== undefined && linkBetween(said.j, time.i, atoms, w) === 'and' && times.some((x) => x.part && x.i >= said.j && x.i <= time.i) && times.some((x) => x.part && x.i >= time.j && x.i <= time.j + 1);
-        if (parted) cost += 0.2; else if (said) cost += mine.length === 2 && had.length === 2 && ['and', 'then', 'comma'].includes(linkBetween(said.j, time.i, atoms, w)) && !groups.some((x) => x.i >= said.j && x.i < time.i) ? 0.2 - COST[linkBetween(Math.min(g.j, time.i), time.i, atoms, w)] : 2.5 * clash;
+        if (parted) cost += 0.2; else if (said) cost += mine.length === 2 && had.length === 2 && ['and', 'then', 'comma'].includes(linkBetween(said.j, time.i, atoms, w)) && !groups.some((x) => x.i >= said.j && x.i < time.i) && (!isSlip(g) || w.slice(said.j, time.i).every((x) => LINK_WORDS.test(x))) ? 0.2 - COST[linkBetween(Math.min(g.j, time.i), time.i, atoms, w)] : 2.5 * clash;
         slots.set(g, [...had, ...mine]);
       }
       nextBeam.push({ cost, chosen: [...s.chosen, g], slots });
@@ -582,9 +617,47 @@ function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: reado
 }
 
 /** Words that may stand next to a bad habit without making it uncertain. Any other word there = Zeus asks. */
-const HARMLESS = new Set(`regret regretted regrette regrets i j je we on nous me m myself my mes mon ma the a an un une le la les l des du de d of in at to et and with avec for pour from during pendant about around like genre environ max maximum minimum again encore still toujours just juste only seulement also aussi even meme well bah bref anyway honestly franchement so du coup then puis apres after before avant until jusqu while then later plus tard too trop much beaucoup many lots lot of some few quelques petit petite little bit peu big gros grosse long longtemps whole entire all tout toute day night evening morning afternoon matin soir aprem journee soiree nuit bed lit bedroom chambre room home maison house place chez sofa couch canape bus train metro outside dehors alone seul seule tired fatigue bored ennui stupid bad mal really vraiment very tres kinda sort kind probably finally enfin instead ended up fini par time temps hours hour heures heure minutes min evening straight non stop today aujourd hui hui now maintenant this ce cette that ca it c is was were been be am ai a etais suis had did do have went got spent wasted passe perdu fait faire eu y en est sur online ligne friends friend potes pote amis ami boys guys mates people party soiree bar pub dinner lunch diner dejeuner late tard early not sleeping because parce que car cause when quand as than total each session games game partie parties match rounds rank ranked two three four five six deux trois quatre cinq six dix ten one first last dernier derniere sadly malheureusement unfortunately sorry oops shame honte craqué craque cracked colleagues collegues colleague collegue slipped weak faible couldn t stop help could pas arreter non euh um uh ok okay oh yeah ouais yes oui bon ben voila quoi though quand meme lol mdr haha honnetement clairement litteralement literally basically actually`.split(/\s+/));
+const HARMLESS = new Set(`terrasse terrace garden jardin balcon balcony cours resto restaurant rooftop beach plage park parc kitchen cuisine once twice reste restee stayed staying stuck glued scotche scotchee colle collee regret regretted regrette regrets i j je we on nous me m myself my mes mon ma the a an un une le la les l des du de d of in at to et and with avec for pour from during pendant about around like genre environ max maximum minimum again encore still toujours just juste only seulement also aussi even meme well bah bref anyway honestly franchement so du coup then puis apres after before avant until jusqu while then later plus tard too trop much beaucoup many lots lot of some few quelques petit petite little bit peu big gros grosse long longtemps whole entire all tout toute day night evening morning afternoon matin soir aprem journee soiree nuit bed lit bedroom chambre room home maison house place chez sofa couch canape bus train metro outside dehors alone seul seule tired fatigue bored ennui stupid bad mal really vraiment very tres kinda sort kind probably finally enfin instead ended up fini par time temps hours hour heures heure minutes min evening straight non stop today aujourd hui hui now maintenant this ce cette that ca it c is was were been be am ai a etais suis had did do have went got spent wasted passe perdu fait faire eu y en est sur online ligne friends friend potes pote amis ami boys guys mates people party soiree bar pub dinner lunch diner dejeuner late tard early not sleeping because parce que car cause when quand as than total each session games game partie parties match rounds rank ranked two three four five six deux trois quatre cinq six dix ten one first last dernier derniere sadly malheureusement unfortunately sorry oops shame honte craqué craque cracked colleagues collegues colleague collegue slipped weak faible couldn t stop help could pas arreter non euh um uh ok okay oh yeah ouais yes oui bon ben voila quoi though quand meme lol mdr haha honnetement clairement litteralement literally basically actually`.split(/\s+/));
 /** Words that change what "beer" or "tiktok" means. */
-const SUSPECT = new Set('essay article addiction effect effects effets danger dangers project projet expose exam alarm ring rang texted message messaged messages sent bought buy buying sold sell selling achete acheter vendu vendre coded programmed code developed bottle bouteille bottles gift cadeau present advert advertising ad ads pub blocked banned ban deleted uninstalled account compte tournament tournoi movie film song chanson book livre video called appele dreamt dreamed reve if si would less moins trying essaie quit limit limite instead without sans hate hates smell smelled served sales shop store brand company class lesson homework'.split(' '));
+/** "I was drunk", "got hammered", "fini bourré", "drunk by 11": me, not "a drunk guy". */
+function wasDrunk(g: Group, w: readonly string[]): boolean {
+  if (g.words.some((x) => /^(got|was|hangover|hungover|cuite|gueule)/.test(x))) return true;
+  let k = g.i - 1; while (k >= 0 && /^(\w+ly|completement|totalement|so|very|a|bit|un|peu|too|trop|tres|really|vraiment|pretty|still|encore|kinda|genre|legerement|assez)$/.test(w[k]!)) k--;
+  if (k < 0 || /^([.,;:!?]|and|et|then|puis|but|mais|was|were|am|got|get|been|be|felt|feeling|etais|etait|suis|fini|finis|rentre|came|ended|up|ete|home|me|j|i|we|on)$/.test(w[k]!)) return k < 0 || k === g.i - 1 || !/^(a|un)$/.test(w[g.i - 1]!);
+  return false;
+}
+/** "watched tiktoks", "stuck on my phone", "caught up in a video game", "fell down a tiktok hole": verbs that mean I used it. */
+function usedIt(g: Group, w: readonly string[]): boolean {
+  let k = g.i - 1; const from = k;
+  while (k >= 0 && from - k < 4 && /^(a|an|some|my|the|des|un|une|du|de|mon|ma|on|sur|in|into|up|down|to|at|la|le|les|few|couple|of|dans)$/.test(w[k]!)) k--;
+  if (/^(watched|watching|regarde|regardais|mate|matais|checked|checking|binged|binging|caught|sucked|stuck|glued|hooked|addicted|scotche|scotchee|colle|collee|accro|enchaine)$/.test(w[k] ?? '')) return true;
+  if (/^(partie|parties|games?|session|sessions|rounds?|match|matches|matchs)$/.test(w[k] ?? '') && /^(de|of|d|on)$/.test(w[k + 1] ?? '')) return true;
+  return /^(fell|went|going|tombe|tombee)$/.test(w[k] ?? '') && /^(down|into|dans)$/.test(w[k + 1] ?? '');
+}
+// A word is not a proof. Making, selling, studying, cooking or cleaning something is not using it.
+const MAKES = /^(put|mis|mettre|add(ed|ing)?|ajoute|pour(ed|ing)|verse|packed|coded?|coding|programme[drs]?|programming|design(ed|ing)?|develop(ed|ing)|built|build|create[dr]?|cree|creer|wrote|writing|ecrit|film(ed|ing|e)|post(ed|ing|e|er)|publish(ed|ing)|publie|edited|editing|answer(ed|ing)|repl(ied|ying)|repond(u|re|ais)|sold|selling|vendu|clean(ed|ing)|range|ranger|nettoye|spilled|renverse|cook(ed|ing)|cuisine|studied|studying|etudie|revised|revising|revise|reviser|learn(ed|t|ing)|appris|repair(ed|ing)|fix(ed|ing)|repare|delet(ed|ing)|uninstall(ed|ing)|supprime|desinstalle|marinated|left|leaving|laisse|laisser|carr(y|ied|ying)|porte|block(ed|er|ing)?|bloque|promot(ed|ing)|market(ed|ing))$/;
+const TOPIC = /^(notifications?|followers|recipe|recette|stats|statistics|clients?|customers?|orders|commandes|chapter|chapitre|tp|essay|expose|presentation|dissertation|sauce|fermentation|cave|coq|vinaigre|vinegar|marketing|campaign|campagne|ad|ads|pub|page|history|histoire|exercise|exercice|exercices)$/;
+const THING = /^(list|menu|cellar|recipe|dance|followers|notifications?|movies?|films?|songs?|series|episode|album|crates?|batter|controller|cable|stats|ad|ads|post|posts|page|account|marketing|campaign|strategy|profile|store|shop|sauce|vinegar|glasses|cellar|industry|clone|design)$/;
+const SMALL = /^(a|an|the|my|some|un|une|des|du|le|la|les|mon|ma|mes|on|sur|in|dans|with|avec|au|aux|de|d|of|for|pour|how|comment|why|pourquoi|white|red|blanc|rouge)$/;
+function onlyAbout(g: Group, before: Group | undefined, w: readonly string[], t: readonly Token[], inTime: readonly boolean[]): boolean {
+  const next = w[g.j] ?? '';
+  // "The hangover movie", "scrolled down to the exercises", "scrolled through my notes", "a shot of ginger".
+  if (/^(movies?|films?|songs?|series|episode)$/.test(next)) return true;
+  if (g.words.some((x) => /^scroll/.test(x)) && /^(through|down|up|back|to|past|dans|jusqu)$/.test(next) && w.slice(g.j, g.j + 6).some((x) => /^(notes?|exercises?|exercices?|slides?|pdf|lessons?|cours|docs?|documents?|book|livre|code|chapters?|chapitres?|pages?|answers?|corrections?|emails?|mails?|homework|sheets?|fiches?|article|essay|maths?|physics|chemistry|physique|chimie|cs)$/.test(x))) return true;
+  if (g.words.some((x) => /^shots?$/.test(x)) && /^(throw|jump|free|three|pointer|pointers|basketball|penalty|practice|corner)$/.test(w[g.i - 1] ?? '')) return true;
+  if (g.words.some((x) => /^(shots?|pints?|pintes?|shooters?)$/.test(x)) && /^(of|de|d)$/.test(next) && !RISKY_WORDS.has(w[g.j + 1] ?? '')) return true;
+  if (g.tags.has('drank') || g.tags.has('drunk') || g.tags.has('play') || g.words.some((x) => /^(scroll|doom|gam|wast|perdu|tra[iî]n|jerk|fap|wank|masturb|glued|stuck|scotch|colle)/.test(x))) return false;
+  if (THING.test(w[g.j] ?? '')) return true;
+  // "listened to a podcast on my phone": the phone is only the tool.
+  if (before && g.link === 'none' && !before.times.length && g.i - before.j <= 1 && /^(on|sur)$/.test(w[g.i]!) && before.senses.some((s) => (s.k === 'act' && ['hobby', 'family', 'business'].includes(s.a)) || s.k === 'business')) return true;
+  if (!SMALL.test(w[g.i - 1] ?? '') && !SMALL.test(w[g.i]!)) return TOPIC.test(w[g.i - 1] ?? '') || (!g.times.length && MAKES.test(w[g.i - 1] ?? ''));
+  for (let k = g.i - 1; k >= 0 && k >= g.i - 6; k--) {
+    if (t[k]!.kind !== 'word' || inTime[k] || /^(and|then|but|so|puis|et|mais|donc|ensuite|apres|after|before|avant|while|pendant)$/.test(w[k]!)) return false;
+    if (MAKES.test(w[k]!) || (TOPIC.test(w[k]!) && g.i - k <= 3)) return true;
+  }
+  return false;
+}
+const SUSPECT = new Set('desinfecte disinfected disinfect sterilise interviewed interview essay article addiction effect effects effets danger dangers project projet expose exam alarm ring rang texted message messaged messages sent bought buy buying sold sell selling achete acheter vendu vendre coded programmed code developed bottle bouteille bottles gift cadeau present advert advertising ad ads pub blocked banned ban deleted uninstalled account compte tournament tournoi movie film song chanson book livre video called appele dreamt dreamed reve if si would less moins trying essaie quit limit limite instead without sans hate hates smell smelled served sales shop store brand company class lesson homework'.split(' '));
 /** A bad habit counts only if the words really say that I did it. Otherwise it becomes a question. */
 function weigh(t: readonly Token[], w: readonly string[], groups: readonly Group[], atoms: readonly Atom[], inTime: readonly boolean[]): void {
   groups.forEach((g, k) => {
@@ -595,18 +668,29 @@ function weigh(t: readonly Token[], w: readonly string[], groups: readonly Group
     while (a > 0 && a > g.i - 7 && !(a < g.i && /^(and|then|but|so|puis|et|mais|donc|ensuite|apres)$/.test(w[a]!)) && a > (before && !before.unknown ? before.j : 0) && !/^[.,;:!?]$/.test(w[a - 1]!)) a--;
     while (b < w.length && b < g.j + 5 && b < (next && !next.unknown ? next.i : w.length) && !(b > g.j && /^(and|then|but|so|puis|et|mais|donc|ensuite|apres|before|avant|while|pendant)$/.test(w[b]!)) && !/^[.,;:!?]$/.test(w[b]!)) b++;
     const covered = (i: number) => atoms.some((x) => x.i <= i && i < x.j && ((isTag(x.sense, 'person') && /^(with|avec|and|et|chez)$/.test(w[x.i - 1] ?? '')) || x.time || x.fact || isTag(x.sense, 'verb', 'me', 'then', 'and', 'or', 'but', 'with', 'fix', 'softfix', 'play', 'drank', 'glass', 'consume', 'company', 'people', 'did', 'didit', 'today', 'twice', 'little', 'future', 'neutral')));
-    const odd = (i: number) => !inTime[i] && t[i]!.kind === 'word' && !(i >= g.i && i < g.j && atoms.some((x) => x.i <= i && i < x.j && x.sense)) && !HARMLESS.has(w[i]!) && !covered(i);
+    const odd = (i: number) => !inTime[i] && t[i]!.kind === 'word' && !(i >= g.i && i < g.j && atoms.some((x) => x.i <= i && i < x.j && x.sense)) && !HARMLESS.has(w[i]!) && !covered(i) && !/ (with|avec)( (my|mes|mon|ma|some|the|a|un|une|two|deux|les|la|le))? $/.test(` ${w.slice(Math.max(0, i - 2), i).join(' ')} `);
     // A clear "I did it" ("scrolled", "2 beers", "fifa 30 min"): only a telling word nearby, or a name just before, makes it uncertain.
-    const strong = g.count > 0 || g.words.some((x) => /^(scroll|doom|gamed|quelques|played|joue|drank|bu|me suis|masturbated|wasted|perdu|traine|passe|jerked|fapped)/.test(x)) || (['play', 'drank', 'drunk', 'consume'] as const).some((x) => g.tags.has(x)) || g.times.length > 0 || /^(was|been|stayed|got|lost)$/.test(w[g.i - 1] ?? '');
+    // The verb must be mine: "2 beers", a time or a drunk uncle prove nothing by themselves.
+    const strong = (g.count > 0 && !drink) || g.words.some((x) => /^(scroll|doom|gamed|quelques|played|joue|drank|bu|me suis|masturbated|wasted|perdu|traine|passe|jerked|fapped)/.test(x)) || (['play', 'drank', 'consume'] as const).some((x) => g.tags.has(x)) || (g.tags.has('drunk') && wasDrunk(g, w)) || (slip && usedIt(g, w)) || (g.tags.has('watch') && act?.k === 'act' && act.a === 'scrolling') || /^(was|been|stayed|got|lost|stuck|glued|hooked|addicted|scotche|scotchee|colle|collee|accro)$/.test(w[g.i - 1] ?? '');
     if (strong) b = Math.min(b, g.j + 2);
     const near = Array.from({ length: b - a }, (_, x) => a + x).filter((x) => x < g.i || x >= g.j || !atoms.some((y) => y.i <= x && x < y.j));
     const strange = strong ? near.some((x) => SUSPECT.has(w[x]!)) || (g.i > a && t[g.i - 1]!.kind === 'word' && odd(g.i - 1) && !ORDINARY_WORDS.has(w[g.i - 1]!)) : near.some(odd);
-    const alone = g.link !== 'none' && g.link !== 'verb' || k === 0 || (before!.j <= a && linkBetween(before!.j, g.i, atoms, w) !== 'none');
+    const tool = /^(on|sur)$/.test(w[g.i]!) && !!before && before.j === g.i && !before.times.length;
+    // "twitter is down", "the beer was warm": something is said about it, not that I used it.
+    if (!strong && /^(is|are|was|were|has|had|est|etait|sont|etaient|a|ont)$/.test(w[g.j] ?? '') && !inTime[g.j]) g.doubt = true;
+    // "cleaned it with... à l'alcool", "a dress in champagne": a preposition makes it a detail of something else.
+    if (!strong && drink && /^(a|au|aux|in|of|for|about|on|to|from|d|contre)$/.test(w[/^(l|la|le|les|the|my|mon|ma)$/.test(w[g.i - 1] ?? '') ? g.i - 2 : g.i - 1] ?? '')) g.doubt = true;
+    const alone = (g.times.length > 0 && !tool) || g.link !== 'none' && g.link !== 'verb' || k === 0 || (before!.j <= a && linkBetween(before!.j, g.i, atoms, w) !== 'none');
     // What follows on the same breath changes the meaning: "video game exam", "a video game in python".
     const swallowed = next && !next.unknown && next.link === 'none' && next.times.length === 0 && next.i - g.j <= 2 && !g.times.length && (next.tags.has('exam') || next.tags.has('class') || next.senses.some((s) => s.k === 'subject')) && !next.tags.has('work');
+    const compound = next && !next.unknown && next.i === g.j && next.link === 'none' && !g.times.length && !strong;
     const made = before && !before.unknown && g.link === 'none' && before.times.length === 0 && g.i - before.j <= 3 && !strong && before.senses.some((s) => s.k === 'subject' || s.k === 'business' || s.k === 'part');
     const traded = (g.tags.has('spend') || g.tags.has('earn')) && !g.times.length && !g.tags.has('drank') && !g.tags.has('play');
-    if (strange || swallowed || made || traded || !(strong || alone)) g.doubt = true;
+    if (g.link === 'and' && before && (before.about || before.doubt) && !strong && !g.times.length && before.senses.some((s) => s.k === 'act' && SLIP_ACTS.has(s.a))) { g.about = before.about; g.doubt = true; }
+    if (g.tags.has('drunk') && !wasDrunk(g, w) && !g.tags.has('alcohol')) { if (/^(a|the|my|his|her|un|une|mon|ma|le|la|some|this|that|any|two|other|these|those|des|les)$/.test(w[g.i - 1] ?? '')) g.dropped = true; else g.doubt = true; }
+    if (g.tags.has('drunk') && g.j < w.length && t[g.j]!.kind === 'word' && !inTime[g.j] && odd(g.j)) g.doubt = true;
+    if (strange || swallowed || compound || made || traded || !(strong || alone)) g.doubt = true;
+    if (onlyAbout(g, before, w, t, inTime)) g.about = true;
     // "scroll less"
     if (/^(less|moins)$/.test(w[g.j] ?? '')) g.avoided = true;
   });
