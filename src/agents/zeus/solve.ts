@@ -10,7 +10,7 @@ export interface Task {
 }
 export interface Problem {
   /** Minutes of a slot. */ step: number; /** Start of each free slot. A hole between two slots is a class, a meal, an event. */ slots: readonly number[]; tasks: readonly Task[];
-  /** Minutes of work I can really do. */ capacity: number; most: Partial<Record<Agent, number>>; least: Partial<Record<Agent, number>>;
+  /** Minutes of work I can really do. */ capacity: number; /** How many things at most: a short list is followed better. */ things?: number; most: Partial<Record<Agent, number>>; least: Partial<Record<Agent, number>>;
 }
 export type Day = Int8Array;
 /** Tuned on training lives only. */
@@ -47,7 +47,7 @@ export function worth(p: Problem, day: Day): number {
   }
   for (const a in p.most) if ((byAgent[a as Agent] ?? 0) > p.most[a as Agent]!) return -Infinity;
   for (const a in p.least) total -= RULES.least * Math.max(0, p.least[a as Agent]! - (byAgent[a as Agent] ?? 0)) / 10;
-  let things = 0; for (const x of pieces) things += x; if (things > RULES.things) return -Infinity;
+  let things = 0; for (const x of pieces) things += x; if (things > (p.things ?? RULES.things)) return -Infinity;
   return total - tooMuch(work - p.capacity);
 }
 const tooMuch = (minutes: number): number => RULES.over * Math.max(0, minutes) + RULES.wild * Math.max(0, minutes - RULES.slack);
@@ -73,7 +73,7 @@ function sweep(p: Problem, width: number): Day {
     const by = new Map<number, State[]>(); for (const s of layers[i]!.values()) { const l = by.get(s.total); if (l) l.push(s); else by.set(s.total, [s]); }
     for (const list of by.values()) for (const s of list.sort((a, b) => b.score - a.score).slice(0, width)) {
       const same = layers[i + 1]!.get(s.key); if (!same || s.score > same.score) layers[i + 1]!.set(s.key, { score: s.score, minutes: s.minutes, fit: s.fit, group: s.group, run: 0, work: s.work, total: s.total, before: s, at: -1, task: -1, size: 0, key: s.key, things: s.things });
-      if (s.things >= RULES.things) continue;
+      if (s.things >= (p.things ?? RULES.things)) continue;
       // Tasks start on the hour or the half hour, or right after something.
       if (s.task < 0 && i > 0 && slots[i]! % 30 && slots[i]! - slots[i - 1]! === step) continue;
       for (let k = 0; k < tasks.length; k++) {

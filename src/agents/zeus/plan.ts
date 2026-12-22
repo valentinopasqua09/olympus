@@ -10,7 +10,7 @@ import { job } from '../job/job.ts';
 import { life } from '../life/life.ts';
 import { money } from '../money/money.ts';
 import { conditionsFor, lightDay } from './conditions.ts';
-import { bedtime, capacity, focusAt, usualWake, USEFUL } from './habits.ts';
+import { bedtime, capacity, thingsFor, focusAt, usualWake, USEFUL } from './habits.ts';
 import { solve, piecesOf, type Problem, type Task } from './solve.ts';
 
 export const MINDS: Record<Agent, AgentMind> = { money, job, hercules, life };
@@ -96,7 +96,7 @@ export function planDay(world: World, day: Day, seed: string, options: { from?: 
   const eve = world.exams.filter((e) => e.day === addDays(day, 1) && e.grade === null).map((e) => `job/${e.subject}`);
   if (eve.length && !light) { promise.clear(); for (const id of eve) promise.set(id, 2 * PROMISE); }
   // A travel day or an exam day asks for less.
-  const today = room.minutes * (trip ? 0.35 : light ? 0.2 : busy.some((b) => b.kind === 'exam') ? 0.7 : 1), valued = proposals.map((p) => (promise.has(p.id) ? { ...p, value: p.value.map(([m, v]) => [m, v + promise.get(p.id)!] as [number, number]) } : p)), problem = problemOf(world, day, busy, shortlist(valued, world.weights), conditions, start, bed, clamp(today - did, 0, 900)), best = solve(problem);
+  const today = room.minutes * (trip ? 0.35 : light ? 0.2 : busy.some((b) => b.kind === 'exam') ? 0.7 : 1), valued = proposals.map((p) => (promise.has(p.id) ? { ...p, value: p.value.map(([m, v]) => [m, v + promise.get(p.id)!] as [number, number]) } : p)), problem: Problem = { things: thingsFor(room.done), ...problemOf(world, day, busy, shortlist(valued, world.weights), conditions, start, bed, clamp(today - did, 0, 900)) }, best = solve(problem);
   const byId = new Map(proposals.map((p) => [p.id, p])), totals = new Map<string, number>(), pieces = piecesOf(problem, best.day);
   for (const x of pieces) totals.set(problem.tasks[x.task]!.id, (totals.get(problem.tasks[x.task]!.id) ?? 0) + (x.to - x.from) * STEP);
   const blocks = pieces.map((x): PlannedBlock => {

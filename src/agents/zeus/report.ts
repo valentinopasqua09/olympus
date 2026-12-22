@@ -17,6 +17,7 @@ import { CALM, say } from './voice.ts';
 
 const AREA: Partial<Record<Activity, Agent>> = { study: 'job', anki: 'job', sport: 'hercules', business: 'money', hobby: 'life', social: 'life', family: 'life' };
 const HABIT_NAME: Record<string, string> = { alcohol: 'Alcohol', scrolling: 'Scrolling', masturbation: 'Masturbation', 'video-games': 'Video games', 'late-wake': 'Waking up late', 'late-bed': 'Going to bed late' };
+const habitName = (world: World, key: string): string => HABIT_NAME[key] ?? world.all('habit').find((h) => h.key === key)?.title ?? key;
 const nameOf = (b: { activity: Activity; subject: Subject | null; sport: string | null }): string => (b.subject ? `${SUBJECT_NAME[b.subject]}${b.activity === 'anki' ? ' cards' : ''}` : b.sport ? b.sport[0]!.toUpperCase() + b.sport.slice(1) : ACTIVITY_NAME[b.activity]);
 
 export interface DayReport { day: Day; result: DayGrade; blocks: Block[]; win: string; problem: string; order: string; /** For a hard moment: only these lines. */ calm: readonly string[] | null; codes: { win: string; problem: string; order: string } }
@@ -35,7 +36,7 @@ export function dayReport(world: World, day: Day, tomorrow: Plan | null): DayRep
   const win = best ? speak('win', 'win/record', best) : !bad && g.objectives >= 0.98 && plan.blocks.length ? speak('win', 'win/all') : finished ? speak('win', 'win/task', { what: nameOf({ activity: finished.b.activity, subject: finished.b.subject, sport: finished.b.sport ?? null }), minutes: duration(finished.m) }) : useful && useful.minutes >= 20 ? speak('win', 'win/task', { what: nameOf(useful), minutes: duration(useful.minutes) }) : !g.slips.length && !bad ? speak('win', 'win/clean') : speak('win', 'win/told');
   // --- one problem ---
   const worst = [...g.steps].filter((s) => s.points < -0.4).sort((a, b) => a.points - b.points)[0];
-  const lost = worst ? { what: worst.kind === 'habit' ? HABIT_NAME[worst.label] ?? world.all('habit').find((h) => h.key === worst.label)?.title ?? worst.label : worst.label, points: (Math.round(-worst.points * 10) / 10).toFixed(1) } : null;
+  const lost = worst ? { what: worst.kind === 'habit' ? habitName(world, worst.label) : worst.label, points: (Math.round(-worst.points * 10) / 10).toFixed(1) } : null;
   const problem = lost ? speak('problem', worst!.kind === 'habit' ? 'problem/habit' : 'problem/task', lost) : speak('problem', 'problem/none');
   return { day, result, blocks, win, problem: bad ? `${say('bad-day', {}, day)} ${problem}` : problem, order, calm: null, codes };
 }
@@ -57,7 +58,7 @@ export function weekReport(world: World, until: Day, seed: string): WeekReport {
   return { from, until, grades, average, missing, minutes, before, verdicts, changed, conditions, lines: [average === null ? 'No grade this week.' : `Average: ${average.toFixed(1)}.`, ...(missing ? [`${plural(missing, 'day')} not told.`] : []), ...changed] };
 }
 
-export interface MonthReport { from: Day; until: Day; missing: number; trend: Record<Agent | 'grade', Trend>; records: string[]; progress: Record<Agent, string>; decision: { code: 'sleep' | 'stop' | 'subject' | 'move' | 'fun' | 'dream' | 'continue' | 'tell'; text: string } }
+export interface MonthReport { from: Day; until: Day; missing: number; trend: Record<Agent | 'grade', Trend>; records: string[]; progress: Record<Agent, string>; decision: { code: 'sleep' | 'stop' | 'habit' | 'subject' | 'move' | 'fun' | 'dream' | 'less' | 'continue' | 'tell'; text: string } }
 const trendOf = (points: readonly (readonly [number, number])[], small: number): Trend => { if (points.length < 6) return 'unknown'; const s = slope(points) * 28; return !Number.isFinite(s) ? 'unknown' : s > small ? 'up' : s < -small ? 'down' : 'flat'; };
 export function monthReport(world: World, until: Day, seed: string): MonthReport {
   const from = addDays(until, -29), days = Array.from({ length: 30 }, (_, i) => addDays(from, i)), at = until === world.today ? world : new World(world.state, world.now, world.tz, addDays(until, 1)), list = told(world, from, until), missing = 30 - list.length;
@@ -73,8 +74,11 @@ export function monthReport(world: World, until: Day, seed: string): MonthReport
     money: `${euros(gain)} this month, ${euros(o.profit)} in all.`, life: dream ? `Next dream: ${dream.dream.title}.` : `${duration(f.week)} of fun a week.`,
   };
   // --- one strategic decision, the most important first ---
+  const average = grades.length ? mean(grades.map((g) => g[1])) : null, low = average !== null && (average < 10 || trend.grade === 'down'), counts = new Map<string, number>();
+  for (const d of list) for (const [k, n] of Object.entries(d.slips)) if (n > 0 && !world.habitOff(k)) counts.set(k, (counts.get(k) ?? 0) + n);
+  const habit = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0], perWeek = habit && list.length ? Math.round((7 * habit[1]) / list.length) : 0;
   const stop = world.businesses.map((b) => ({ b, s: stopSignal(at, b) })).find((x) => x.s), weakest = [...rated].filter((s) => s.forecast!.chance < 0.5).sort((a, b) => b.points - a.points)[0];
-  const decision: MonthReport['decision'] = missing > 20 ? { code: 'tell', text: `Only ${plural(30 - missing, 'day')} told. Decide one hour, every evening, to tell your day.` } : h.sleep !== null && h.sleep < 7 ? { code: 'sleep', text: `${h.sleep.toFixed(1)} h of sleep. Move your bedtime for the whole month.` } : stop ? { code: 'stop', text: `${stop.b.title}: stop it, or change it this week. ${stop.s}` } : weakest ? { code: 'subject', text: `${sayVerdict(weakest)} Give it the best hour of the day.` }
-    : h.first.code === 'training' ? { code: 'move', text: 'Fix two training days, always the same.' } : f.week < f.needed ? { code: 'fun', text: 'One free evening a week, decided in advance.' } : dream ? { code: 'dream', text: `Put a date on ${dream.dream.title}.` } : { code: 'continue', text: 'It works. Change nothing.' };
+  const decision: MonthReport['decision'] = missing > 20 ? { code: 'tell', text: `Only ${plural(30 - missing, 'day')} told. Decide one hour, every evening, to tell your day.` } : h.sleep !== null && h.sleep < 7 ? { code: 'sleep', text: `${h.sleep.toFixed(1)} h of sleep. Move your bedtime for the whole month.` } : stop ? { code: 'stop', text: `${stop.b.title}: stop it, or change it this week. ${stop.s}` } : low && perWeek >= 3 ? { code: 'habit', text: `${habitName(world, habit![0])}: ${perWeek} times a week. This month, fight only that one.` } : weakest ? { code: 'subject', text: `${sayVerdict(weakest)} Give it the best hour of the day.` }
+    : h.first.code === 'training' ? { code: 'move', text: 'Fix two training days, always the same.' } : f.week < f.needed ? { code: 'fun', text: 'One free evening a week, decided in advance.' } : dream ? { code: 'dream', text: `Put a date on ${dream.dream.title}.` } : low ? { code: 'less', text: 'The grades are low. For a month: one important thing a day, but every day.' } : { code: 'continue', text: 'It works. Change nothing.' };
   return { from, until, missing, trend, records, progress: progressOf, decision };
 }

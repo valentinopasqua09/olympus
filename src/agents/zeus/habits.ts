@@ -6,7 +6,7 @@ import { clamp, mean, median, quantile } from '../stats.ts';
 import { doneOf } from './grade.ts';
 
 /** Tuned on training lives only. */
-export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6, most: 1.6 };
+export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6, most: 1.6, /** A list nobody follows gets shorter: this many things, and this many more when all is done. */ few: 2, more: 6 };
 export const USEFUL: readonly Activity[] = ['study', 'anki', 'sport', 'business'];
 export const usefulMinutes = (d: DayRecord): number => doneOf(d.blocks).filter((b) => USEFUL.includes(b.activity)).reduce((s, b) => s + b.minutes, 0);
 
@@ -33,6 +33,8 @@ export function capacity(world: World, day: Day): { minutes: number; usual: numb
   const all = world.last(28).map(usefulMinutes), most = all.length >= 7 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : 540; // the planner may go 30 minutes over
   return { minutes: clamp(usual * PACE.challenge * trust, 45, most), usual, days: like.length, done };
 }
+/** How many things in a day, from the share of my lists that I really do. */
+export const thingsFor = (done: number | null): number => (done === null ? 7 : clamp(Math.round(PACE.few + PACE.more * done), 3, 7));
 /** How long I usually do something, from the days when I said it. */
 export const usualLength = (world: World) => (b: { activity: Activity; subject: string | null; sport: string | null }): number | null => {
   const l = world.last(60).flatMap((d) => d.blocks).filter((x) => x.activity === b.activity && x.subject === b.subject && x.sport === b.sport && !x.guessed).map(minutesOf);

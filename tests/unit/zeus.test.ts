@@ -8,7 +8,7 @@ import { money } from '../../src/agents/money/money.ts';
 import { valueAt, type Condition, type ConditionKind } from '../../src/agents/types.ts';
 import { minutesOf, type Plan, type World } from '../../src/agents/world.ts';
 import { conditionsFor, settle } from '../../src/agents/zeus/conditions.ts';
-import { bedtime } from '../../src/agents/zeus/habits.ts';
+import { bedtime, thingsFor } from '../../src/agents/zeus/habits.ts';
 import { MOST, noticesOf, prepare, useful } from '../../src/agents/zeus/notices.ts';
 import { morningPlan, planDay, replan } from '../../src/agents/zeus/plan.ts';
 import { dayReport, monthReport, weekReport } from '../../src/agents/zeus/report.ts';
@@ -70,6 +70,11 @@ describe('the plan', () => {
   });
   it('ill or in distress: almost nothing', () => { for (const f of [{ sick: true }, { distress: true }]) { const w = student().told(ago(1), f).world(), p = planOf(w); expect(p.light).toBe(true); expect(p.blocks.filter((b) => !b.rest && b.agent !== 'life').reduce((s, b) => s + minutesOf(b), 0)).toBeLessThanOrEqual(30); expect(p.blocks.some((b) => b.activity === 'sport' && !b.rest)).toBe(false); } });
   it('never takes sleep: bedtime is my target or earlier', () => { for (const wake of [360, 450, 600]) { const d = student().put('profile', 'me', { wake }).put('classBlock', 'c', { weekday: 5, start: 480, end: 600 }), w = d.world(), b = bedtime(w, TODAY).bed; expect(b).toBeLessThanOrEqual(w.me.bed); expect(b).toBeGreaterThanOrEqual(1230); } });
+  it('a list I never follow gets shorter, a list I finish does not', () => {
+    const plan: Omit<Plan, 'key' | 'day' | 'basis' | 'changed'> = { blocks: [{ start: 1000, end: 1090, agent: 'job', title: 'Maths', activity: 'study', subject: 'maths', sport: null, business: null, part: null, action: '', concepts: [], weight: 10, rest: false }], advice: [], conditions: [], bed: 1380, light: false, madeAt: 0 };
+    const things = (minutes: number) => { const d = student(); for (let i = 1; i <= 21; i++) { d.put('plan', ago(i), { ...plan, day: ago(i) }).told(ago(i)); if (minutes) d.block(ago(i), 'study', 800, { subject: 'maths', minutes }); } return planOf(d.world()).blocks.filter((b) => !b.rest).length; };
+    expect(thingsFor(null)).toBe(7); expect(thingsFor(1)).toBe(7); expect(thingsFor(0)).toBe(3); expect(things(120)).toBeGreaterThan(3); expect(thingsFor(0.5)).toBe(5);
+  });
   it('the word of the evening is kept, until something changes', () => {
     const d = student(), eve = addDays(TODAY, 1), night = d.world(300, eve), given = planDay(night, eve, 's'); d.put('plan', eve, given.fields);
     expect(morningPlan(d.world(450, eve), eve, 's')).toBeNull(); d.put('fixedEvent', 'new', { day: eve, start: 600, end: 700, title: 'Doctor' }); expect(morningPlan(d.world(450, eve), eve, 's')).not.toBeNull();
@@ -81,6 +86,11 @@ describe('words', () => {
   it('tomorrow is said differently', () => {
     const data = { subject: 'Maths', what: 'Maths', muscles: 'Back', sport: 'Gym', readiness: 80, days: '3 days', left: '4 h', usual: '40 min', business: 'Tutoring', action: 'flyers', chance: '40%', time: '18:00', n: '4 things', points: '2.0', minutes: '1 h', task: 'Sheet', done: '1 h', step: 'Call', idea: 'Lessons', why: 'Cheap', channel: 'flyers', text: 'Stop.', value: '60 kg', title: 'Sea', dream: 'Sea', hours: '3 h', perHour: '€9', forgotten: '30%', grade: '12.0', target: '14.0', wanted: '4 h' };
     for (const [code, lines] of Object.entries(LINES)) { expect(lines.length, code).toBeGreaterThanOrEqual(3); let before = ''; for (let i = 0; i < 12; i++) { const now = say(code, data, addDays(TODAY, i)); expect(now, code).not.toBe(before); expect(now, code).not.toMatch(bad); before = now; } }
+  });
+  it('the month never says "change nothing" when the grades are low', () => {
+    const month = (slips: Record<string, number>, minutes: number) => { const d = new Desk().usual(40); for (let i = 1; i <= 35; i++) { d.told(ago(i), { slips }).block(ago(i), 'study', 1000, { subject: 'maths', minutes }).put('plan', ago(i), { day: ago(i), madeAt: 0, blocks: [{ start: 1000, end: 1090, agent: 'job', title: 'Maths', activity: 'study', subject: 'maths', sport: null, business: null, part: null, action: '', concepts: [], weight: 10, rest: false }], advice: [], conditions: [], bed: 1380, light: false }); } return monthReport(d.world(), ago(1), 's').decision; };
+    expect(month({ scrolling: 3 }, 90)).toMatchObject({ code: 'habit', text: expect.stringContaining('Scrolling: 21 times a week') });
+    for (const [slips, minutes] of [[{ scrolling: 3 }, 90], [{}, 10]] as const) expect(month(slips as Record<string, number>, minutes).code).not.toBe('continue');
   });
   it('a report also holds with missing days', () => {
     for (const holes of [[], [2, 3], [1, 2, 3, 4, 5, 6, 7], [1, 4, 6, 9, 10, 11, 12, 15, 20]]) {
