@@ -43,6 +43,12 @@ describe('traps', () => {
     for (const text of ['the whole day was wasted', 'my morning was wasted', 'the math exam was wasted time', 'two hours got wasted', 'wasted my evening', 'my day was completely wasted', 'I totally wasted my morning']) { expect(tell(text).slips, text).toEqual({}); expect(asksSlip(tell(text)), text).toBe(false); }
     for (const text of ['I was wasted', 'we got wasted at the party', 'I was completely wasted', 'I was so wasted', 'got totally wasted with the guys']) expect(tell(text).slips, text).toEqual({ alcohol: 1 });
   });
+  it('what I did for a business during its hours is not a second activity', () => {
+    const mine: ReadingContext = { ...CONTEXT, businesses: [{ id: 'b1', title: 'phone cases' }] };
+    for (const [text, action] of [['worked on phone cases from 10 to 12, did the orders', 'selling'], ["j'ai avancé sur phone cases de 10h à 12h, livré", 'selling'], ['worked on phone cases from 10 to 12, gave out flyers', 'flyers'], ['worked on phone cases from 10 to 12, posted about it on insta', 'social post']] as const) { const b = tell(text, mine).blocks; expect(b.map((x) => x.activity), text).toEqual(['business']); expect(b[0]!.business, text).toBe('b1'); expect(b[0]!.action, text).toContain(action); expect(tell(text, mine).slips, text).toEqual({}); }
+    expect(tell('phone cases de 10h à 11h puis un livre de 21h à 22h', mine).blocks.map((x) => x.activity)).toEqual(['business', 'hobby']);
+    expect(tell('worked on phone cases from 10 to 11, then phone cases from 15 to 16', mine).blocks).toHaveLength(2);
+  });
   it('my own names win over a bad habit', () => {
     const mine: ReadingContext = { ...CONTEXT, businesses: [{ id: 'b1', title: 'phone cases' }] };
     for (const text of ['spent time on my phone cases thing for an hour', 'spet time on my phone cases thing at 7', 'on my phone cases 1h']) { const u = tell(text, mine); expect(u.slips, text).toEqual({}); expect(u.blocks[0]!.business, text).toBe('b1'); }

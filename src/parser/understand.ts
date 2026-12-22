@@ -204,6 +204,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         return;
       }
 
+      // "stickers jusqu'à 10h, livré": delivered. The same letters without the accent are a book.
+      const sold = items.at(-1)?.activity === 'business' && items.at(-1)!.text === n && !g.times.length && g.words.join(' ') === 'livre' && (reading.tokens[g.i]?.accent || g.link === 'comma');
+      if (sold) g.senses.splice(0, g.senses.length, { k: 'part', part: 'selling', action: 'selling' });
       const named = reading.groups.slice(0, k).flatMap((x) => x.senses.flatMap((s) => (s.k === 'business' ? [s.id] : []))).at(-1) ?? null, m = meaning(g, context, named);
       if (!m) { if (g.unknown && g.times.length === 0) return; return; }
       const item: Item = { ...m, times: g.times, writtenAt, group: g, text: n, each: g.times.some((x) => /^(each|chacun|chacune)$/.test(reading.tokens[x.j]?.w ?? '')) };
@@ -239,7 +242,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       // The same thing told again, in a later text or a few words later: one activity, better known.
       const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length || sameHours(x.times, item.times) : x === items.at(-1) && ((x.activity === 'sport' && (!x.times.length !== !item.times.length || (g.link === 'comma' && x.times.length === 1 && item.times.length === 1 && complete(x.times[0]!, item.times[0]!)))) || (x.activity === 'rest' && !(x.times.length && item.times.length)))
         // "off to school, we had classes until 3"; "worked on stickers: 2 designs and 10 messages, it took me 2h"
-        || (x.text === n && x === items.at(-1) && !x.times.some((t) => t.from || t.to || t.minutes !== undefined) && ((x.activity === 'class' && item.times.length > 0) || (x.activity === 'business' && !g.senses.some((s) => s.k === 'business'))))));
+        || (x.text === n && x === items.at(-1) && !x.times.some((t) => t.from || t.to || t.minutes !== undefined) && ((x.activity === 'class' && item.times.length > 0) || (x.activity === 'business' && !g.senses.some((s) => s.k === 'business'))))
+        // "worked on logo design from 10 to 12, did the orders": what I did in those two hours, not two more hours.
+        || (x.text === n && x === items.at(-1) && x.activity === 'business' && !item.times.length && ['comma', 'and', 'none', 'verb'].includes(g.link) && g.i - x.group.j <= 18 && !g.senses.some((s) => s.k === 'business'))));
       if (twin >= 0) {
         const old = items[twin]!;
         items[twin] = { ...old, ...(item.subject ? { subject: item.subject } : {}), ...(item.sport ? { sport: item.sport, title: item.title } : {}), concepts: [...new Set([...old.concepts, ...item.concepts])], details: { ...old.details, ...item.details }, part: old.part ?? item.part, action: [...new Set([old.action, item.action].filter(Boolean))].join(', '), times: item.times.length && old.times.length && complete(old.times[0]!, item.times[0]!) ? [...old.times, ...item.times] : item.times.length ? item.times : old.times, sure: Math.max(old.sure, item.sure), group: { ...old.group, to: old.text === n ? g.to : old.group.to } };

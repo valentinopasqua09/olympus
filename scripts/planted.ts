@@ -11,6 +11,7 @@ const GRADE = 'tests/unit/grade.test.ts', SOLVE = 'tests/unit/solve.test.ts', BO
 const G = 'src/agents/zeus/grade.ts', PLAN = 'src/agents/zeus/plan.ts', COND = 'src/agents/zeus/conditions.ts', NOTE = 'src/agents/zeus/notices.ts', REPORT = 'src/agents/zeus/report.ts', MONEY = 'src/agents/money/books.ts', LIFES = 'src/agents/life/life.ts', HERC = 'src/agents/hercules/hercules.ts', BODYS = 'src/agents/hercules/body.ts', TYPES = 'src/agents/types.ts', HABITS = 'src/agents/zeus/habits.ts';
 const READ = 'src/parser/read.ts', UNDERSTAND = 'src/parser/understand.ts';
 const BUGS: Bug[] = [
+  ['a detail of the business counts as a second activity', UNDERSTAND, "x.activity === 'business' && !item.times.length && ['comma'", "false && ['comma'", PARSER],
   ['forgetting goes backwards', 'simlab/mind.ts', '** -(P.forgettingPower', '** (P.forgettingPower', LIFE],
   ['study teaches nothing', 'simlab/mind.ts', '-1.9 * quality', '-0.0 * quality', LIFE],
   ['tiredness ignored for bad habits', 'simlab/params.ts', "slipEvening: p(0.9", "slipEvening: p(-0.9", LIFE],
