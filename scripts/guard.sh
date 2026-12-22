@@ -11,4 +11,5 @@ fi
 if git log --all --format='%ae%n%ce' | sort -u | grep -vE '^(.*@users\.noreply\.github\.com|noreply@github\.com)$'; then
   echo "A commit shows a personal email."; exit 1
 fi
+if [ -f Life_tracker_build_prompt_v2.md ]; then node scripts/private-check.ts; fi
 echo "Guard: clean."

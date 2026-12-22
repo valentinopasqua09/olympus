@@ -42,6 +42,18 @@ Format: choice / reason / rejected alternative.
 - **D22 Generator words are private.** `simlab/speech/phrases.ts` must never be read to write the parser's vocabulary. A test blocks the import; the rest is discipline.
 - **D23 Weights in `simlab/life.ts`** are assumptions, tuned only so that lives look believable.
 
+## Zeus reads the text (step 3, 22 December 2026)
+- **D24 Words and rules, no statistics.** A dictionary (EN + FR), rules for "not", "almost", "my friend", and a search that gives each time to the right activity. Every answer can be explained and repeated. Rejected: a trained model (too heavy, impossible to explain, needs data I must not collect).
+- **D25 A bad habit needs proof.** Any doubt around it ("a video game exam", "bought wine for dad") becomes a one-tap question. Why: one slip can ruin a grade, so a false one is the worst mistake. Cost: a few more questions.
+- **D26 Zeus learns, but not everything.** A new word is learned at once. A well-known word needs the same correction twice. A well-known harmless word can never become a bad habit. Why: in SimLab, one mistaken tap had taught Zeus that "guitar" meant scrolling (43 false bad habits for one person).
+- **D27 The exam of the parser.** 90 sentences were written after freezing the code (commit ee95ba3) and scored once: 81 of 90 completely right, 0.937 line by line, 0 false bad habit. Before that, 13 batches of new sentences scored between 0.74 and 0.93 on first sight. The bugs it showed were fixed afterwards, so today's 100% on these files only proves that nothing got worse.
+- **D28 Limit of the SimLab reading score.** The same author wrote the generator and the parser. Protections: no shared words (tested), 500 hand-written sentences in other styles, and the exam above. Expect real life to be closer to the exam than to SimLab.
+- **D29 Virtual people correct 80% of wrong lines** when exactly one line is wrong. An assumption: in the app it is one tap.
+- **D30 A bedtime told together with the next wake-up** ("bed at 23:00, up at 7:00") belongs to the night before.
+- **D31 YouTube, "on my phone" for a call, and other double meanings** are asked, not guessed.
+- **D32 Other school subjects** (English, history...) count as study time, without one of the four subjects.
+- **D33 SimLab bug fixed:** a business born during the year was never typed into the app.
+
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/
 - Actions is free on public repositories with standard runners. https://docs.github.com/en/actions/reference/usage-limits-billing-and-administration

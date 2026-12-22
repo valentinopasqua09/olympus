@@ -17,6 +17,6 @@ export function contextOf(state: LogState, day: Day): ReadingContext {
     businesses: rows(state, 'business').filter((b) => !b.archived).map((b) => ({ id: b.key, title: b.title })),
     concepts: rows(state, 'concept').map((c) => ({ id: c.key, subject: c.subject, title: c.title })),
     habits: rows(state, 'habit').filter((h) => h.active && h.words.length > 0).map((h) => ({ key: h.key, words: h.words })),
-    learned: rows(state, 'learnedWord').filter((l) => lessonCounts(l.word, l.times)).map(({ word, activity, subject, sport }) => ({ word, activity, subject, sport })),
+    learned: rows(state, 'learnedWord').filter(lessonCounts).map(({ word, activity, subject, sport }) => ({ word, activity, subject, sport })),
   };
 }

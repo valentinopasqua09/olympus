@@ -45,10 +45,10 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R38 | Daily, weekly, monthly reports | correct with missing days |  |  | ⬜ |
 | R39 | Zeus gives conditions, agents obey | 100% on random tests |  |  | ⬜ |
 | R40 | Zeus has presence | independent review of look and voice |  |  | ⬜ |
-| R41 | The day is typed or dictated | 300 words without punctuation |  |  | ⬜ |
-| R42 | The text becomes a timetable | text targets of the lab |  |  | ⬜ |
+| R41 | The day is typed or dictated | 300 words without punctuation | src/parser/ | tests/unit/parser.test.ts (any text, 300 words) | 🟡 no text box yet |
+| R42 | The text becomes a timetable | text targets of the lab | src/parser/understand.ts, place.ts | tests/unit/parser.test.ts, tests/sim/reading.test.ts | 🟡 proven, no screen yet |
 | R43 | Day graded out of 20 | golden tests + 26 worked days |  |  | ⬜ |
-| R44 | Unwanted habits recognised in text | every habit in English and French, no false one on traps |  |  | ⬜ |
+| R44 | Unwanted habits recognised in text | every habit in English and French, no false one on traps | src/parser/read.ts | tests/unit/parser.test.ts (120 traps), tests/sim/reading.test.ts | ✅ |
 | R45 | A single slip may ruin a grade | worked example: a perfect day falls to 7/20 |  |  | ⬜ |
 | R46 | Only Zeus sends notifications | no agent can notify directly |  |  | ⬜ |
 | R47 | Zeus: name and original spark | screenshot review, forbidden word absent |  |  | ⬜ |
@@ -66,9 +66,9 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R59 | Quality before speed | nothing removed to go faster |  |  | ⬜ |
 | R60 | Constant realistic simulation | the lab is green at each gate and each night | `simlab/` | `tests/sim/`, `scripts/planted.ts` | 🟠 lab ready, agents to come |
 | R61 | The app keeps checking itself | self-check, safe updates, accuracy |  |  | ⬜ |
-| R62 | Own words and own habits can be added | parser uses them after one correction |  |  | ⬜ |
+| R62 | Own words and own habits can be added | parser uses them after one correction | src/parser/context.ts, understand.ts | tests/unit/parser.test.ts (Zeus learns) | 🟡 no screen yet |
 | R63 | Sick mode: lighter plan, no punishment | worked days |  |  | ⬜ |
-| R64 | Distress in the text: no grade, calm help | trap sentences EN + FR |  |  | ⬜ |
+| R64 | Distress in the text: no grade, calm help | trap sentences EN + FR | src/parser/lexicon.ts | tests/unit/parser.test.ts (serious distress) | 🟡 seen in the text, message to come |
 | R65 | Backup file and restore in one tap | restore gives the same fingerprint | src/core/log/backup.ts | tests/unit/backup.test.ts | 🟡 no button yet |
 | R66 | What each agent learned is visible and resettable | reset returns to first guesses |  |  | ⬜ |
 | R67 | Diagnostic file without personal text | scan of the file |  |  | ⬜ |

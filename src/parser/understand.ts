@@ -218,7 +218,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (g.day === 'tomorrow' || (g.future && !g.intent)) { if (!g.neg && !item.what && !item.slip) out.tomorrow.push(wish); return; }
       if (!real(g)) {
         if (item.what || (g.intent && g.skip)) return;
-        const why: NotDone['why'] = g.neg || g.avoided ? 'denied' : g.skip ? 'skipped' : g.almost ? 'almost' : 'intended';
+        const why: NotDone['why'] = g.neg || (g.avoided && !g.almost) ? 'denied' : g.skip ? 'skipped' : g.almost ? 'almost' : 'intended';
         // "Actually I didn't go to the gym" takes back what I said before.
         const before = n > 0 || linkedByFix(reading, g) ? items.findLastIndex((x) => same(x as never, wish)) : -1;
         if (before >= 0) items.splice(before, 1);
@@ -259,7 +259,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
   });
 
   // "wanted to revise physics but scrolled, so only did 20 min of physics": done after all.
-  out.notDone = out.notDone.filter((x) => !(x.why === 'intended' && items.some((y) => y.activity === x.activity && y.subject === x.subject && y.sport === x.sport && !y.what)));
+  // "I nearly stayed home instead of training but I went to the gym": training was done.
+  out.notDone = out.notDone.filter((x) => !((x.why === 'intended' || x.why === 'almost') && items.some((y) => y.activity === x.activity && !y.what && ((y.subject === x.subject && y.sport === x.sport) || (x.why === 'almost' && x.subject === null && x.sport === null)))));
   // "Maths and physics from 2 to 4": the time is shared. "One hour each": a full hour for everyone.
   items.forEach((x, i) => {
     if (!x.times.length || !PRODUCTIVE.has(x.activity as Activity) || !['and', 'comma', 'none'].includes(x.group.link)) return;
@@ -304,7 +305,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
   if (bed !== null && bed > context.bedTarget + 30) out.slips['late-bed'] = 1;
   if (wake === null && texts.length) asks.push({ weight: 20, q: { ask: 'wake', options: [-30, 0, 30, 60, 120].map((d) => context.wakeTarget + d) } });
   if (bed === null && texts.some((t) => t.writtenAt >= 1680)) asks.push({ weight: 30, q: { ask: 'bed', options: [-30, 0, 30, 60, 120].map((d) => context.bedTarget + d) } });
-  out.questions = asks.sort((a, b) => b.weight - a.weight).slice(0, 3).map((a) => a.q);
+  // Somebody who is not well is not asked about their bedtime.
+  out.questions = out.distress ? [] : asks.sort((a, b) => b.weight - a.weight).slice(0, 3).map((a) => a.q);
   return out;
 }
 
@@ -331,9 +333,11 @@ export function lessonFrom(block: ReadBlock, right: { activity: Activity; subjec
   if (!block.words || (block.activity === right.activity && block.subject === right.subject && block.sport === right.sport)) return null;
   return { word: block.words, ...right, times: past + 1 };
 }
-/** A clear word ("maths", "beer") needs the same correction twice: maybe I only made a mistake in my text. */
-export function lessonCounts(word: string, times: number): boolean {
+/** Does Zeus believe this lesson? A new word: at once. A well-known word ("maths", "guitar"): only after the same correction twice, because
+ * the mistake may be mine. And a well-known harmless word never becomes a bad habit. */
+export function lessonCounts({ word, activity, times }: { word: string; activity: string; times: number }): boolean {
   const w = word.split(' '), known = match(DICTIONARY, w, 0);
-  const clear = known !== null && known.words.length === w.length && (known.sense.k === 'subject' || (known.sense.k === 'act' && (known.sense.a === 'sport' || SLIP_ACTS.has(known.sense.a)) && !known.sense.doubt));
-  return times >= (clear ? 2 : 1);
+  const clear = known !== null && known.words.length === w.length && (known.sense.k === 'subject' || known.sense.k === 'concept' || (known.sense.k === 'act' && !known.sense.doubt) || (known.sense.k === 'tag' && known.sense.t !== 'neutral'));
+  const harmless = clear && !(known.sense.k === 'act' && SLIP_ACTS.has(known.sense.a));
+  return harmless && SLIP_ACTS.has(activity as Activity) ? false : times >= (clear ? 2 : 1);
 }

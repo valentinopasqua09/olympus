@@ -143,7 +143,7 @@ export function read(text: string, context: ReadingContext): Reading {
   const add = (i: number, e: Entry) => { const j = i + e.words.length; atoms.push({ i, j, sense: flat(lexicon, w, accents, e, i), words: e.words.join(' '), repaired: t.slice(i, j).some((x) => x.fixed) }); for (let k = i; k < j; k++) taken[k] = true; };
 
   // 1. Names with a number inside ("ps5"), then facts with units, then times, then every other word.
-  for (let i = 0; i < t.length; i++) if (!taken[i]) { const e = match(lexicon.index, w, i); const after = t[i + (e?.words.length ?? 0)]; if (e && e.words.some((x) => /\d/.test(x)) && e.words.length > 1 && !(after && (/^(h|:|min|mins|minutes|km|kg|am|pm|heures?|hours?)$/.test(after.w)))) add(i, e); }
+  for (let i = 0; i < t.length; i++) if (!taken[i]) { const e = match(lexicon.index, w, i); const after = t[i + (e?.words.length ?? 0)]; if (e && e.words.some((x) => /\d/.test(x)) && e.words.length > 1 && !(after && (/^(h|:|-|to|min|mins|minutes|km|kg|am|pm|heures?|hours?)$/.test(after.w)))) add(i, e); }
   findFacts(t, taken, atoms);
   const times = findTimes(t, taken.map((x) => !x));
   // "we had 2h free", "30 min late": not an activity.
@@ -205,6 +205,8 @@ export function read(text: string, context: ReadingContext): Reading {
       return (f.act?.a === 'sport' || f.muscle) && !['stop', 'then'].includes(l) && far <= 8;
     }
     if (!s) return false;
+    // "rested from 18:55 to 19:40 tiktok 20:40-21:15": a time each, so two things.
+    if (timeBetween && nextIsTime && (s.k === 'act' || isTag(s, 'company'))) return false;
     if (isTag(s, 'cards') && g.facts.some((x) => x.f === 'cards') && !f.has('cards')) return far <= 1;
     // "so I worked on it for 40 minutes"
     if (isTag(s, 'work') && /^(it|that|this|dessus|ca)$/.test(w[a.j] ?? '') && !timeBetween && (f.subject || f.business || f.has('work', 'homework'))) return true;
@@ -461,6 +463,8 @@ export function read(text: string, context: ReadingContext): Reading {
     groups.push({ i, j, senses: [], facts: [], times: [], words: w.slice(i, j), link: 'none', tags: new Set(), neg: false, intent: false, almost: false, skip: false, other: false, avoided: false, about: false, future: false, day: 'today', doubt: true, repaired: false, count: 0, dropped: false, unknown: true, prep: '', key: w.slice(i, j).join(' '), from: t[i]!.from, to: t[j - 1]!.to });
     i = j - 1;
   }
+  // "my <word> was completely drunk": somebody, even when the word is misspelt.
+  for (const g of groups) if (g.tags.has('drunk') && !g.other) { let k = g.i - 1; while (k > 0 && /^(completely|complete|\w+ly|so|very|really|super|completement|totalement|tres|trop|vraiment|a|bit|un|peu)$/.test(w[k]!)) k--; if (/^(was|is|got|were|etait|est|a|ete)$/.test(w[k] ?? '') && /^(my|mon|ma|his|her|son|sa|the|le|la)$/.test(w[k - 2] ?? '')) g.other = true; }
   groups.sort((a, b) => a.i - b.i);
   // "with Zorglub", "at the zorg": it only completes what I was doing.
   for (const g of groups) if (g.unknown) {

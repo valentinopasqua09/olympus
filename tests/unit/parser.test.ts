@@ -1,0 +1,141 @@
+// Gate 3, part one: Zeus reads what I write.
+import { existsSync, readFileSync } from 'node:fs';
+import * as fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { createEvent, type Json } from '../../src/core/log/event.ts';
+import { LogState } from '../../src/core/log/state.ts';
+import { change } from '../../src/core/model/read.ts';
+import { contextOf, EMPTY_CONTEXT } from '../../src/parser/context.ts';
+import type { ReadBlock, ReadingContext, Understood } from '../../src/parser/types.ts';
+import { lessonFrom, understand } from '../../src/parser/understand.ts';
+import { CONTEXT, got, parseCases } from '../parser/brief.ts';
+
+const load = (name: string) => parseCases(readFileSync(`tests/parser/${name}.txt`, 'utf8'));
+const FILES = ['sentences', 'stories', ...Array.from({ length: 13 }, (_, i) => `stories${i + 2}`), 'several', 'frozen'];
+const tell = (text: string, context: ReadingContext = CONTEXT, writtenAt = 1980): Understood => understand([{ text, writtenAt }], context);
+const asksSlip = (u: Understood) => u.questions.some((q) => q.ask === 'slip');
+
+describe('sentences', () => {
+  it.each(FILES)('%s: every text is understood as I meant it', (name) => {
+    const cases = load(name);
+    expect(cases.length).toBeGreaterThan(5);
+    const wrong = cases.filter((c) => got(c).join('; ') !== c.want.join('; ')).map((c) => ({ text: c.text, want: c.want.join('; '), got: got(c).join('; ') }));
+    expect(wrong).toEqual([]);
+  });
+  it('there are enough of them, in both languages, and 90 were written after the freeze', () => {
+    const all = FILES.flatMap(load), french = all.filter((c) => /\b(j'ai|je|de|du|les|une|puis|et|h)\b/i.test(c.text));
+    expect(all.length).toBeGreaterThanOrEqual(300); expect(load('frozen').length).toBeGreaterThanOrEqual(90);
+    expect(french.length).toBeGreaterThan(all.length / 4); expect(french.length).toBeLessThan(all.length * 0.8);
+  });
+});
+
+describe('traps', () => {
+  it.each(['traps', 'traps2'])('%s: never a false bad habit', (name) => {
+    const cases = load(name);
+    expect(cases.length).toBeGreaterThanOrEqual(60);
+    expect(cases.filter((c) => Object.keys(tell(c.text, CONTEXT, c.writtenAt).slips).length > 0).map((c) => c.text)).toEqual([]);
+  });
+  it('the simple ones do not even deserve a question', () => { expect(load('traps').filter((c) => asksSlip(tell(c.text))).map((c) => c.text)).toEqual([]); });
+  it('and Zeus is not blind: the real ones are found', () => {
+    const real = {
+      alcohol: ['I drank 2 beers', 'I got drunk', "j'ai bu deux verres de vin", 'on a pris une pinte'], scrolling: ['scrolled for an hour', 'was on tiktok for 20 min', "j'ai scrollé 20 min", "j'ai traîné sur insta"],
+      'video-games': ['played video games', 'fifa for 2 hours', "j'ai joué aux jeux vidéo", 'joué à la console 1h'], masturbation: ['I masturbated', 'jerked off', 'je me suis masturbé', 'branlette'],
+      'late-wake': ['woke up at 11', 'levé à 11h'], 'late-bed': ['went to bed at 2am', 'couché à 2h'],
+    };
+    for (const [habit, texts] of Object.entries(real)) for (const text of texts) expect(tell(text).slips, text).toEqual({ [habit]: 1 });
+  });
+});
+
+describe('a whole dictated day', () => {
+  const u = tell('woke up at 10 wait no 10 15 did chemistry until lunch then I should have done maths but I was on tiktok for about an hour gym back from 4 to 5 30 and I slept at 2', { ...CONTEXT, wakeTarget: 480, bedTarget: 1410, lunch: 750 });
+  const block = (a: string) => u.blocks.find((b) => b.activity === a)!;
+  it('waking up and going to bed, both late', () => { expect(u.wake).toBe(615); expect(u.bed).toBe(1560); expect(u.slips).toEqual({ scrolling: 1, 'late-wake': 1, 'late-bed': 1 }); });
+  it('chemistry until lunch, and its unknown start is the only question', () => {
+    expect(block('study').subject).toBe('chemistry'); expect(block('study').end).toBe(750); expect(Math.abs(block('study').start - 645)).toBeLessThanOrEqual(15);
+    expect(u.questions).toHaveLength(1); expect(u.questions[0]).toMatchObject({ ask: 'minutes', block: u.blocks.indexOf(block('study')) });
+  });
+  it('maths was not done', () => { expect(u.notDone).toEqual([{ activity: 'study', subject: 'maths', sport: null, why: 'intended' }]); expect(u.blocks.some((b) => b.subject === 'maths')).toBe(false); });
+  it('one hour of scrolling between lunch and the gym', () => { const b = block('scrolling'); expect(b.end - b.start).toBe(60); expect(b.start).toBeGreaterThanOrEqual(750); expect(b.end).toBeLessThanOrEqual(960); });
+  it('the gym at the hours I said', () => { const b = block('sport'); expect([b.start, b.end, b.sport]).toEqual([960, 1050, 'gym']); });
+
+  // The owner's own example stays private: it is read from the local file, never copied here.
+  const SPEC = 'Life_tracker_build_prompt_v2.md';
+  it.runIf(existsSync(SPEC))("the owner's own example, on the owner's Mac only", () => {
+    const text = /^> "(so .*)"$/m.exec(readFileSync(SPEC, 'utf8'))![1]!, x = tell(text, { ...CONTEXT, wakeTarget: 480, bedTarget: 1410, lunch: 750 }), of = (a: string) => x.blocks.find((b) => b.activity === a)!;
+    expect([x.wake, x.bed, x.slips]).toEqual([570, 1500, { scrolling: 1, 'late-wake': 1, 'late-bed': 1 }]);
+    expect(x.blocks.map((b) => [b.activity, b.subject])).toEqual([['study', 'maths'], ['scrolling', null], ['sport', null]]);
+    expect([of('study').start, of('study').end]).toEqual([600, 750]); expect([of('sport').start, of('sport').end]).toEqual([1020, 1110]);
+    expect(of('scrolling').end - of('scrolling').start).toBe(60); expect(of('scrolling').start).toBeGreaterThanOrEqual(750); expect(of('scrolling').end).toBeLessThanOrEqual(1020);
+    expect(x.notDone.map((n) => n.subject)).toEqual(['physics']); expect(x.questions).toMatchObject([{ ask: 'minutes', block: 0 }]);
+  });
+});
+
+describe('late means more than 30 minutes after my own target', () => {
+  it.each([['woke up at 8:30', undefined], ['woke up at 8:31', 1]])('%s', (text, late) => { expect(tell(text, { ...CONTEXT, wakeTarget: 480 }).slips['late-wake']).toBe(late); });
+  it.each([['bed at midnight', undefined], ['bed at 0:01', 1]])('%s', (text, late) => { expect(tell(text, { ...CONTEXT, bedTarget: 1410 }).slips['late-bed']).toBe(late); });
+});
+
+describe('Zeus learns', () => {
+  const day = '2027-02-03';
+  const life = () => {
+    const state = new LogState();
+    const write = (kind: 'learnedWord', key: string, fields: Record<string, Json>) => { const c = change(kind, key, fields as never); state.apply(createEvent({ id: `e${state.size}`, now: 1_800_000_000_000 + state.size, tz: 'Europe/Paris', deviceId: 'd', seen: state.seen }, c.kind, 1, c.key, c.fields as Record<string, Json>)); };
+    const correct = (block: ReadBlock, right: Parameters<typeof lessonFrom>[1], past = 0) => { const l = lessonFrom(block, right, past); if (l) write('learnedWord', l.word as string, l as unknown as Record<string, Json>); };
+    return { state, correct, tell: (text: string) => tell(text, contextOf(state, day)) };
+  };
+  it('a word nobody knows: asked once, never again', () => {
+    const me = life(), first = me.tell('did some krav from 3 to 4');
+    expect(first.questions[0]!.ask).toBe('activity');
+    me.correct(first.blocks[0]!, { activity: 'sport', subject: null, sport: 'krav maga' });
+    for (const text of ['did some krav from 5 to 6', 'krav 40 min', "j'ai fait du krav pendant 1h", 'maths then krav at 18:00']) {
+      const u = me.tell(text), b = u.blocks.find((x) => x.sport === 'krav maga');
+      expect(b, text).toMatchObject({ activity: 'sport' }); expect(u.questions.some((q) => q.ask === 'activity'), text).toBe(false);
+    }
+  });
+  it('a new word can become a bad habit', () => {
+    const me = life(), first = me.tell('zorgfeed from 3 to 4');
+    me.correct(first.blocks[0]!, { activity: 'scrolling', subject: null, sport: null });
+    expect(me.tell('zorgfeed for 30 min').slips).toEqual({ scrolling: 1 });
+  });
+  it('a well-known word needs the same correction twice', () => {
+    const me = life(), guitar = { activity: 'chores', subject: null, sport: null } as const;
+    me.correct(me.tell('guitar from 3 to 4').blocks[0]!, guitar); expect(me.tell('guitar 1h').blocks[0]!.activity).toBe('hobby');
+    me.correct(me.tell('guitar from 3 to 4').blocks[0]!, guitar, 1); expect(me.tell('guitar 1h').blocks[0]!.activity).toBe('chores');
+  });
+  it('a well-known harmless word never becomes a bad habit', () => {
+    const me = life();
+    for (let past = 0; past < 9; past++) me.correct(me.tell('guitar from 3 to 4').blocks[0]!, { activity: 'scrolling', subject: null, sport: null }, past);
+    expect(me.tell('guitar 1h').slips).toEqual({});
+  });
+  it('confirming a line teaches nothing', () => { const b = tell('maths 1h').blocks[0]!; expect(lessonFrom(b, { activity: b.activity, subject: b.subject, sport: b.sport })).toBeNull(); });
+  it('my own habits and concepts are words too', () => {
+    const mine: ReadingContext = { ...CONTEXT, habits: [{ key: 'gambling', words: ['poker'] }], concepts: [{ id: 'c1', subject: 'physics', title: 'Bernoulli principle' }] };
+    expect(tell('played poker for 2 hours', mine).slips).toEqual({ gambling: 1 });
+    expect(tell('studied the bernoulli principle for 1h', mine).blocks[0]).toMatchObject({ subject: 'physics', concepts: ['c1'] });
+  });
+});
+
+describe('nothing is hidden', () => {
+  it('words that mean nothing are shown', () => { for (const text of ['the frobnicator exploded', 'maths 1h then blorbed the wug']) expect(tell(text).unknown.length, text).toBeGreaterThan(0); });
+  it('time spent on something unknown is asked or shown', () => { for (const text of ['did a zorglub from 3 to 4', 'zorglub 1h30', '2h de zorglub']) { const u = tell(text); expect(u.unknown.length + u.questions.filter((q) => q.ask === 'activity').length, text).toBeGreaterThan(0); } });
+  it('a clear text leaves nothing', () => { expect(tell('woke up at 8, maths from 9 to 11, lunch, gym at 5 for an hour, bed at 11').unknown).toEqual([]); });
+});
+
+describe('serious distress', () => {
+  it.each(['I want to kill myself', "j'ai envie de mourir", "maths 1h. je veux en finir avec la vie", "I don't want to live anymore"])('%s', (text) => { const u = tell(text); expect(u.distress).toBe(true); expect(u.questions).toEqual([]); });
+  it.each(['this exam is killing me', 'je suis mort de fatigue', 'dead tired', 'mort de rire', 'I could kill for a pizza'])('not: %s', (text) => { expect(tell(text).distress).toBe(false); });
+});
+
+describe('any text at all', () => {
+  const words = load('stories11').concat(load('stories5'), load('traps')).flatMap((c) => c.text.split(' '));
+  const soup = fc.array(fc.oneof({ weight: 6, arbitrary: fc.constantFrom(...words) }, { weight: 1, arbitrary: fc.nat(99).map(String) }, { weight: 1, arbitrary: fc.string({ maxLength: 8 }) }), { maxLength: 80 }).map((x) => x.join(' '));
+  const whole = (u: Understood) => {
+    expect(u.questions.length).toBeLessThanOrEqual(3);
+    for (const b of u.blocks) { expect(Number.isInteger(b.start) && Number.isInteger(b.end)).toBe(true); expect(b.end).toBeGreaterThan(b.start); expect(b.start).toBeGreaterThanOrEqual(240); expect(b.confidence).toBeGreaterThanOrEqual(0); expect(b.confidence).toBeLessThanOrEqual(1); }
+    for (const q of u.questions) if ('block' in q && q.block !== null) expect(u.blocks[q.block]).toBeDefined();
+  };
+  it('never breaks, never asks more than 3 questions, and gives a sane timetable', () => { fc.assert(fc.property(fc.array(soup, { minLength: 1, maxLength: 3 }), fc.integer({ min: 300, max: 2100 }), (texts, at) => whole(understand(texts.map((text, i) => ({ text, writtenAt: at + i })), CONTEXT))), { numRuns: 400, seed: 3 }); });
+  it('is repeatable', () => { fc.assert(fc.property(soup, (text) => { expect(tell(text)).toEqual(tell(text)); }), { numRuns: 60, seed: 4 }); });
+  it('accepts nothing, and an empty life', () => { whole(understand([], EMPTY_CONTEXT)); whole(tell('', EMPTY_CONTEXT)); whole(tell('🙂🙂 !!! ???', EMPTY_CONTEXT)); });
+  it('reads 300 words quickly', () => { const text = load('stories11').map((c) => c.text).join(' ').split(' ').slice(0, 300).join(' '); tell(text); const t = performance.now(); whole(tell(text)); expect(performance.now() - t).toBeLessThan(500); });
+});
