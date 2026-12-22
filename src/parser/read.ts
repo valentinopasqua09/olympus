@@ -15,7 +15,7 @@ export interface Group {
   link: Link; tags: Set<Tag>;
   neg: boolean; intent: boolean; almost: boolean; skip: boolean; other: boolean; avoided: boolean; about: boolean; future: boolean;
   day: 'today' | 'yesterday' | 'tomorrow'; doubt: boolean; repaired: boolean; count: number; dropped: boolean; unknown: boolean;
-  /** The most telling words of the group: what a correction teaches. */ key: string; from: number; to: number; /** Only completes another activity. */ minor?: boolean;
+  /** The most telling words of the group: what a correction teaches. */ key: string; from: number; to: number; /** Only completes another activity. */ minor?: boolean; /** Times said before this word were only the plan. */ only?: number;
 }
 export interface Reading { tokens: Token[]; groups: Group[]; leftovers: [i: number, j: number][]; distress: boolean; lonelyTimes: Time[] }
 
@@ -126,9 +126,9 @@ function acts(t: readonly Token[], i: number, j: number, next: Atom | undefined)
   return isTag(next?.sense, 'play', 'drank', 'watch', 'verb', 'drunk', 'offer', 'cancel', 'got', 'spend', 'earn') && next!.i <= j + 1 || (next?.sense?.k === 'act' && next.i === j) || /^(was|were|is|are|had|has|did|went|came|told|asked|said|made|kept|spent|stayed|wanted|a|m|est|etait|avait|ont|sont|etaient|voulait|fait|est)$/.test(verb) || /[a-z]{3}ed$/.test(verb);
 }
 
-const flat = (lexicon: Lexicon, all: string[], e: Entry, i: number): Sense | null => {
+const flat = (lexicon: Lexicon, all: string[], accents: boolean[], e: Entry, i: number): Sense | null => {
   let s: Sense | null = e.sense;
-  if (s.k === 'fork') s = languageAt(all, i) === 'fr' ? s.fr : s.en;
+  if (s.k === 'fork') s = languageAt(all, i, accents) === 'fr' ? s.fr : s.en;
   if (s?.k === 'act' && !s.learned) s = lexicon.overrides.get(s.id) ?? s;
   return s;
 };
@@ -136,8 +136,9 @@ const flat = (lexicon: Lexicon, all: string[], e: Entry, i: number): Sense | nul
 export function read(text: string, context: ReadingContext): Reading {
   const lexicon = lexiconFor(context), t = tokenize(text);
   for (const token of t) if (token.kind === 'word') { const good = lexicon.vocabulary.repair(token.w); if (good) { token.w = good; token.fixed = true; } }
+  const accents = t.map((x) => x.accent === true);
   const w = t.map((x) => x.w), taken = t.map(() => false), atoms: Atom[] = [];
-  const add = (i: number, e: Entry) => { const j = i + e.words.length; atoms.push({ i, j, sense: flat(lexicon, w, e, i), words: e.words.join(' '), repaired: t.slice(i, j).some((x) => x.fixed) }); for (let k = i; k < j; k++) taken[k] = true; };
+  const add = (i: number, e: Entry) => { const j = i + e.words.length; atoms.push({ i, j, sense: flat(lexicon, w, accents, e, i), words: e.words.join(' '), repaired: t.slice(i, j).some((x) => x.fixed) }); for (let k = i; k < j; k++) taken[k] = true; };
 
   // 1. Names with a number inside ("ps5"), then facts with units, then times, then every other word.
   for (let i = 0; i < t.length; i++) if (!taken[i]) { const e = match(lexicon.index, w, i); const after = t[i + (e?.words.length ?? 0)]; if (e && e.words.some((x) => /\d/.test(x)) && e.words.length > 1 && !(after && (/^(h|:|min|mins|minutes|km|kg|am|pm|heures?|hours?)$/.test(after.w)))) add(i, e); }
@@ -145,12 +146,17 @@ export function read(text: string, context: ReadingContext): Reading {
   const times = findTimes(t, taken.map((x) => !x));
   // "we had 2h free", "30 min late": not an activity.
   for (let k = times.length - 1; k >= 0; k--) { const x = times[k]!, j = /^(de|d|of)$/.test(w[x.j] ?? '') ? x.j + 1 : x.j; if (x.minutes !== undefined && /^(libre|libres|free|spare|break|pause|retard|late|ago)$/.test(w[j] ?? '')) times.splice(k, 1); }
+  for (const x of times) {
+    // "stayed up until 2": at night. "since 3 and it's 6 now": until 6.
+    if (x.to && !x.from && /^(up|late|awake|debout|tard)$/.test(w[x.i - 1] ?? '')) x.to = x.to.map(([m, c]) => [m, m < 1200 ? c + 3 : c] as const);
+    if (x.from && !x.to && /^(s|est)$/.test(w[x.i - 1] ?? '') && /^(it|il)$/.test(w[x.i - 2] ?? '') && /^(now|maintenant|la)$/.test(w[x.j] ?? '')) { x.to = x.from; delete x.from; }
+  }
   const inTime = t.map(() => false);
   for (const time of times) { for (let k = time.i; k < time.j; k++) { taken[k] = true; inTime[k] = true; } atoms.push({ i: time.i, j: time.j, sense: null, time, words: '', repaired: false }); }
   for (let i = 0; i < t.length; i++) {
     if (taken[i]) continue;
     // "dinner, bed 10 45"
-    if (/^(bed|lit)$/.test(w[i]!) && inTime[i + 1] && (i === 0 || /^([.,;-]|then|and|puis|et)$/.test(w[i - 1]!))) { add(i, { words: [w[i]!], sense: { k: 'tag', t: 'bed' } }); continue; }
+    if (/^(bed|lit)$/.test(w[i]!) && inTime[i + 1] && !/^(my|the|in|made|on|to|of|a|his|her|their|new|from|mon|ton|du|de|au|un|le|ce|dans|en)$/.test(w[i - 1] ?? '')) { add(i, { words: [w[i]!], sense: { k: 'tag', t: 'bed' } }); continue; }
     for (let n = 0; ; n++) {
       const e = match(lexicon.index, w, i, n);
       if (!e) break;
@@ -187,7 +193,7 @@ export function read(text: string, context: ReadingContext): Reading {
   const joins = (g: Group, a: Atom, l: Link, timeBetween: boolean, prep: string, nextIsTime: boolean): boolean => {
     const s = a.sense, f = fieldsOf(g), far = Math.max(0, a.i - g.j - inTime.slice(Math.max(0, g.j), a.i).filter(Boolean).length);
     if (a.fact) {
-      if (a.fact.f === 'grade') return !g.facts.some((x) => x.f === 'grade') && !timeBetween && !g.times.length && f.subject && !f.has('work', 'homework') && !f.act && far <= 3 && (l === 'none' || l === 'verb' || (l === 'comma' && f.has('got', 'exam')));
+      if (a.fact.f === 'grade') return !g.facts.some((x) => x.f === 'grade') && !timeBetween && !g.times.length && f.subject && !f.has('work', 'homework') && (!f.act || f.act.a === 'business') && far <= 3 && (l === 'none' || l === 'verb' || (l === 'comma' && f.has('got', 'exam')));
       if (a.fact.f === 'money') return !timeBetween && f.business && !g.facts.some((x) => x.f === 'money') && !f.has('work') && !g.times.length && far <= 5 && ['none', 'verb', 'comma'].includes(l);
       if (a.fact.f === 'cards' || a.fact.f === 'percent') return f.has('cards', 'work') && l !== 'stop' && l !== 'then';
       return (f.act?.a === 'sport' || f.muscle) && !['stop', 'then'].includes(l) && far <= 8;
@@ -204,6 +210,8 @@ export function read(text: string, context: ReadingContext): Reading {
     // "revised on the bus": where, not what.
     if (s.k === 'act' && s.a === 'transport' && /^(on|in|dans) /.test(a.words) && l === 'none' && far <= 2) return true;
     if (f.act?.id === 'chores:helping' && ['none', 'verb', 'and'].includes(l) && far <= 5 && (s.k === 'subject' || s.k === 'concept' || isTag(s, 'homework', 'work', 'exam', 'cards'))) return true;
+    if (s.k === 'subject' && l === 'none' && far === 0 && !g.times.length && g.senses.some((x) => x.k === 'subject' && x.s === s.s)) return true;
+    if (f.act?.id === 'business:business' && s.k === 'subject' && /^(d|de|of|in|en)$/.test(prep) && far <= 1) return true;
     if (['stop', 'then', 'but', 'me'].includes(l) || far > (s.k === 'act' && s.id === 'business:business' ? 14 : 5)) return false;
     // "bike cleaning from 5 to 6, my project": only repeats what it was.
     if ((l === 'comma' || l === 'none') && s.k === 'act' && s.id === 'business:business' && f.business && !nextIsTime) return true;
@@ -319,6 +327,8 @@ export function read(text: string, context: ReadingContext): Reading {
         case 'fix': fixAt = a.j; fixSoft = false; link = stronger(link, 'verb'); break;
         case 'softfix': fixAt = a.j; fixSoft = true; break;
         case 'person':
+          // "had a coffee with Zoe"
+          if (/^(with|avec)$/.test(w[a.i - 1] ?? '') && last?.tags.has('soft') && a.i - last.j <= 2) { last.tags.add('company'); break; }
           if (acts(t, a.i, a.j, next)) {
             set('other'); brief = false;
             { const m = [...Array(9).keys()].map((x) => a.j + x).find((x) => /^(was|were|is|kept|etait|jouait|scrollait|buvait|had|drank|played)$/.test(w[x] ?? '')); if (m !== undefined && m > a.j && !w.slice(a.j, m).some((x) => /^([.,;!?]|i|j|je)$/.test(x))) { scope.other.at = m; for (let x = atoms.length - 1; x > n; x--) if (atoms[x]!.j <= m && !atoms[x]!.time) atoms.splice(x, 1); } }
@@ -328,6 +338,12 @@ export function read(text: string, context: ReadingContext): Reading {
           break;
         case 'notme': if (last) last.other = true; break;
         case 'twice': if (last && clauseHasGroup) last.count = 2; break;
+        case 'only': {
+          // "planned 2h of maths but only did 45 min": it was done after all, for 45 min.
+          let m = n + 1; while (isTag(atoms[m]?.sense, 'verb', 'me', 'neg')) m++;
+          if (atoms[m]?.time?.minutes !== undefined && !isAct(atoms[m + 1]?.i !== undefined && atoms[m + 1]!.i <= atoms[m]!.j + 1 ? atoms[m + 1] : undefined) && !atoms[m]!.time!.leansRight && last && (last.intent || last.neg)) { last.intent = last.neg = last.future = false; last.only = a.j; }
+          clear(false, 'other', 'about'); break;
+        }
         case 'consume': consume = a.j; loose = [...loose, 'consume']; break;
         case 'earn': case 'spend': case 'invest': case 'got': case 'post': case 'weigh':
           if (last && ['none', 'verb'].includes(link) && last.facts.some((x) => x.f === 'money') && last.j >= a.i - 3 && !['earn', 'spend', 'invest', 'got'].some((x) => last!.tags.has(x as Tag)) && next?.fact?.f !== 'money') last.tags.add(s.t); else loose = [...loose, s.t];
@@ -419,6 +435,7 @@ export function read(text: string, context: ReadingContext): Reading {
   }
   fixTimes(t, w, times, atoms);
   const lonelyTimes = attach(times, groups, atoms, w);
+  for (const g of groups) if (g.only !== undefined && g.times.some((x) => x.i >= g.only!)) g.times = g.times.filter((x) => x.i >= g.only!);
   weigh(t, w, groups, atoms, inTime);
   const leftovers = findLeftovers(t, w, taken, groups);
   const plain = ` ${w.join(' ')} `;
@@ -493,7 +510,7 @@ function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: reado
 }
 
 /** Words that may stand next to a bad habit without making it uncertain. Any other word there = Zeus asks. */
-const HARMLESS = new Set(`i j je we on nous me m myself my mes mon ma the a an un une le la les l des du de d of in at to et and with avec for pour from during pendant about around like genre environ again encore still toujours just juste only seulement also aussi even meme well bah bref anyway honestly franchement so du coup then puis apres after before avant until jusqu while then later plus tard too trop much beaucoup many lots lot of some few quelques petit petite little bit peu big gros grosse long longtemps whole entire all tout toute day night evening morning afternoon matin soir aprem journee soiree nuit bed lit bedroom chambre room home maison house place chez sofa couch canape bus train metro outside dehors alone seul seule tired fatigue bored ennui stupid bad mal really vraiment very tres kinda sort kind probably finally enfin instead ended up fini par time temps hours hour heures heure minutes min evening straight non stop today aujourd hui hui now maintenant this ce cette that ca it c is was were been be am ai a etais suis had did do have went got spent wasted passe perdu fait faire eu y en est sur online ligne friends friend potes pote amis ami boys guys mates people party soiree bar pub dinner lunch diner dejeuner late tard early not sleeping because parce que car cause when quand as than total each session games game partie parties match rounds rank ranked two three four five six deux trois quatre cinq six dix ten one first last dernier derniere sadly malheureusement unfortunately sorry oops shame honte craqué craque cracked colleagues collegues colleague collegue slipped weak faible couldn t stop help could pas arreter non euh um uh ok okay oh yeah ouais yes oui bon ben voila quoi though quand meme lol mdr haha honnetement clairement litteralement literally basically actually`.split(/\s+/));
+const HARMLESS = new Set(`i j je we on nous me m myself my mes mon ma the a an un une le la les l des du de d of in at to et and with avec for pour from during pendant about around like genre environ max maximum minimum again encore still toujours just juste only seulement also aussi even meme well bah bref anyway honestly franchement so du coup then puis apres after before avant until jusqu while then later plus tard too trop much beaucoup many lots lot of some few quelques petit petite little bit peu big gros grosse long longtemps whole entire all tout toute day night evening morning afternoon matin soir aprem journee soiree nuit bed lit bedroom chambre room home maison house place chez sofa couch canape bus train metro outside dehors alone seul seule tired fatigue bored ennui stupid bad mal really vraiment very tres kinda sort kind probably finally enfin instead ended up fini par time temps hours hour heures heure minutes min evening straight non stop today aujourd hui hui now maintenant this ce cette that ca it c is was were been be am ai a etais suis had did do have went got spent wasted passe perdu fait faire eu y en est sur online ligne friends friend potes pote amis ami boys guys mates people party soiree bar pub dinner lunch diner dejeuner late tard early not sleeping because parce que car cause when quand as than total each session games game partie parties match rounds rank ranked two three four five six deux trois quatre cinq six dix ten one first last dernier derniere sadly malheureusement unfortunately sorry oops shame honte craqué craque cracked colleagues collegues colleague collegue slipped weak faible couldn t stop help could pas arreter non euh um uh ok okay oh yeah ouais yes oui bon ben voila quoi though quand meme lol mdr haha honnetement clairement litteralement literally basically actually`.split(/\s+/));
 /** Words that change what "beer" or "tiktok" means. */
 const SUSPECT = new Set('essay article addiction effect effects effets danger dangers project projet expose exam alarm ring rang texted message messaged messages sent bought buy buying sold sell selling achete acheter vendu vendre coded programmed code developed bottle bouteille bottles gift cadeau present advert advertising ad ads pub blocked banned ban deleted uninstalled account compte tournament tournoi movie film song chanson book livre video called appele dreamt dreamed reve if si would less moins trying essaie quit limit limite instead without sans hate hates smell smelled served sales shop store brand company class lesson homework'.split(' '));
 /** A bad habit counts only if the words really say that I did it. Otherwise it becomes a question. */

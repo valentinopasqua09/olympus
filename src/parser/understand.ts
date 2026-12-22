@@ -7,7 +7,7 @@ import type { DayText, NotDone, Question, ReadBlock, ReadingContext, Span, Under
 
 interface Item extends Draft {
   subject: Subject | null; concepts: string[]; sport: string | null; business: string | null; part: Part | null; action: string; details: Record<string, string>;
-  sure: number; group: Group; text: number; slip: string | null; /** A bad habit Zeus is not sure about. */ asks?: string; count: number; what: boolean; vagueSubject: boolean;
+  sure: number; group: Group; text: number; slip: string | null; /** A bad habit Zeus is not sure about. */ asks?: string; count: number; /** Came from a list of classes. */ listed?: boolean; what: boolean; vagueSubject: boolean;
 }
 type Act = Extract<Sense, { k: 'act' }>;
 const PRODUCTIVE = new Set<Activity>(['study', 'anki', 'sport', 'business']);
@@ -137,7 +137,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         if (!real(g)) return;
         const near = reading.groups[k - 1], b = g.senses.find((x) => x.k === 'business'), nearBusiness = near?.senses.find((x) => x.k === 'business');
         const business = b?.k === 'business' ? b.id : nearBusiness?.k === 'business' && near!.j >= g.i - 4 ? nearBusiness.id : null;
-        const type = has('invest') ? 'investment' as const : has('spend') ? 'cost' as const : has('earn', 'got') ? 'revenue' as const : reading.tokens[g.i - 1]?.w === 'sent' ? 'cost' as const : null;
+        const type = has('invest') ? 'investment' as const : has('spend') ? 'cost' as const : has('earn', 'got') || g.senses.some((x) => x.k === 'part' && x.part === 'selling') ? 'revenue' as const : reading.tokens[g.i - 1]?.w === 'sent' ? 'cost' as const : null;
         if (type) for (const m of money) out.money.push({ type, cents: m.cents, business }); else out.unknown.push({ quote: quote(g.from, g.to), span });
         return;
       }
@@ -174,6 +174,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       }
       if (has('alcohol', 'glass', 'drank', 'drunk')) {
         const free = g.words.some((x) => /sans alcool|alcohol free|non alcoholic/.test(x));
+        if (has('soft') && !has('alcohol') && has('company') && real(g)) { items.push({ ...start, activity: 'social', title: 'friends' }); return; }
         if (free || (has('soft') && !has('alcohol')) || (!has('alcohol', 'drunk', 'drank') && !has('consume') && g.count === 0)) return;
         if (g.neg || g.intent || g.almost || g.skip || g.avoided || g.future || g.day !== 'today' || g.about) return;
         const other = reading.tokens.slice(Math.max(0, g.i - 6), g.i).some((t) => /^(m|me|moi)$/.test(t.w));
@@ -199,6 +200,10 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         return;
       }
       if (item.slip && item.sure < 0.6) { if ((g.tags.has('earn') || g.tags.has('spend')) && !g.tags.has('play')) return; item.asks = item.slip; item.slip = null; items.push(item); return; }
+      // "two classes, physics at 8 and maths at 10", "class from 1 to 5, amphi de maths"
+      const lastItem = items.at(-1);
+      if (item.activity === 'study' && !g.tags.has('work') && !g.tags.has('homework') && ['comma', 'and'].includes(g.link) && item.times.some((t) => t.from) && lastItem?.activity === 'class' && lastItem.text === n && !lastItem.times.some((t) => t.from && t.to) && (lastItem.subject === null ? !lastItem.times.length : lastItem.listed)) { item.activity = 'class'; item.listed = true; if (lastItem.subject === null) items.pop(); }
+      if (item.activity === 'class' && item.subject && !item.times.length && g.link === 'comma' && lastItem?.activity === 'class' && lastItem.subject === null && lastItem.times.length && lastItem.text === n) { lastItem.subject = item.subject; lastItem.title = item.title; return; }
       // The same thing told again, in a later text or a few words later: one activity, better known.
       const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length : x === items.at(-1) && ((x.activity === 'sport' && !x.times.length !== !item.times.length) || (x.activity === 'rest' && !(x.times.length && item.times.length)))));
       if (twin >= 0) {

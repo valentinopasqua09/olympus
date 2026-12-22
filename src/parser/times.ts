@@ -180,7 +180,7 @@ function length(t: readonly Token[], i: number): { minutes: number; j: number; v
   return null;
 }
 
-const MOMENTS: Record<string, Moment> = { lunch: 'lunch', lunchtime: 'lunch', dejeuner: 'lunch', dinner: 'dinner', diner: 'dinner', supper: 'dinner', souper: 'dinner', breakfast: 'breakfast', class: 'class', classes: 'class', school: 'class', cours: 'class', lycee: 'class', lectures: 'class', lesson: 'class', lecture: 'class', lessons: 'class', bed: 'bed', bedtime: 'bed', sleep: 'bed', sleeping: 'bed', dormir: 'bed', coucher: 'bed', waking: 'wake', reveil: 'wake' };
+const MOMENTS: Record<string, Moment> = { manger: 'lunch', eating: 'lunch', lunch: 'lunch', lunchtime: 'lunch', dejeuner: 'lunch', dinner: 'dinner', diner: 'dinner', supper: 'dinner', souper: 'dinner', breakfast: 'breakfast', class: 'class', classes: 'class', school: 'class', cours: 'class', lycee: 'class', lectures: 'class', lesson: 'class', lecture: 'class', lessons: 'class', bed: 'bed', bedtime: 'bed', sleep: 'bed', sleeping: 'bed', dormir: 'bed', coucher: 'bed', waking: 'wake', reveil: 'wake' };
 function moment(t: readonly Token[], i: number): { m: Moment; j: number } | null {
   let k = i;
   while (eq(t[k], 'the', 'le', 'la', 'les', 'my', 'mon', 'mes', 'going', 'to', 'me', 'l', 'de', 'd')) k++;
@@ -276,7 +276,11 @@ function timeAt(t: readonly Token[], i: number): Time | null {
   const isRange = whole && eq(after, '-', 'to') && (() => { const b = clock(t, soon.j + 1, true), end = b ? (b.clock[0]![0] / 60) % 24 : 0; return b !== null && (!b.unmarked || end > soon.n % 12 || (soon.n >= 6 && eq(after, 'to') && end !== soon.n)); })();
   // "bed 10 45", "up 7"
   const body = whole && /^(bed|couche|couchee|leve|levee|lever|reveil|reveille|reveillee|up|wake|woke|dodo|lit|coucher)$/.test(t[i - 1]?.w ?? '') && (after === undefined || after.kind !== 'word' || (clock(t, k, true)?.j ?? 0) > soon.j);
-  const a = clock(t, k, prep !== '' || loose || isRange || body);
+  // "dinner 7 30", "it's 6 now"
+  const spaced = whole && soon.n >= 5 && after?.kind === 'number' && /^[1-5][05]$/.test(after.w) && !NOT_CLOCK.has(t[soon.j + 1]?.w ?? '') && t[i - 1]?.kind === 'word' && !eq(t[soon.j + 1], ':', '€', '%', '/');
+  const ish = whole && (eq(after, 'ish') || spaced || (eq(t[i - 1], 's', 'est') && eq(after, 'now', 'maintenant')));
+  const a = clock(t, k, prep !== '' || loose || isRange || body || ish);
+  if (a && eq(t[a.j], 'ish')) { vague = true; a.j++; }
   if (a) {
     // A range?
     let j = a.j;
@@ -292,6 +296,11 @@ function timeAt(t: readonly Token[], i: number): Time | null {
         const both = a.clock.length > 1 && b.clock.length === 1 && b.clock[0]![0] >= 720 && a.clock[1]![0] < b.clock[0]![0] ? PM_ALL(a.clock) : a.clock;
         return { i, j: b.j, from: both, to: b.clock, ...(vague ? { vague: true } : {}) };
       }
+    }
+    // "physique 10h 12h", "muscu 17h 18h30": two hours in a row are a start and an end.
+    if (!a.unmarked && !/^(leve|levee|reveil|reveille|reveillee|debout|up|woke|couche|couchee|bed)$/.test(t[i - 1]?.w ?? '') && t[a.j]?.kind === 'number') {
+      const b = clock(t, a.j, false), first = a.clock[0]![0], second = b?.clock.find(([m]) => m > first)?.[0];
+      if (b && !b.unmarked && (eq(t[a.j + 1], 'h', ':', 'am', 'pm')) && second !== undefined && second - first <= 600 && second - first >= 10 && (first >= 360 || a.amb === undefined)) return { i, j: b.j, from: a.clock, to: b.clock, ...(vague ? { vague: true } : {}) };
     }
     // "2h" alone is a length, "at 2h" is a time.
     const say = length(t, k);
