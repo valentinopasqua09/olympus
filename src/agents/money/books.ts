@@ -55,13 +55,15 @@ const key = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').to
 export function doubts(world: World): Doubt[] {
   const out: Doubt[] = [], add = (code: string, k: string, text: string) => void out.push({ code, key: k, text }), all = world.all('business'), by = new Map(all.map((b) => [b.key, b])), entries = world.all('moneyEntry');
   const seen = new Map<string, string>(), amounts = entries.map((e) => e.cents).filter((c) => c > 0).sort((a, b) => a - b), middle = amounts[amounts.length >> 1] ?? 0;
+  // The same amount on three other days is a price: two sales the same day are normal.
+  const days = new Map<string, Set<Day>>(), priceOf = (e: (typeof entries)[number]) => `${e.type}/${e.cents}/${e.business}`; for (const e of entries) (days.get(priceOf(e)) ?? days.set(priceOf(e), new Set()).get(priceOf(e))!).add(e.day);
   for (const e of entries) {
     const b = e.business ? by.get(e.business) : null, name = b?.title ?? 'no business', what = `${euros(e.cents)} (${name})`, same = `${e.day}/${e.type}/${e.cents}/${e.business}/${key(e.note)}`;
     if (e.cents === 0) add('zero', e.key, `An entry of €0 for ${name}. What was the amount?`);
     if (e.day > world.today) add('future', e.key, `${what} is dated in the future. Is the date right?`);
     if (e.day < addDays(world.today, -3650)) add('too-old', e.key, `${what} is more than 10 years old. Is the date right?`);
     if (e.business && !b) add('unknown-business', e.key, `${euros(e.cents)} belongs to a business that does not exist any more. Which one?`);
-    if (seen.has(same)) add('twice', e.key, `${what} is written twice on the same day. Two sales, or a double?`); else seen.set(same, e.key);
+    if (seen.has(same) && days.get(priceOf(e))!.size <= 3) add('twice', e.key, `${what} is written twice on the same day. Two sales, or a double?`); else seen.set(same, e.key);
     if (amounts.length >= 6 && middle > 0 && e.cents >= 80 * middle && e.cents >= 50_000) add('huge', e.key, `${what} is very different from your usual amounts. Cents or euros?`);
     const note = key(e.note);
     if (e.type === 'revenue' && /\b(refund|rembours\w*|spent|bought|paid for|achat|depense|bill|facture payee)\b/.test(note)) add('cost-as-revenue', e.key, `"${e.note}" looks like a cost, but it is written as a gain.`);

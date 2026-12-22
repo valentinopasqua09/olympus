@@ -83,6 +83,7 @@ const BUGS: Bug[] = [
   ['orders that contradict each other', COND, 'if (!against && !same) kept.push(c);', 'if (!same) kept.push(c);', ZEUS],
   ['appointments forgotten in the plan', PLAN, "for (const e of world.all('fixedEvent')) if (e.day === day)", "for (const e of world.all('fixedEvent')) if (e.day === 'never')", ZEUS],
   ['all done, says Zeus, when something was not', REPORT, " && !g.steps.some((s) => s.kind !== 'habit' && s.points < -0.4)", '', ZEUS],
+  ['my usual price looks like a mistake', 'src/agents/money/books.ts', ' && days.get(priceOf(e))!.size <= 3', '', BOOKS],
   ['the list never gets shorter', 'src/agents/zeus/habits.ts', 'clamp(Math.round(PACE.few + PACE.more * done), 3, 7)', '7', ZEUS],
   ['the month says all is well with low grades', REPORT, 'average < 10 || ', 'average < -1 || ', ZEUS],
   ['a second training the same day', PLAN, "if (before.some((b) => b.activity === 'sport'))", 'if (false)', ZEUS],

@@ -48,6 +48,10 @@ describe('books', () => {
     expect(expected.length).toBe(20);
     for (const x of found) expect(x.text).not.toMatch(/undefined|NaN|null/);
   });
+  it('two sales at my usual price the same day are not a mistake', () => {
+    const books = (others: number) => { const d = new Desk().put('business', 'shop', { title: 'Stickers', type: 'product', status: 'active' }); for (let i = 1; i <= others; i++) d.put('moneyEntry', `o${i}`, { type: 'revenue', cents: 800, business: 'shop', day: ago(10 + i), note: '' }); for (const k of ['a', 'b']) d.put('moneyEntry', k, { type: 'revenue', cents: 800, business: 'shop', day: ago(2), note: '' }); return doubts(d.world()).filter((x) => x.code === 'twice').length; };
+    expect(books(0)).toBe(1); expect(books(3)).toBe(0);
+  });
   it('clean books bring no question', () => {
     const d = new Desk().me().put('business', 'a', { title: 'Tutoring', type: 'service', status: 'active', budget: 10_000 });
     for (let i = 0; i < 6; i++) { d.block(ago(3 + i * 7), 'business', 600, { business: 'a' }); d.put('moneyEntry', `r${i}`, { business: 'a', type: 'revenue', cents: 2000 + i, day: ago(3 + i * 7), note: 'Lesson' }); }
