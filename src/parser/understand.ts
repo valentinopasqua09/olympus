@@ -39,7 +39,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   if (has('alcohol', 'glass', 'drank', 'drunk')) return null; // counted apart
 
   // Going to a class of something is that thing, except for school subjects.
-  if (act && !(act.a === 'business' && subject && !business) && !(act.a === 'scrolling' && has('post') && (business || part || context.businesses.length === 1))) {
+  if (act && !(act.a === 'business' && subject && !business) && !(act.a === 'scrolling' && has('post') && (business || part || nearBusiness || context.businesses.length === 1))) {
     if (act.a === 'sport' && has('watch')) return make('hobby', 'watching');
     if (act.a === 'sport' || (muscles.length || lifts.length) && act.sport === 'gym') return sportOf(act);
     if (act.learned) return make(act.a, act.title, { subject: act.subject ?? null, sport: act.sport ?? null, ...(SLIP_ACTS.has(act.a) ? { slip: act.a } : {}) });
@@ -48,7 +48,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     if (subject && (has('watch') || act.id === 'scrolling:youtube')) return study();
     if (SLIP_ACTS.has(act.a)) return has('watch') && act.a === 'video-games' ? make('hobby', 'watching') : make(act.a, act.title, { slip: act.a, ...(act.doubt ? { sure: 0.4 } : {}) });
     if (act.a === 'meal' && has('company')) return make('social', 'friends');
-    if (/^(bus|train|metro|tram|rer)$/.test(g.key) && !timed) return null;
+    if ((/^(bus|train|metro|tram|rer)$/.test(g.key) || (act.id === 'rest:break' && !g.times.some((x) => x.from || x.to))) && (!timed || act.id === 'rest:break')) return null;
     return make(act.a, act.title);
   }
   if ((muscles.length || lifts.length || g.facts.some((f) => f.f === 'km' && f.km >= 1)) && !subject) {

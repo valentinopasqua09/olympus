@@ -1,0 +1,27 @@
+# Twelfth batch: dictated style again. Answers written before the parser saw them (first score 16/25, line by line 0.897).
+# Aligned afterwards: a morning at the hospital is a chore, even with my grandmother.
+woke up at 9 because I went to bed late did my chemistry homework until 11 then shower lunch and gym chest and triceps from 2 to 3 30 => wake 9:00; study:chemistry -11:00; meal; sport:gym 14:00-15:30
+today I had 4 hours of class then I did physics from 3 to 5 and I went climbing at 6 for two hours => class 240m; study:physics 15:00-17:00; sport:climbing 18:00-20:00
+I got distracted by youtube for 30 minutes but then I finished my maths exercises from 6 to 7 15 => scrolling? 30m; study:maths 18:00-19:15
+I got up at 6 30 went for a run came back at 7 15 and studied until 9 => wake 6:30; sport:running; study -9:00
+revised for my physics test for 3 hours didn't scroll once and went to bed at 10 => study:physics 180m; bed 22:00
+my dad woke me up at 7 we went fishing until noon then I did an hour of cs => wake 7:00; hobby -12:00; study:cs 60m
+I spent all afternoon on my sticker business I made 3 designs and I posted one on instagram then dinner with the family and bed at 11 => business:stickers; family; bed 23:00
+I wanted to go to bed at 10 but I watched a series and slept at midnight => hobby; bed 24:00
+I had a double maths lecture from 8 to 12 lunch with friends then chemistry lab from 2 to 5 and I was dead so I took a nap => class:maths 8:00-12:00; social; class:chemistry 14:00-17:00; nap
+I woke up at 7 but only got up at 7 45 did 20 min of stretching then maths maths maths until lunch => wake 7:45; sport:stretching 20m; study:maths
+spent the morning at the hospital with my grandma then studied chemistry 2 to 4 30 and cooked dinner => chores; study:chemistry 14:00-16:30; chores
+I went to the cinema with my girlfriend at 8 then we had one glass of wine each and I was in bed at 1 => hobby 20:00; !alcohol; drinks 1; bed 25:00
+didn't do anything in maths today just 30 minutes of physics and then I gamed for three hours with the boys => study:physics 30m; video-games 180m
+je me suis levé à 6h je suis allé nager 1h puis cours de 9h à 12h l'après midi j'ai révisé la physique 2h et le soir j'ai regardé un film => wake 6:00; sport:swimming 60m; class 9:00-12:00; study:physics 120m; hobby
+aujourd'hui grosse journée 3h de maths 2h de physique 1h30 de chimie et 45 minutes de course à pied couché à 22h => study:maths 180m; study:physics 120m; study:chemistry 90m; sport:running 45m; bed 22:00
+j'ai séché le sport mais j'ai révisé l'info pendant 1h15 et j'ai aidé mon frère à faire ses devoirs => not sport; study:cs 75m; chores
+debout à 9h30 j'ai rien fait jusqu'à midi puis j'ai mangé et j'ai joué aux jeux vidéo de 14h à 18h je suis dégoûté => wake 9:30; rest -12:00; meal; video-games 14:00-18:00
+j'ai fait mes maths dans le train pendant 1h et j'ai dormi une fois rentré à la maison de 18h à 19h => study:maths 60m; nap 18:00-19:00
+on est sortis avec les potes on a bu des bières jusqu'à 2h du mat j'en ai bu 3 et je me suis couché à 3h => social; !alcohol; drinks 3; bed 27:00
+ce matin foot de 10h à 11h30 après j'ai déjeuné et j'ai travaillé la chimie de 14h à 15h30 puis scroll scroll scroll jusqu'à 17h => sport:football 10:00-11:30; meal; study:chemistry 14:00-15:30; scrolling -17:00
+levée 7h20 j'ai pris le bus cours de 8h30 à 11h30 puis j'ai bossé à la bibli jusqu'à 16h sur ma physique => wake 7:20; transport; class 8:30-11:30; study:physics -16:00
+j'ai commencé les maths à 9h j'ai fini à 11h ensuite pause jusqu'à 11h30 et physique jusqu'à 13h => study:maths 9:00-11:00; rest -11:30; study:physics -13:00
+bon j'avoue j'ai passé 2h sur tiktok ce matin mais après j'ai fait 1h d'anki et 2h de maths => scrolling 120m; anki 60m; study:maths 120m
+je suis malade j'ai dormi toute la journée et bu du thé => sick; rest
+j'ai eu mon exam de physique ce matin à 8h ça a duré 3h et cet aprem j'ai rien fait à part 30 min de piano => exam:physics 8:00-11:00; rest; hobby 30m
