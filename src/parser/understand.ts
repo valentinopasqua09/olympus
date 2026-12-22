@@ -29,7 +29,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   });
   const study = () => {
     const exam = has('exam') ? context.exams.find((e) => !subject || e.subject === subject) : undefined;
-    return make('study', subject ?? 'study', { subject, concepts: concepts.map((c) => c.id), vagueSubject: subject === null, sure: subject ? (has('work', 'homework') || timed ? 1 : 0.7) : 0.6, ...(exam ? {} : {}) });
+    return make('study', subject ?? 'study', { subject, concepts: concepts.flatMap((c) => (c.id ? [c.id] : [])), vagueSubject: subject === null, sure: subject ? (has('work', 'homework') || timed ? 1 : 0.7) : 0.6, ...(exam ? {} : {}) });
   };
   if (g.minor) return null;
   if (g.unknown) return timed ? make('other', '', { what: true, sure: 0.3 }) : null;
@@ -43,7 +43,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     if (act.learned) return make(act.a, act.title, { subject: act.subject ?? null, sport: act.sport ?? null, ...(SLIP_ACTS.has(act.a) ? { slip: act.a } : {}) });
     if (act.a === 'business' || (business && act.a !== 'study')) return businessOf();
     if (has('cards') && act.a === 'hobby') return make('hobby', act.title);
-    if (subject && has('watch')) return study();
+    if (subject && (has('watch') || act.id === 'scrolling:youtube')) return study();
     if (SLIP_ACTS.has(act.a)) return has('watch') && act.a === 'video-games' ? make('hobby', 'watching') : make(act.a, act.title, { slip: act.a, ...(act.doubt ? { sure: 0.4 } : {}) });
     if (act.a === 'meal' && has('company')) return make('social', 'friends');
     if (/^(bus|train|metro|tram|rer)$/.test(g.key) && !timed) return null;
@@ -64,6 +64,9 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     const known = today?.start != null ? { start: today.start, end: today.start + 120 } : undefined;
     return make('exam', subject ?? today?.subject ?? 'exam', { subject: subject ?? today?.subject ?? null, ...(known ? { known } : {}) });
   }
+  // "home from school", "before class": only a landmark. "behind in physics": only a mention.
+  if (/^(from|before|after|avant|apres|depuis)$/.test(g.prep) && has('class') && !timed && !subject) return null;
+  if (subject && !timed && !has('work', 'homework', 'class', 'cards', 'exam') && /^(in|en|at|about|of|than|que|like|love|hate|aime|deteste|adore|behind)$/.test(g.prep)) return null;
   if (has('class')) {
     if (has('work', 'homework') && subject) return study();
     const mine = subject ? context.classes.filter((c) => c.subject === subject) : context.classes;
@@ -132,6 +135,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
 
       // --- facts that are not activities ---
       const grade = g.facts.find((f) => f.f === 'grade'), money = g.facts.filter((f) => f.f === 'money');
+      if (grade && real(g) && g.tags.has('exam') && g.times.some((t) => t.from)) { const known = g.senses.find((x) => x.k === 'subject'); if (known?.k === 'subject') items.push({ ...start, activity: 'exam', title: known.s, subject: known.s }); }
       if (grade && real(g)) { const s = g.senses.find((x) => x.k === 'subject' || x.k === 'concept'); if (s?.k === 'subject' || s?.k === 'concept') { out.grades = [...out.grades.filter((x) => x.subject !== s.s || !correction), { subject: s.s, value: grade.value }]; } else out.unknown.push({ quote: quote(g.from, g.to), span }); return; }
       if (money.length) {
         if (!real(g)) return;
@@ -170,7 +174,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         if (!real(g) || !g.times.some((t) => t.from || t.to)) return;
         const nap = has('asleep') && night !== undefined && night > 660 && night < 1230;
         if (nap) items.push({ ...start, activity: 'nap', title: 'nap' });
-        else items.push({ ...start, activity: has('wake') ? 'wake' : 'bed', title: '', times: g.times.map((t) => (t.from ? t : { ...t, from: t.to! })) });
+        else items.push({ ...start, activity: has('wake') ? 'wake' : 'bed', title: '', times: g.times.map((t) => { if (t.from || !t.to) return t; const { to, ...rest } = t; return { ...rest, from: to }; }) });
         return;
       }
       if (has('alcohol', 'glass', 'drank', 'drunk')) {
@@ -197,7 +201,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         // "Actually I didn't go to the gym" takes back what I said before.
         const before = n > 0 || linkedByFix(reading, g) ? items.findLastIndex((x) => same(x as never, wish)) : -1;
         if (before >= 0) items.splice(before, 1);
-        if (!item.slip && !out.notDone.some((x) => same({ ...x, business: null }, { ...wish, business: null }))) out.notDone.push({ ...wish, why });
+        if (!item.slip && !['rest', 'transport', 'meal'].includes(item.activity) && !out.notDone.some((x) => same({ ...x, business: null }, { ...wish, business: null }))) out.notDone.push({ ...wish, why });
         return;
       }
       if (item.slip && item.sure < 0.6) { if ((g.tags.has('earn') || g.tags.has('spend')) && !g.tags.has('play')) return; item.asks = item.slip; item.slip = null; items.push(item); return; }
