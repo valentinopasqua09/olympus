@@ -8,19 +8,18 @@
 - Tools in `.tools/` (Node 24.24.0, gh 2.108.0), test browsers in `.cache/`
 - Encryption and web push: 7 unit tests pass, including the official RFC 8291 example
 - Installable test page: offline and security policy pass in Chromium; WebKit passes except offline reload (not testable there)
-- Robot files written: `.github/workflows/ci.yml`, `nightly.yml` (never run yet)
+- Public repository + Pages online; robot passes (guard, build, Mac + iPhone browser tests, publish). `nightly.yml` never run yet
 - Database and sender written, NEVER RUN: `supabase/`
 
 ## Waiting for the owner
-- Sign in to GitHub (terminal tab) and Supabase (Browser pane)
+- Supabase form is filled (name olympus, Europe, no automatic table access): the owner types the database password and creates it
 
 ## Exact next action
-1. `gh auth status`, then create the public repository `olympus`, push, turn on Pages (source: GitHub Actions)
-2. Supabase: create project `olympus`; the owner types the database password
-3. Run `supabase/migrations/0001_olympus.sql`, deploy `send-push` (JWT check off: it has its own secret)
-4. Set settings `function_url` and `app_url`; set repository variables BACKEND_URL and BACKEND_KEY
-5. Real sync test, then the 2-minute iPhone test, then add the iPhone simulator lane
-6. Prove table access is refused and measure the Supabase pause risk -> gate 1
+1. Work ONLY in the Supabase project named `olympus`; never open the other one
+2. SQL editor: run `supabase/migrations/0001_olympus.sql`; deploy `send-push` (JWT check off: it has its own secret)
+3. Set settings `function_url` and `app_url`; set repository variables BACKEND_URL and BACKEND_KEY; re-run the robot
+4. Prove direct table access is refused; real sync test; then the 2-minute iPhone test
+5. Add the iPhone simulator lane (macOS runner); measure the Supabase pause risk -> gate 1
 
 ## Known bugs / risks
 - Supabase Free pauses after 1 week of inactivity: measure whether the scheduled job prevents it
