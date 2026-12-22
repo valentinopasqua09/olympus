@@ -1,0 +1,40 @@
+name: Test and publish
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: publish, cancel-in-progress: false }
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: scripts/guard.sh
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VITE_BACKEND_URL: ${{ vars.BACKEND_URL }}
+      VITE_BACKEND_KEY: ${{ vars.BACKEND_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run e2e
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+  publish:
+    needs: [guard, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

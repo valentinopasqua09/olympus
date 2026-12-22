@@ -1,0 +1,17 @@
+# GitHub pauses this after 60 days without activity.
+# To restart it: Actions tab > "Night" > "Enable workflow".
+name: Night
+on:
+  schedule: [{ cron: '23 1 * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  night:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
