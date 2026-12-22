@@ -687,6 +687,11 @@ function weigh(t: readonly Token[], w: readonly string[], groups: readonly Group
       if (/^(others?|autres?|they|he|she|everyone|everybody|someone|somebody|people|guys|ils|elles?|il|gens)$/.test(w[x]!) && !/^(with|avec|the|les|des|aux|chez|some|like|for|pour)$/.test(w[x - 1] ?? '')) { g.other = true; break; }
       if (/^(others|autres|people|guys|gens)$/.test(w[x]!) && /^(the|les|des|some)$/.test(w[x - 1] ?? '') && !/^(with|avec|chez|and|et|of|for|pour)$/.test(w[x - 2] ?? '')) { g.other = true; break; }
     }
+    // "scrolled through old family albums": only a feed is a proof.
+    if (g.words.some((x) => /^scroll/.test(x)) && g.words.length === 1 && /^(through|thru|down|up|back|past|dans)$/.test(w[g.j] ?? '')) {
+      const rest = w.slice(g.j + 1, g.j + 7), stop = rest.findIndex((x) => /^([.,;:!?]|and|et|then|puis|but|mais|for|pendant|until|jusqu)$/.test(x)), said = stop < 0 ? rest : rest.slice(0, stop);
+      if (said.some((x) => x.length > 3) && !said.some((x) => /^(feeds?|posts?|videos?|memes?|stories|story|comments?|timeline|phone|tel|telephone|news|fyp|apps?|socials?|media|profiles?|threads?|reels?|shorts|hours?|time)$/.test(x))) g.doubt = true;
+    }
     // "stuck it on my phone"
     if (/^(on|sur)$/.test(w[g.i]!) && /^(it|them|this|that|something|one|ca)$/.test(w[g.i - 1] ?? '')) g.doubt = true;
     // One "shot" can be a ball, a photo or a vaccine. A hangover can come from anything, and tells about yesterday.

@@ -119,3 +119,26 @@ masturbation | masturbated twice
 masturbation | wanked this morning
 masturbation | j'ai fait une branlette sous la douche
 ?masturbation | jerked off instead of sleeping
+# Third exam, 22 more, first sight: 18 seen, 2 asked, 2 missed.
+alcohol | one beer after the match
+?alcohol | drank rosé with my aunt by the pool
+alcohol | j'ai bu trop de punch à la soirée
+alcohol | shared a bottle of prosecco with Lea
+alcohol | on a bu des coups jusqu'à 2h
+alcohol | gin tonics with the girls
+alcohol | had my first pint in months
+scrolling | wasted the morning on my phone
+scrolling | stuck in bed scrolling until 11
+scrolling | j'ai glandé sur tiktok toute l'aprem
+scrolling | lost track of time on instagram
+scrolling | checked insta every ten minutes
+scrolling | 45 min of tiktok before sleeping
+scrolling | je me suis perdu sur les réseaux pendant 1h
+video-games | overwatch with friends until 1
+video-games | played a video game with my sister
+?video-games | j'ai repris minecraft, 2h
+video-games | finished zelda finally, 4 hours
+video-games | petite partie de rocket league
+video-games | sims all evening
+masturbation | masturbated in the morning
+masturbation | je me suis branlé deux fois

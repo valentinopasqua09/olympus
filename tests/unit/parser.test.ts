@@ -48,14 +48,19 @@ describe('traps', () => {
     for (const text of ['spent time on my phone cases thing for an hour', 'spet time on my phone cases thing at 7', 'on my phone cases 1h']) { const u = tell(text, mine); expect(u.slips, text).toEqual({}); expect(u.blocks[0]!.business, text).toBe('b1'); }
     expect(tell('on my phone for 1h', mine).slips).toEqual({ scrolling: 1 });
   });
+  it('the closest word repairs a typing mistake: letters are swapped or forgotten more than replaced', () => {
+    expect(tell("j'ai eu mon contôle de maths").blocks[0]).toMatchObject({ activity: 'exam', subject: 'maths' });
+    expect(tell('un peu de lectuer de 9h à 10h').blocks[0]).toMatchObject({ activity: 'hobby', start: 540, end: 600 });
+    expect(tell('chez mes gradns-parents de 14h à 15h').blocks[0]).toMatchObject({ activity: 'family' });
+  });
   it('a second time is not one more bad habit when it is about something else', () => {
-    for (const text of ['played on the ps5 between 11:20 and noon, et chez mes gradns-parents midi-15h15', "j'ai traîné sur mon téléphone de 16h à 16h30, puis blorbu 18 heures-19h30", 'insta 10h-11h, un peu de lectuer 9h-10h']) expect(Object.values(tell(text).slips), text).toEqual([1]);
+    for (const text of ['played on the ps5 between 11:20 and noon, et chez mes gradns-parents midi-15h15', "j'ai traîné sur mon téléphone de 16h à 16h30, puis blorbu 18 heures-19h30", 'insta 10h-11h, puis un truc à la maison 14h-15h', 'fifa 4-5 et le jardin 18h-19h', 'scrolled from 4 to 5 then some paper stuff from 6 to 7', 'insta 10h-11h, un peu de lectuer 9h-10h']) expect(Object.values(tell(text).slips), text).toEqual([1]);
     expect(tell('scrolled 4 to 5 and again 6 to 7').slips).toEqual({ scrolling: 2 });
   });
   it('the simple ones do not even deserve a question', () => { expect(load('traps').filter((c) => asksSlip(tell(c.text))).map((c) => c.text)).toEqual([]); });
   it('real ones, written as I would write them, are seen', () => {
     const lines = readFileSync('tests/parser/habits.txt', 'utf8').split('\n').filter((x) => x && !x.startsWith('#')).map((x) => x.split(' | ') as [string, string]);
-    expect(lines.length).toBeGreaterThan(110);
+    expect(lines.length).toBeGreaterThan(135);
     for (const [habit, text] of lines) { const u = tell(text), found = Object.keys(u.slips).filter((k) => !k.startsWith('late')); if (habit.startsWith('?')) expect(asksSlip(u) || found.length > 0, text).toBe(true); else expect(found, text).toEqual([habit]); }
   });
   it('and Zeus is not blind: the real ones are found', () => {

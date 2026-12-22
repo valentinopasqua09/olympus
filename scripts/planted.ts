@@ -47,6 +47,9 @@ const BUGS: Bug[] = [
   ['distress not seen', READ, 'const distress = SERIOUS_PHRASES.some(', 'const distress = SERIOUS_PHRASES.slice(0, 3).some(', PARSER],
   ['the wrong word repairs a typing mistake', 'src/parser/text.ts', 'if (c === 1) c = this.#typing(w, t);', '', PARSER],
   ['a second time is one more bad habit', READ, '(!isSlip(g) || w.slice(said.j, time.i).every((x) => LINK_WORDS.test(x)))', 'true', PARSER],
+  ['making is the same as using', READ, 'if (onlyAbout(g, before, w, t, inTime)) g.about = true;', '', PARSER],
+  ['a drunk uncle counts as me', READ, 'function wasDrunk(g: Group, w: readonly string[]): boolean {', 'function wasDrunk(g: Group, w: readonly string[]): boolean {\n  if (g && w) return true;', PARSER],
+  ['others had beers, so did I', READ, '{ g.other = true; break; }', '{ break; }', PARSER],
   ['times one hour late', 'src/parser/place.ts', 'if (said.start !== null) start = said.start; if', 'if (said.start !== null) start = said.start + 60; if', READING],
 ];
 const only = process.argv[2]; // part of a name, to run just that one
