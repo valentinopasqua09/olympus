@@ -23,7 +23,7 @@ export const LINES = {
   'life/none': ['{days} days without fun. Tonight is yours.', 'Nothing for you in {days} days. Take the evening.', '{days} days. Enough. Do something you love.'],
   'life/mood': ['Mood at {mood}. Something you love today.', 'Your mood is {mood} out of 5. Go and breathe.', '{mood} out of 5 these days. See someone, or play.'],
   'life/week': ['Fun this week: {done} of {wanted}.', '{done} of free time so far. You wanted {wanted}.', 'Free time is planned too: {done} done, {wanted} wanted.'],
-  'life/keep': ['{done} of free time this week. Keep an hour for you.', 'An hour that is only yours.', 'Work stops here. The evening is free.'],
+  'life/keep': ['{done} of free time this week. Keep some for you.', 'An hour that is only yours.', 'Work stops here. The evening is free.'],
   'life/start': ['Free time is part of the plan.', 'Something you love, today too.', 'Work, then freedom. Both are planned.'],
   'life/dream': ['{dream}, before {age}: {step}.', 'One step for {dream}: {step}.', '{dream} will not come alone. {step}.'],
   'life/dream-now': ['{dream}: no margin left. {step} now.', 'It is now, or not before {age}: {dream}. {step}.', '{dream}. The time is today: {step}.'],
@@ -56,7 +56,7 @@ export function say(code: string, data: Data, day: Day): string {
   const all: readonly string[] | undefined = LINES[code as Code]; if (!all) return '';
   const line = all[(((daysBetween('2020-01-01', day) + hash(`${code}/${data.subject ?? data.business ?? ''}`)) % all.length) + all.length) % all.length]!;
   const text = line.replace(/\{(\w+)\}/g, (_, k: string) => String(data[k] ?? '')).replace(/\s+([.,:])/g, '$1').replace(/([.:])\s*\1/g, '$1').trim();
-  return text ? text[0]!.toUpperCase() + text.slice(1) : '';
+  return text ? text[0]!.toUpperCase() + text.slice(1).replace(/([.!?] )([a-zà-ÿ])/g, (_, end: string, letter: string) => end + letter.toUpperCase()) : '';
 }
 /** When I write that I am not well at all. No grade, no order. */
 export const CALM = ['That sounds very hard.', 'No grade today. Nothing to prove.', 'Talk to someone you trust, today.', 'You can call 3114 at any hour. It is free, in France, day and night.'] as const;
