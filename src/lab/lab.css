@@ -12,5 +12,5 @@ ul { list-style: none; margin: 0 0 24px; padding: 0; border-radius: 20px; backgr
 .row span { font-size: 15px; color: #b9c4ee; }
 .row i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #8a94c4; }
 .ok i { background: #4be29a; } .bad i { background: #ff6b7d; } .todo i { background: #ffd166; }
-button { width: 100%; min-height: 54px; border: 0; border-radius: 16px; font: 600 17px/1 inherit; font-family: inherit; color: #0b1030; background: #bfe6ff; }
+button { width: 100%; min-height: 54px; border: 0; border-radius: 16px; font: inherit; font-weight: 600; color: #0b1030; background: #bfe6ff; }
 button:disabled { opacity: .5; }

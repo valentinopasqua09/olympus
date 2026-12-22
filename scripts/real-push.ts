@@ -1,0 +1,47 @@
+// One real push, end to end, in the real Chrome with a throwaway profile. Run: node scripts/real-push.ts
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from '@playwright/test';
+
+const url = process.argv[2] ?? 'https://valentinopasqua09.github.io/olympus/';
+const profile = mkdtempSync(join(tmpdir(), 'olympus-push-'));
+const context = await chromium.launchPersistentContext(profile, {
+  channel: 'chrome', headless: false, ignoreDefaultArgs: ['--disable-background-networking'],
+});
+try {
+  await context.grantPermissions(['notifications'], { origin: new URL(url).origin });
+  await context.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q) => (q.includes('standalone') ? { ...real(q), matches: true } as MediaQueryList : real(q));
+  });
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.locator('.row.ok', { hasText: 'Works offline' }).waitFor();
+  await page.getByRole('button', { name: 'Start the test' }).click();
+  await page.locator('.row', { hasText: 'Encrypted sync' }).locator('text=/read back|[A-Z].*\\./').waitFor({ timeout: 30_000 });
+  console.log((await page.locator('ul').innerText()).replace(/\n+/g, ' | '));
+  const start = Date.now();
+  let notes: { title: string; body: string }[] = [];
+  while (!notes.length && Date.now() - start < 170_000) {
+    await page.waitForTimeout(2_000);
+    notes = await page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications())
+      .map((n) => ({ title: n.title, body: n.body })));
+  }
+  console.log('received:', JSON.stringify(notes), `after ${Math.round((Date.now() - start) / 1000)} s`);
+  // Give the temporary space back.
+  const removed = await page.evaluate(() => new Promise((resolve) => {
+    const o = indexedDB.open('olympus-keys');
+    o.onsuccess = () => { const g = o.result.transaction('box').objectStore('box').get('space'); g.onsuccess = () => resolve(g.result && { p_space: g.result.spaceId, p_token: g.result.authToken }); };
+  }));
+  if (removed) {
+    const r = await fetch(`${process.env.VITE_BACKEND_URL}/rest/v1/rpc/delete_space`, {
+      method: 'POST', headers: { apikey: process.env.VITE_BACKEND_KEY!, 'Content-Type': 'application/json' }, body: JSON.stringify(removed),
+    });
+    console.log('space deleted:', r.ok);
+  }
+  if (!notes.some((n) => n.body.includes('I can reach you'))) process.exitCode = 1;
+} finally {
+  await context.close();
+  rmSync(profile, { recursive: true, force: true });
+}
