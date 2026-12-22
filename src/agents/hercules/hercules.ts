@@ -45,7 +45,7 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
   // Pain: the condition forbids muscles; a sport that works them a lot carries their tags.
   const tagsOf = (o: Option) => ['sport', o.sport, ...MUSCLES.filter((m) => (o.muscles[m] ?? 0) >= 0.3).map((m) => `muscle:${m}`), ...(o.effort * o.usual >= 300 ? ['hard'] : [])];
   // This week should not explode compared with a usual one.
-  const room = Math.max(120, 1.35 * body.usualWeek - body.weekLoad), rested = body.lastHard >= 2 || body.readiness >= 55, often = clamp((body.count7 - HERCULES.sessions + 1) / 3);
+  const room = Math.max(120, 1.35 * body.usualWeek - body.weekLoad), rested = (body.lastHard >= 2 || body.readiness >= 55) && body.days6 < 5, often = clamp((body.count7 - HERCULES.sessions + 1) / 3);
   for (const o of options(world).filter((x) => !tooSoon(x, body.fresh)).slice(0, 4)) {
     const most = clamp(room / o.effort, 0, Math.max(o.usual * 1.25, SPORTS[o.sport]!.minutes * 0.8)), ideal = Math.round(Math.min(o.usual * (body.readiness >= 60 ? HERCULES.more : body.readiness >= 45 ? 1 : 0.75), most) / 5) * 5;
     if (ideal < 20 || !rested) continue;

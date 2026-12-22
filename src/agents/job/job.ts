@@ -25,25 +25,28 @@ export const openTasks = (world: World): RowOf<'studyTask'>[] => world.all('stud
 function propose(world: World, conditions: readonly Condition[], _seed: string): Proposal[] {
   const study = studyOf(world), out: Proposal[] = [], tasks = openTasks(world);
   const known: Knowledge = study.past.filter((p) => p.exam.grade !== null).length >= 4 ? 3 : world.last(30).length >= 7 ? 2 : 1;
+  const eve = world.subjects.some((s) => { const e = nextExam(world, s); return e !== undefined && daysBetween(world.today, e.day) === 1; });
   for (const s of world.subjects) {
     const name = SUBJECT_NAME[s], exam = nextExam(world, s), days = exam ? daysBetween(world.today, exam.day) : 99;
     const urgency = JOB.far + (1 - JOB.far) * Math.exp(-Math.max(0, days - 1) / JOB.near);
-    const worth = (minutes: number) => 100 * (1 - Math.exp((-study.gain(s, minutes) * (exam ? urgency : 1)) / JOB.scale));
+    // The eve of an exam belongs to that exam. The other subjects wait.
+    const care = !eve || days === 1 ? 1 : 0.35;
+    const worth = (minutes: number) => care * eveValue(days, minutes,  100 * (1 - Math.exp((-study.gain(s, minutes) * (exam ? urgency : 1)) / JOB.scale)));
     const focus = study.focus(s, 2), f = exam ? study.forecast(exam, 'plan') : null;
     const value = concave(POINTS.map((m) => [m, worth(m)]));
     // The best length: until a quarter brings much less than the first one.
     const first = value[0]![1] / 15, ideal = [...value].reverse().find(([m, v], i, l) => { const before = l[i + 1] ?? [0, 0]; return (v - before[1]) / (m - before[0]) >= 0.45 * first; })?.[0] ?? 45;
     if (first > 0) out.push({
-      id: `job/${s}`, agent: 'job', title: focus.length && !focus[0]!.id.startsWith('all/') ? `${name}: ${focus.map((t) => t.title).join(', ')}` : name, tags: ['study', s, exam ? 'exam' : 'programme'], minutes: { min: 25, ideal: clamp(ideal, 30, 90), max: 120 },
+      id: `job/${s}`, agent: 'job', title: focus.length && !focus[0]!.id.startsWith('all/') ? `${name}: ${focus.map((t) => t.title).join(', ')}` : name, tags: ['study', s, exam ? 'exam' : 'programme'], minutes: { min: eve && days === 1 ? 45 : 25, ideal: eve && days !== 1 ? 30 : clamp(ideal, 45 * Number(eve && days === 1), 90), max: eve && days !== 1 ? 30 : 120 },
       value, energy: HARD[s], confidence: known / 3, ...(exam ? { deadline: exam.day } : {}),
       reason: exam && f ? { code: (study.usual[s] ?? 0) < 4 ? 'job/exam-start' : 'job/exam', data: { subject: name, left: workHours(f.left), days: inDays(days), usual: duration(study.usual[s] ?? 0), grade: grade(f.grade), target: grade(world.target(s).target) } } : { code: (study.usual[s] ?? 0) < 4 ? 'job/again' : 'job/programme', data: { subject: name, usual: duration(study.usual[s] ?? 0) } },
       what: { ...nothing, activity: 'study', subject: s, concepts: focus.map((t) => t.id).filter((id) => !id.startsWith('all/')) },
     });
     const task = tasks.find((t) => t.subject === s && t.due && t.due > world.today), dueIn = task?.due ? daysBetween(world.today, task.due) : 99;
-    if (task && dueIn <= 6) {
-      const minutes = Math.round(left(world, task) / 5) * 5, today = clamp(Math.ceil(minutes / Math.max(1, dueIn - 0) / 5) * 5, 25, 120), top = 38 + 52 * Math.exp(-(dueIn - 1) / 1.6);
+    if (task && dueIn <= 6 && !(eve && days !== 1 && dueIn > 2)) {
+      const minutes = Math.round(left(world, task) / 5) * 5, today = clamp(Math.ceil(minutes / Math.max(1, dueIn - 0) / 5) * 5, 25, 120), wait = eve && dueIn > 1 && days !== 1, top = (38 + 52 * Math.exp(-(dueIn - 1) / 1.6)) * (wait ? 0.4 : 1);
       out.push({
-        id: `job/task/${task.key}`, agent: 'job', title: `${name}: ${task.title}`, tags: ['study', s, 'task'], minutes: { min: Math.min(25, today), ideal: dueIn === 1 ? clamp(minutes, 25, 120) : today, max: clamp(minutes, 25, 150) },
+        id: `job/task/${task.key}`, agent: 'job', title: `${name}: ${task.title}`, tags: ['study', s, 'task'], minutes: { min: Math.min(25, today), ideal: dueIn === 1 ? clamp(minutes, 25, 120) : today, max: wait ? Math.max(30, Math.min(25, today)) : clamp(minutes, 25, 150) },
         value: concave([[Math.min(25, today), top * 0.55], [Math.max(30, clamp(minutes, 26, 150)), top]]), energy: 'medium', confidence: 0.8, deadline: task.due!,
         reason: { code: 'job/task', data: { subject: name, task: task.title, left: duration(minutes), days: inDays(dueIn) } }, what: { ...nothing, activity: 'study', subject: s, concepts: [] },
       });
@@ -58,6 +61,8 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
   }
   return obey(out, conditions, 'job', world.today);
 }
+/** Even when everything is known, the last evening is worth a calm review. */
+const eveValue = (days: number, minutes: number, value: number): number => (days === 1 ? Math.max(value, 62 * (1 - Math.exp(-minutes / 55))) : value);
 /** Makes a list of points concave and never decreasing. */
 export function concave(points: [number, number][]): [number, number][] {
   const out: [number, number][] = [];

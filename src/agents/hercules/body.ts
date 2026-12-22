@@ -32,7 +32,7 @@ export interface BodyState {
   sessions: Session[]; /** Average daily load over 42 and 7 days. */ fitness: number; fatigue: number;
   /** 0-100: ready for something hard? */ readiness: number; /** This week compared with my usual week. 1 = as usual. */ jump: number; weekLoad: number; usualWeek: number;
   /** 0 = destroyed, 1 = fresh. */ fresh: Map12; /** Work of each muscle over 7 days, in hours of hard work. */ week: Map12; /** Hard sets per muscle over 7 days. */ sets: Map12; /** Days since each muscle really worked. */ since: Map12;
-  cardioMinutes: number; count7: number; lastHard: number;
+  cardioMinutes: number; count7: number; lastHard: number; /** Days with real training among the last 6. */ days6: number;
 }
 const RECOVERY_HOURS = 34;
 export function bodyOf(world: World): BodyState {
@@ -63,7 +63,7 @@ export function bodyOf(world: World): BodyState {
     }
     for (const m of MUSCLES) fresh[m] = clamp(1 - fresh[m]);
     const form = fitness > 0 ? (fitness - fatigue) / Math.max(fitness, 60) : 0;
-    return { sessions, fitness, fatigue, readiness: Math.round(100 * clamp(0.68 + 0.55 * form + 0.06 * clamp(sleep - 7.5, -3, 1))), jump: weekLoad / usualWeek, weekLoad, usualWeek, fresh, week, sets, since, cardioMinutes, count7, lastHard };
+    return { sessions, fitness, fatigue, readiness: Math.round(100 * clamp(0.68 + 0.55 * form + 0.06 * clamp(sleep - 7.5, -3, 1))), jump: weekLoad / usualWeek, weekLoad, usualWeek, fresh, week, sets, since, cardioMinutes, count7, lastHard, days6: new Set(sessions.filter((s) => s.load >= 180 && s.day < world.today && daysBetween(s.day, world.today) <= 6).map((s) => s.day)).size };
   });
 }
 

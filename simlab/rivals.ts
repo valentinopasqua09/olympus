@@ -10,7 +10,7 @@ abstract class Rival extends Olympus {
   /** What to do with this much time, most important first. */
   abstract choose(world: World, day: string, minutes: number): Omit<GuidanceItem, 'start'>[];
   override guide(now: number, tz: string, day: string): Guidance {
-    const world = this.world(now, tz, day), plan = this.plan(world, day).fields, blocks = [...plan.blocks].sort((a, b) => a.start - b.start), total = blocks.reduce((s, b) => s + minutesOf(b), 0);
+    const world = this.world(now, tz, day), plan = (world.plans.get(day) ?? this.plan(world, day).fields), blocks = [...plan.blocks].sort((a, b) => a.start - b.start), total = blocks.reduce((s, b) => s + minutesOf(b), 0);
     const items: GuidanceItem[] = []; let i = 0, used = 0;
     // Poured into the hours Zeus would use, one thing after the other.
     for (const x of this.choose(world, day, total)) {

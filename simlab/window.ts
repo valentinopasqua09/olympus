@@ -1,5 +1,6 @@
 // The only opening in the wall. The app gets plain copies of what the person says or types. Never the truth.
 import { addDays, momentOf } from '../src/core/day.ts';
+import { ACTIVITIES } from '../src/core/model/kinds.ts';
 import type { Activity, Subject } from '../src/core/model/kinds.ts';
 import { change, type Change } from '../src/core/model/read.ts';
 import { holidays } from './calendar.ts';
@@ -60,7 +61,8 @@ export const nobody: AppUnderTest = { receive() {}, guide: () => ({ items: [] })
 /** The person checks the timetable and corrects one line that got the wrong name. Most of the time. */
 function correct(said: Said, lines: readonly Line[], rng: Rng): Fix[] {
   const fits = (l: Line, c: Said['claims'][number]) => c.what === l.activity && (!c.subject || c.subject === l.subject) && (!c.sport || !l.sport || c.sport === l.sport);
-  const left = said.claims.filter((c) => c.about === 'today' && c.real), wrong: number[] = [];
+  // The app only offers activities: a wake-up or a bedtime is not one of them.
+  const left = said.claims.filter((c) => c.about === 'today' && c.real && (ACTIVITIES as readonly string[]).includes(c.what)), wrong: number[] = [];
   lines.forEach((l, i) => { const near = left.map((c, k) => ({ k, gap: fits(l, c) ? Math.abs(c.real![0] - l.start) : Infinity })).sort((a, b) => a.gap - b.gap)[0]; if (near && near.gap < Infinity) left.splice(near.k, 1); else wrong.push(i); });
   const c = left[0];
   if (wrong.length !== 1 || left.length !== 1 || !rng.chance(CORRECTS)) return [];

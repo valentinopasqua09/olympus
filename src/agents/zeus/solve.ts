@@ -14,7 +14,7 @@ export interface Problem {
 }
 export type Day = Int8Array;
 /** Tuned on training lives only. */
-export const RULES = { over: 0.9, least: 3, split: 3, run: 90, tired: 0.12, high: 0.5, medium: 0.3, low: 0.12, longest: 90 };
+export const RULES = { over: 0.9, /** Beyond this many minutes too much, it is out of the question. */ slack: 30, wild: 6, things: 7, least: 3, split: 3, run: 90, pause: 120, tired: 0.12, high: 0.5, medium: 0.3, low: 0.12, longest: 90 };
 
 export function valueOf(value: Task['value'], minutes: number): number {
   let m0 = 0, v0 = 0;
@@ -33,7 +33,7 @@ export function worth(p: Problem, day: Day): number {
     const length = (j - i) * step; if (length < t.min || length > Math.max(t.min, RULES.longest)) { if (length < t.min || t.group === null) return -Infinity; }
     minutes[k]! += length; pieces[k]!++;
     // Work without a break gets harder and harder. Easy things are a break.
-    if (t.energy === 'low') run = 0; else { run += length; if (run > RULES.run) total -= RULES.tired * (run - RULES.run); }
+    if (!t.work) run = 0; else { run += length; if (run > Math.max(RULES.pause, length)) return -Infinity; if (run > RULES.run) total -= RULES.tired * (run - RULES.run); }
     i = j;
   }
   const byAgent: Partial<Record<Agent, number>> = {}, groups = new Set<string>();
@@ -47,8 +47,10 @@ export function worth(p: Problem, day: Day): number {
   }
   for (const a in p.most) if ((byAgent[a as Agent] ?? 0) > p.most[a as Agent]!) return -Infinity;
   for (const a in p.least) total -= RULES.least * Math.max(0, p.least[a as Agent]! - (byAgent[a as Agent] ?? 0)) / 10;
-  return total - RULES.over * Math.max(0, work - p.capacity);
+  let things = 0; for (const x of pieces) things += x; if (things > RULES.things) return -Infinity;
+  return total - tooMuch(work - p.capacity);
 }
+const tooMuch = (minutes: number): number => RULES.over * Math.max(0, minutes) + RULES.wild * Math.max(0, minutes - RULES.slack);
 
 interface Piece { task: number; from: number; to: number }
 function piecesOf(p: Problem, day: Day): Piece[] {
@@ -56,7 +58,7 @@ function piecesOf(p: Problem, day: Day): Piece[] {
   for (let i = 0; i < day.length; ) { const k = day[i]!; if (k < 0) { i++; continue; } let j = i + 1; while (j < day.length && day[j] === k && p.slots[j]! - p.slots[j - 1]! === p.step) j++; out.push({ task: k, from: i, to: j }); i = j; }
   return out;
 }
-interface State { score: number; minutes: number[]; fit: number[]; group: number; run: number; work: number; total: number; before: State | null; at: number; task: number; size: number; key: number }
+interface State { score: number; minutes: number[]; fit: number[]; group: number; run: number; work: number; total: number; before: State | null; at: number; task: number; size: number; key: number; things: number }
 /** Sweeps the day from the morning to the evening. At each slot it keeps the best days so far, a few for each amount of time already used. */
 function sweep(p: Problem, width: number): Day {
   const { step, slots, tasks } = p, n = slots.length, names = [...new Set(tasks.map((t) => t.group).filter((g) => g !== null))], groupOf = tasks.map((t) => (t.group === null ? 0 : 1 << names.indexOf(t.group)));
@@ -66,11 +68,12 @@ function sweep(p: Problem, width: number): Day {
   // Two days with the same tasks for the same time: only the better one is worth keeping.
   const mark = tasks.map((_, k) => (Math.imul(k + 1, 2654435761) >>> 0) + 0.5 * k), name = (key: number, run: number) => (run > 45 ? -key - 1 : key);
   const part = (k: number, m: number, fit: number) => { const t = tasks[k]!, care = RULES[t.energy]; return m ? valueOf(t.value, m) * (1 - care + care * (fit / (m / step))) : 0; };
-  layers[0]!.set(0, { score: 0, minutes: tasks.map(() => 0), fit: tasks.map(() => 0), group: 0, run: 0, work: 0, total: 0, before: null, at: -1, task: -1, size: 0, key: 0 });
+  layers[0]!.set(0, { score: 0, minutes: tasks.map(() => 0), fit: tasks.map(() => 0), group: 0, run: 0, work: 0, total: 0, before: null, at: -1, task: -1, size: 0, key: 0, things: 0 });
   for (let i = 0; i < n; i++) {
     const by = new Map<number, State[]>(); for (const s of layers[i]!.values()) { const l = by.get(s.total); if (l) l.push(s); else by.set(s.total, [s]); }
     for (const list of by.values()) for (const s of list.sort((a, b) => b.score - a.score).slice(0, width)) {
-      const same = layers[i + 1]!.get(s.key); if (!same || s.score > same.score) layers[i + 1]!.set(s.key, { score: s.score, minutes: s.minutes, fit: s.fit, group: s.group, run: 0, work: s.work, total: s.total, before: s, at: -1, task: -1, size: 0, key: s.key });
+      const same = layers[i + 1]!.get(s.key); if (!same || s.score > same.score) layers[i + 1]!.set(s.key, { score: s.score, minutes: s.minutes, fit: s.fit, group: s.group, run: 0, work: s.work, total: s.total, before: s, at: -1, task: -1, size: 0, key: s.key, things: s.things });
+      if (s.things >= RULES.things) continue;
       // Tasks start on the hour or the half hour, or right after something.
       if (s.task < 0 && i > 0 && slots[i]! % 30 && slots[i]! - slots[i - 1]! === step) continue;
       for (let k = 0; k < tasks.length; k++) {
@@ -80,11 +83,11 @@ function sweep(p: Problem, width: number): Day {
         for (let size = 1; i + size <= n; size++) {
           const j = i + size - 1, f = t.fit[j]!, length = size * step; if (f <= 0 || (size > 1 && !next(j - 1)) || m + length > t.max || used + length > most[agentOf[k]!]! || (t.group === null && length > Math.max(t.min, RULES.longest))) break;
           fit += f; if (length < t.min) continue;
-          const run = t.energy === 'low' ? 0 : (s.run && slots[i]! - slots[i - 1]! === step ? s.run : 0) + length, work = s.work + (t.work ? length : 0);
-          const score = s.score + part(k, m + length, fit) - old - (m ? RULES.split : 0) - (run ? RULES.tired * (Math.max(0, run - RULES.run)) : 0) - RULES.over * (Math.max(0, work - p.capacity) - Math.max(0, s.work - p.capacity)) + (RULES.least / 10) * (Math.max(0, short - used) - Math.max(0, short - used - length));
+          const run = !t.work ? 0 : (s.run && slots[i]! - slots[i - 1]! === step ? s.run : 0) + length, work = s.work + (t.work ? length : 0); if (run > Math.max(RULES.pause, length)) break;
+          const score = s.score + part(k, m + length, fit) - old - (m ? RULES.split : 0) - (run ? RULES.tired * (Math.max(0, run - RULES.run)) : 0) - (tooMuch(work - p.capacity) - tooMuch(s.work - p.capacity)) + (RULES.least / 10) * (Math.max(0, short - used) - Math.max(0, short - used - length));
           const key = s.key + size * mark[k]!, place = name(key, run), there = layers[i + size]!.get(place); if (there && there.score >= score) continue;
           const minutes = s.minutes.slice(), fits = s.fit.slice(); minutes[k] = m + length; fits[k] = fit;
-          layers[i + size]!.set(place, { score, minutes, fit: fits, group: s.group | groupOf[k]!, run, work, total: s.total + length, before: s, at: i, task: k, size, key });
+          layers[i + size]!.set(place, { score, minutes, fit: fits, group: s.group | groupOf[k]!, run, work, total: s.total + length, before: s, at: i, task: k, size, key, things: s.things + 1 });
         }
       }
     }

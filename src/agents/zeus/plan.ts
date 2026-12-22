@@ -1,8 +1,8 @@
 // The plan of a day: the best use of my real free time, with the proposals of the four agents.
-import type { Day } from '../../core/day.ts';
+import { addDays, type Day } from '../../core/day.ts';
 import type { Agent } from '../../core/model/kinds.ts';
 import type { FieldsOf } from '../../core/model/kinds.ts';
-import { minutesOf, type World } from '../world.ts';
+import { minutesOf, type Plan, type World } from '../world.ts';
 import { clamp } from '../stats.ts';
 import { inForce, valueAt, type AgentMind, type Condition, type Proposal } from '../types.ts';
 import { hercules } from '../hercules/hercules.ts';
@@ -14,6 +14,8 @@ import { bedtime, capacity, focusAt, usualWake, USEFUL } from './habits.ts';
 import { solve, piecesOf, type Problem, type Task } from './solve.ts';
 
 export const MINDS: Record<Agent, AgentMind> = { money, job, hercules, life };
+/** What it is worth to keep my word, for the first thing announced. */
+const PROMISE = 60;
 export const STEP = 15, TRAVEL = 25, MEAL = 45;
 export interface Busy { start: number; end: number; title: string; kind: 'class' | 'exam' | 'event' | 'meal' | 'travel' }
 export type PlannedBlock = FieldsOf<'plan'>['blocks'][number];
@@ -23,7 +25,7 @@ export interface DayPlan { fields: FieldsOf<'plan'>; busy: Busy[]; proposals: Pr
 export function busyOf(world: World, day: Day, done: readonly { start: number; end: number }[] = []): Busy[] {
   const out: Busy[] = [], free = (a: number, b: number) => out.every((x) => b <= x.start || a >= x.end) && done.every((x) => b <= x.start || a >= x.end);
   for (const e of world.exams) if (e.day === day && e.start !== null) out.push({ start: e.start, end: e.start + 120, title: e.title, kind: 'exam' });
-  for (const c of world.classesOn(day)) if (free(c.start, c.end)) out.push({ start: c.start, end: c.end, title: c.title, kind: 'class' });
+  for (const c of world.classesOn(day)) out.push({ start: c.start, end: c.end, title: c.title, kind: 'class' });
   const school = [...out];
   for (const e of world.all('fixedEvent')) if (e.day === day) out.push({ start: e.start, end: Math.max(e.end, e.start + 15), title: e.title, kind: 'event' });
   if (school.length) { const first = Math.min(...school.map((x) => x.start)), last = Math.max(...school.map((x) => x.end)); out.push({ start: first - TRAVEL, end: first, title: 'On the way', kind: 'travel' }, { start: last, end: last + TRAVEL, title: 'On the way', kind: 'travel' }); }
@@ -49,7 +51,7 @@ export function problemOf(world: World, day: Day, busy: readonly Busy[], proposa
     const fit = slots.map((t, i) => {
       if (windows.some((w) => t + STEP > w.params.start! && t < w.params.end!)) return 0;
       if (school[i] && !quiet) return 0; // between two classes: only what fits on a table
-      if (sport) { if (t + STEP > bed - 90 || t < world.me.wake + 30) return 0; const after = Math.min(999, ...meals.filter((m) => m.end <= t).map((m) => t - m.end)); return after < 60 ? 0.35 : t >= 990 && t <= 1200 ? 1 : 0.85; }
+      if (sport) { if (t + STEP > bed - 90 || t < world.me.wake + 30) return 0; const after = Math.min(999, ...meals.filter((m) => m.end <= t).map((m) => t - m.end)); return after < 60 ? 0 : t >= 990 && t <= 1200 ? 1 : 0.85; }
       if (fun) return t >= 1080 ? 1 : t >= 840 ? 0.8 : 0.5; // work first, then freedom without guilt
       if (p.what.rest) return t >= 1080 ? 1 : 0.8;
       if (p.what.activity === 'business' && (t < 540 || t >= 1260)) return 0.3;
@@ -67,15 +69,29 @@ export function problemOf(world: World, day: Day, busy: readonly Busy[], proposa
 }
 
 /** Plans a day. `from`: replan only what is left of it, knowing what is already done. */
-export function planDay(world: World, day: Day, seed: string, options: { from?: number; now?: number } = {}): DayPlan {
+/** What the plan rests on. If it changes during the night, the plan is made again; if not, the evening's word is kept. */
+export function basisOf(world: World, day: Day): string {
+  const soon = addDays(day, 6);
+  return JSON.stringify([conditionsFor(world, day).map((c) => `${c.agent}/${c.kind}/${c.code}`).sort(), busyOf(world, day).map((b) => [b.start, b.end]), world.exams.filter((e) => e.day > day && e.day <= soon).map((e) => e.key), world.all('studyTask').filter((t) => !t.done && t.due && t.due > day && t.due <= soon).map((t) => t.key).sort(), world.businesses.filter((b) => b.status === 'active').map((b) => b.key).sort()]);
+}
+/** The plan of a day that starts: the one I received the evening before, if it still holds. */
+export function morningPlan(world: World, day: Day, seed: string): DayPlan | null {
+  const given = world.plans.get(day);
+  return given && given.basis === hash(basisOf(world, day)) ? null : planDay(world, day, seed, given ? { promised: given } : {});
+}
+const hash = (s: string): string => { let a = 7, b = 11; for (let i = 0; i < s.length; i++) { a = (Math.imul(a, 31) + s.charCodeAt(i)) >>> 0; b = (Math.imul(b, 37) + s.charCodeAt(i)) >>> 0; } return `${a.toString(36)}${b.toString(36)}`; };
+export function planDay(world: World, day: Day, seed: string, options: { from?: number; now?: number; /** What I was told the evening before. */ promised?: Plan } = {}): DayPlan {
   const conditions = conditionsFor(world, day), light = lightDay(world, day), bed = bedtime(world, day).bed, before = options.from === undefined ? [] : (world.day(day)?.blocks ?? []);
   const busy = busyOf(world, day, before), start = options.from ?? Math.max(world.me.wake, usualWake(world)) + 30, room = capacity(world, day);
   const did = before.filter((b) => USEFUL.includes(b.activity)).reduce((s, b) => s + minutesOf(b), 0), trip = world.period(day, 'trip');
+  const promise = new Map<string, number>();
   let proposals = (['job', 'hercules', 'money', 'life'] as const).flatMap((a) => MINDS[a].propose(world, conditions, seed));
   if (before.some((b) => b.activity === 'sport')) proposals = proposals.filter((p) => !p.tags.includes('sport')); // one training a day is enough
   if (trip) proposals = proposals.filter((p) => p.agent !== 'money' && !(p.agent === 'hercules' && ['gym', 'swimming', 'climbing'].includes(p.what.sport ?? '')));
+  // What was announced keeps its name, and the first thing announced stays if it still makes sense.
+  if (options.promised) { const said = options.promised.blocks, first = said.find((b) => !b.rest && b.agent !== 'life') ?? said.find((b) => !b.rest); proposals = proposals.map((p) => { const b = said.find((x) => x.agent === p.agent && x.activity === p.what.activity && x.subject === p.what.subject && x.business === p.what.business && (x.sport ?? null) === p.what.sport && x.action === p.what.action && p.id.startsWith('job/task') === (x.concepts.length === 0 && x.activity === 'study' && x.title === p.title)); return !b ? p : { ...p, title: b.title, what: { ...p.what, concepts: b.concepts }, }; }); if (first) for (const p of proposals) if (p.title === first.title && p.agent === first.agent) promise.set(p.id, PROMISE); }
   // A travel day or an exam day asks for less.
-  const today = room.minutes * (trip ? 0.35 : light ? 0.2 : busy.some((b) => b.kind === 'exam') ? 0.7 : 1), problem = problemOf(world, day, busy, shortlist(proposals, world.weights), conditions, start, bed, clamp(today - did, 0, 900)), best = solve(problem);
+  const today = room.minutes * (trip ? 0.35 : light ? 0.2 : busy.some((b) => b.kind === 'exam') ? 0.7 : 1), valued = proposals.map((p) => (promise.has(p.id) ? { ...p, value: p.value.map(([m, v]) => [m, v + promise.get(p.id)!] as [number, number]) } : p)), problem = problemOf(world, day, busy, shortlist(valued, world.weights), conditions, start, bed, clamp(today - did, 0, 900)), best = solve(problem);
   const byId = new Map(proposals.map((p) => [p.id, p])), totals = new Map<string, number>(), pieces = piecesOf(problem, best.day);
   for (const x of pieces) totals.set(problem.tasks[x.task]!.id, (totals.get(problem.tasks[x.task]!.id) ?? 0) + (x.to - x.from) * STEP);
   const blocks = pieces.map((x): PlannedBlock => {
@@ -87,7 +103,7 @@ export function planDay(world: World, day: Day, seed: string, options: { from?: 
   const advice = ranked.map(({ p, minutes, v }): FieldsOf<'plan'>['advice'][number] => ({ agent: p.agent, title: p.title, priority: clamp(Math.round((5 * v) / ranked[0]!.v), 1, 5), activity: p.what.activity, subject: p.what.subject, sport: p.what.sport, minutes, code: p.reason.code, data: p.reason.data }));
   return {
     busy, proposals, conditions, worth: best.worth, capacity: problem.capacity,
-    fields: { day, madeAt: options.now ?? world.now, blocks, advice, conditions: conditions.filter((c) => day >= c.from && day <= c.until).map((c) => ({ agent: c.agent, kind: c.kind, from: c.from, until: c.until, code: c.code, data: { ...c.data, why: c.why, ...Object.fromEntries(Object.entries(c.params).filter(([, v]) => v !== undefined)) } as Record<string, string | number> })), bed, light: light !== null },
+    fields: { day, madeAt: options.now ?? world.now, blocks, advice, conditions: conditions.filter((c) => day >= c.from && day <= c.until).map((c) => ({ agent: c.agent, kind: c.kind, from: c.from, until: c.until, code: c.code, data: { ...c.data, why: c.why, ...Object.fromEntries(Object.entries(c.params).filter(([, v]) => v !== undefined)) } as Record<string, string | number> })), bed, light: light !== null, basis: hash(basisOf(world, day)) },
   };
 }
 /** I am late or the day changed: a new plan for the hours that are left. What is done stays done. */

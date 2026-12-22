@@ -91,11 +91,11 @@ export const KINDS = {
   /** Frozen when given: a day is graded against the plan I really received. */
   plan: {
     day: day(), madeAt: number(0, 1e15),
-    blocks: list(object({ start: clockMinutes(), end: clockMinutes(), agent: maybe(oneOf(AGENTS)), title, activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''), concepts: list(id, 50), weight: number(0, 100, 1), rest: flag(false) }), 100),
+    blocks: list(object({ start: clockMinutes(), end: clockMinutes(), agent: maybe(oneOf(AGENTS)), title, activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''), concepts: list(id, 50), weight: number(0, 1e6, 1), rest: flag(false) }), 100),
     advice: list(object({ agent: oneOf(AGENTS), title, priority: integer(1, 5), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), minutes: maybe(integer(0, DAY_MINUTES)), code: text(60, ''), data: record(oneNumberOrText) }), 20),
     /** What Zeus imposed on the agents that day. */
     conditions: list(object({ agent: oneOf(AGENTS), kind: text(40), from: day(), until: day(), code: text(60), data: record(oneNumberOrText) }), 40),
-    bed: maybe(clockMinutes()), light: flag(false),
+    bed: maybe(clockMinutes()), light: flag(false), /** A mark of what the plan was built on. */ basis: text(40, ''),
   },
   notice: { at: number(0, 1e15), title, body: text(1000, ''), read: flag(false), code: text(60, '') },
   setting: { value: text(1000, '') },
