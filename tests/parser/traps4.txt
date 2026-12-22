@@ -1,4 +1,4 @@
-# The second exam (22 December 2026): written after freezing the code (commit 184444f), scored once.
+# The second exam (22 December 2026): written after freezing the code (commit 5ca0e44), scored once.
 # First sight: 4 false bad habits out of 60, 7 questions. The four were fixed afterwards.
 woke up at 7:30, porridge, maths until noon, lunch with dad who opened a nice bottle of red => 
 rode my bike to the lake, others had beers, I swam => 
@@ -60,7 +60,7 @@ board game cafe with Emma from 3 to 6 =>
 chess tournament from 9 to 1, won 3 games => 
 watched a friend's basketball game at 6 => 
 switched subjects every hour, maths then physics then cs => 
-# The third exam: 45 more, after freezing the code again (commit 7d1de7c). First sight: 2 false out of 45, 11 questions. Fixed afterwards.
+# The third exam: 45 more, after freezing the code again (commit a8f6606). First sight: 2 false out of 45, 11 questions. Fixed afterwards.
 maths from 9 to 11, my deskmate smelled like beer all morning => 
 grandpa told me stories about his wine harvest while we had lunch => 
 walked past the bars on my way home and got to bed at 11 => 
