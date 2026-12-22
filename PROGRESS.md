@@ -14,22 +14,26 @@
 - Backend installed in the Supabase project `olympus` (Free): database, 2 scheduled jobs, `send-push` deployed
 - 6 real-server tests pass: two devices at once, wrong passphrase, closed tables, sender closed to strangers
 
+- Legacy JWT check turned off with the owner's yes; strangers get 403 from the sender's own secret (4 tries)
+- REAL PUSH received in Chrome on the Mac, decrypted on the device (`scripts/real-push.ts`). Up to 1 minute late: the job runs every minute
+- Night job ran once: green
+
 ## Waiting for the owner
-- Yes/no: turn off "Verify JWT with legacy secret" on `send-push`. Until then the scheduled job is refused and no push can leave
-- Then the 2-minute iPhone test
+- Result of the 2-minute iPhone test (sent 22 December 2026)
 
 ## Exact next action
-1. Work ONLY in the Supabase project named `olympus`; never open the other one
-2. After the yes: turn the check off, confirm the signing key appears (`vapid_public_key`) and the job answers 200
-3. Send the owner the iPhone test; confirm in the database that the push was accepted by Apple
-4. Add the iPhone simulator lane (macOS runner) and real tests in the night job; measure the pause risk -> gate 1
+1. Check the run of `iphone.yml` (real Safari on a simulator, never finished yet); fix until green
+2. iPhone result: "I can reach you" = push + decryption work. "Something new is waiting" = push works, decryption fails
+3. After the test, delete the iPhone's test space in the project `olympus` (never open the other project)
+4. Add `test:real` to the night job; note the date to measure the Supabase pause risk
+5. Gate 1, then step 2: REQUIREMENTS.md, data model, event log, SimLab
 
 ## Known bugs / risks
 - Supabase Free pauses after 1 week of inactivity: measure whether the scheduled job prevents it
 - Mac browser storage is shared with the owner's other app: see D09
 
 ## How to run
-`. .tools/env.sh` first, then: `npm test` | `npm run test:real` | `npm run check` | `npm run build` | `npm run e2e` | `scripts/guard.sh`
+`. .tools/env.sh` first, then: `npm test` | `npm run test:real` | `npm run check` | `npm run build` | `npm run e2e` | `gh workflow run iphone.yml` | `scripts/guard.sh`
 
 ## Last simulation scores
 None (SimLab is step 2).

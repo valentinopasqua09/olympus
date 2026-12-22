@@ -19,11 +19,12 @@ try {
   await page.goto(url);
   await page.locator('.row.ok', { hasText: 'Works offline' }).waitFor();
   await page.getByRole('button', { name: 'Start the test' }).click();
-  await page.locator('.row', { hasText: 'Encrypted sync' }).locator('text=/read back|[A-Z].*\\./').waitFor({ timeout: 30_000 });
-  console.log((await page.locator('ul').innerText()).replace(/\n+/g, ' | '));
+  const states = () => page.locator('.row').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-state')} ${r.textContent}`));
+  for (let i = 0; i < 30 && !(await states()).slice(2).every((t) => /^(ok|bad)/.test(t)); i++) await page.waitForTimeout(1_000);
+  console.log((await states()).join('\n'));
   const start = Date.now();
   let notes: { title: string; body: string }[] = [];
-  while (!notes.length && Date.now() - start < 170_000) {
+  while (!notes.length && Date.now() - start < 130_000) {
     await page.waitForTimeout(2_000);
     notes = await page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications())
       .map((n) => ({ title: n.title, body: n.body })));
