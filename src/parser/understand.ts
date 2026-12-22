@@ -39,7 +39,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   if (has('alcohol', 'glass', 'drank', 'drunk')) return null; // counted apart
 
   // Going to a class of something is that thing, except for school subjects.
-  if (business && act?.id === 'chores:paperwork') return businessOf();
+  if ((business && act?.id === 'chores:paperwork') || ((business || part) && act?.a === 'hobby')) return businessOf();
   if (act && !(act.a === 'business' && subject && !business) && !(act.a === 'scrolling' && has('post') && (business || part || nearBusiness || context.businesses.length === 1))) {
     if (act.a === 'sport' && has('watch')) return make('hobby', 'watching');
     if (act.a === 'sport' || (muscles.length || lifts.length) && act.sport === 'gym') return sportOf(act);
@@ -77,6 +77,8 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     return make('class', subject ?? other ?? 'class', { subject, ...(mine.length ? { known: { start: mine[0]!.start, end: mine.at(-1)!.end } } : {}) });
   }
   if (subject || other || has('homework')) return concepts.length && !named && !has('work', 'homework') && !timed ? null : study();
+  // "finished work at 5": a job, not studying.
+  if (has('work') && /^work( at)?$/.test(g.key) && g.times.length === 1 && g.times[0]!.to && !g.times[0]!.from) return null;
   if (has('work')) return timed || !real(g) ? study() : null;
   if (has('watch')) return make('hobby', 'watching', { sure: 0.7 });
   if (has('play')) return timed ? make('other', 'played', { what: true, sure: 0.3 }) : null;
@@ -95,7 +97,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     return make('sport', session ?? sport ?? 'sport', { sport, details, sure: (g.doubt ? 0.5 : 1) * (sport ? 1 : 0.8) });
   }
   function businessOf() {
-    const hinted = context.businesses.filter((b) => b.title.toLowerCase().split(/\W+/).some((x) => x.length >= 4 && g.words.includes(x)));
+    const hinted = context.businesses.filter((b) => b.title.toLowerCase().split(/\W+/).some((x) => x.length >= 4 && (g.words.includes(x) || g.words.includes(`${x}s`))));
     const id = business?.id ?? (context.businesses.length === 1 ? context.businesses[0]!.id : nearBusiness ?? (hinted.length === 1 ? hinted[0]!.id : null));
     const p = part?.k === 'part' ? part : has('post') ? { part: 'clients' as const, action: 'social post' } : null;
     if (!business && !timed && !has('work') && !act && !(part && nearBusiness)) return null;
@@ -228,6 +230,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       // "cours de maths de 8h à 10h puis physique de 10h à 12h": the next hour of class.
       const until = lastItem?.activity === 'class' && lastItem.text === n ? lastItem.times.find((t) => t.from && t.to)?.to : undefined, next = item.times.find((t) => t.from && t.to)?.from;
       if (item.activity === 'study' && !g.tags.has('work') && !g.tags.has('homework') && until && next && ['then', 'and', 'comma', 'none'].includes(g.link) && until.some(([a]) => next.some(([b]) => b >= a && b - a <= 15))) item.activity = 'class';
+      // "mon cours de maths à 8h, celui de physique à 10h"
+      if (item.activity === 'study' && lastItem?.activity === 'class' && /^(celui|celle)$/.test(reading.tokens[g.i - 2]?.w ?? '')) item.activity = 'class';
       if (item.activity === 'class' && item.subject && !item.times.length && g.link === 'comma' && lastItem?.activity === 'class' && lastItem.subject === null && lastItem.times.length && lastItem.text === n) { lastItem.subject = item.subject; lastItem.title = item.title; return; }
       // The same thing told again, in a later text or a few words later: one activity, better known.
       const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length : x === items.at(-1) && ((x.activity === 'sport' && (!x.times.length !== !item.times.length || (g.link === 'comma' && x.times.length === 1 && item.times.length === 1 && complete(x.times[0]!, item.times[0]!)))) || (x.activity === 'rest' && !(x.times.length && item.times.length)))

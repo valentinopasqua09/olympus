@@ -236,6 +236,8 @@ export function read(text: string, context: ReadingContext): Reading {
     if (l === 'comma' && s.k === 'act' && s.a === 'sport' && f.act?.id === 'sport:sport' && !g.times.length && far <= 2) return true;
     if (l === 'comma' || l === 'and') return (s.k === 'muscle' && f.muscle) || (drinkTags.some((x) => isTag(s, x)) && f.has(...drinkTags)) || (isTag(s, 'people') && f.has('people')) || (l === 'and' && s.k === 'act' && s.a === 'family' && f.act?.a === 'family');
     // Only a general word so far ("worked on", "played", "watched"): what comes next completes it.
+    // "dessiner des logos pour un client"
+    if ((s.k === 'business' || s.k === 'part') && f.act?.a === 'hobby' && /^hobby:(drawing|painting|crafts|photography)$/.test(f.act.id) && l === 'none' && far <= 3) return true;
     // "coding on my school project": where the work comes from.
     if (isTag(s, 'class') && f.subject && f.has('work', 'homework') && linking) return true;
     const vague = !f.act && !f.subject && !f.business && !f.muscle && !f.has('exam', 'class', 'homework', 'cards', ...drinkTags, 'people', 'company');
@@ -390,7 +392,11 @@ export function read(text: string, context: ReadingContext): Reading {
     const timeBetween = last !== null && atoms.some((x) => x.time && x.i >= last!.j && x.j <= a.i);
     // "2 beers, Hugo had 5", "maths, no physics": something changed since the last words.
     const changed = last !== null && (['neg', 'other', 'intent', 'skip', 'avoid', 'almost'] as const).some((x) => scope[x].on && !scope[x].used && scope[x].at > last!.j && a.i - scope[x].at <= REACH[x]);
-    if (last && !last.dropped && !changed && fixAt < last.j && joins(last, a, link, timeBetween, prepBefore(a.i), !!next?.time && next.i <= a.j + 1)) { absorb(last, a); if (a.fact?.f === 'money' || a.fact?.f === 'grade') { loose.forEach((x) => last!.tags.add(x)); loose = []; } if (isTag(s, 'alcohol', 'glass', 'drank')) countDrinks(last, a.i); link = 'none'; continue; }
+    // "30 minutes of anki, two hours of cs": the second length belongs to what follows.
+    const lean = last !== null && (last.senses.length > 0 || last.tags.has('cards')) && atoms.some((x) => x.time?.leansRight && x.i >= last!.j && x.j <= a.i && a.i - x.j <= 2);
+    // "scrolled in bed until 1": where, not a bedtime.
+    if (last && isTag(s, 'bed') && /^(au lit|in bed)$/.test(a.words) && link === 'none' && a.i - last.j <= 1 && last.senses.some((x) => x.k === 'act' || x.k === 'subject') && !(next?.time?.from && !next.time.to)) { last.j = Math.max(last.j, a.j); continue; }
+    if (last && !last.dropped && !changed && !lean && fixAt < last.j && joins(last, a, link, timeBetween, prepBefore(a.i), !!next?.time && next.i <= a.j + 1)) { absorb(last, a); if (a.fact?.f === 'money' || a.fact?.f === 'grade') { loose.forEach((x) => last!.tags.add(x)); loose = []; } if (isTag(s, 'alcohol', 'glass', 'drank')) countDrinks(last, a.i); link = 'none'; continue; }
     // "hung out at the mall": the place, not another activity.
     if (last && s?.k === 'act' && ['chores', 'hobby', 'transport'].includes(s.a) && link === 'none' && a.i - last.j <= 3 && /^(at|in|au|dans|a)$/.test(prepBefore(a.i)) && ['social', 'family'].includes(fieldsOf(last).act?.a ?? '')) { last.j = Math.max(last.j, a.j); continue; }
     if (last && s?.k === 'act' && s.a === 'transport' && link === 'none' && !/^(took|take|prendre|pris|walked|drove)/.test(a.words) && /^(on|in|dans|en|sur)$/.test(/^(on|in|dans|en) /.test(a.words) ? w[a.i]! : prepBefore(a.i)) && a.i - Math.max(last.j, times.filter((x) => x.i >= last!.j && x.j <= a.i).at(-1)?.j ?? 0) <= 2 && (fieldsOf(last).act || fieldsOf(last).subject || fieldsOf(last).has('work', 'homework', 'cards'))) { last.j = Math.max(last.j, a.j); continue; }
@@ -543,7 +549,7 @@ function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: reado
     const others = (from: number, to: number) => able.filter((g) => g.i >= from && g.j <= to && !g.unknown).length * 2 + able.filter((g) => g.i >= from && g.j <= to && g.unknown).length * 0.8;
     const otherTimes = (from: number, to: number) => times.filter((x) => x !== time && x.i >= from && x.j <= to).length;
     const alone = (g: Group) => (g.tags.has('wake') || g.tags.has('bed') ? (time.minutes !== undefined && !time.from ? 6 : time.from && time.to ? 3 : 0) : 0) + (g.unknown ? 0.9 : 0) + (g.tags.has('neutral') && time.from && time.to ? 3.5 : 0) + (g.tags.has('alcohol') || g.tags.has('drank') ? 0.8 : 0) + (g.senses.length === 0 && g.tags.has('people') && g.tags.size === 1 ? 0.3 : 0) + (g.neg || g.other || g.intent ? 0.7 : 0);
-    for (const g of left) { const from = Math.min(g.j, time.i); options.push([g, 0.12 * Math.max(0, time.i - from) + COST[linkBetween(from, time.i, atoms, w)] + others(from, time.i) + alone(g) + (time.leansRight ? 3 : 0) + 0.15 * otherTimes(from, time.i)]); }
+    for (const g of left) { const from = Math.min(g.j, time.i); options.push([g, 0.12 * Math.max(0, time.i - from) + COST[linkBetween(from, time.i, atoms, w)] + others(from, time.i) + alone(g) + (time.leansRight && g.j <= time.i ? 3 : 0) + 0.15 * otherTimes(from, time.i)]); }
     for (const g of right) options.push([g, 0.8 + 0.12 * (g.i - time.j) + COST[linkBetween(time.j, g.i, atoms, w)] * (linkBetween(time.j, g.i, atoms, w) === 'me' ? 0.6 : 1) + others(time.j, g.i) + alone(g) - (time.leansRight ? 1 : 0) + 0.15 * otherTimes(time.j, g.i)]);
     const only = left.find((g) => g.only !== undefined && time.i >= g.only && time.i - g.only <= 8);
     if (only) { options.length = 0; options.push([only, 0.2]); } else if (backward(time) && left.length) { const g = left.at(-1)!; options.length = 0; options.push([g, 0.2], [null, 5.5]); for (const r of right) options.push([r, 4]); }
