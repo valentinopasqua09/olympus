@@ -246,12 +246,15 @@ export function read(text: string, context: ReadingContext): Reading {
         if (['social', 'family', 'meal'].includes(f.act.a) && ['social', 'family', 'meal'].includes(s.a)) return true;
         if (f.act.a === 'rest' && ['scrolling', 'nap'].includes(s.a)) return true;
         if (['chores:cooking', 'chores:shopping'].includes(f.act.id) && s.a === 'meal') return true;
+        if (f.act.id === 'chores:helping' && s.a === 'chores') return true;
+        // "foot sur la play"
+        if (f.act.a === 'sport' && s.a === 'video-games' && far === 0 && /^(sur|on|a) /.test(a.words)) { g.senses = []; return true; }
         // "sorti courir"
         if (f.act.id === 'social:friends' && s.a === 'sport' && /^(sorti|sortie|sortir|went|out|going)/.test(w[g.i]!) && far === 0) { g.senses = []; return true; }
         return f.act.a === s.a && s.a === 'scrolling';
       }
       case 'tag': {
-        if (isTag(s, 'work')) return (f.has('homework') || (/^practi[cs]e$/.test(a.words) && ['sport', 'hobby'].includes(f.act?.a ?? ''))) && far <= 1;
+        if (isTag(s, 'work')) return (f.has('homework') || (/^practi[cs]e$/.test(a.words) && (f.muscle || ['sport', 'hobby'].includes(f.act?.a ?? '')))) && far <= 1;
         if (isTag(s, 'homework', 'cards')) return (f.subject || f.has('homework', 'cards', 'work')) && far <= 2;
         if (isTag(s, 'exam')) return (f.subject && far <= 2 && !f.has('class')) || f.has('homework');
         if (isTag(s, 'class') && /^(for|pour|in|dans)$/.test(prep) && !timeBetween && f.subject && f.has('work', 'homework')) return true;
@@ -412,6 +415,7 @@ export function read(text: string, context: ReadingContext): Reading {
       day, doubt: use('offer'), repaired: false, count: 0, dropped: false, unknown: false, prep: prepBefore(a.i), key: '', from: t[a.i]!.from, to: t[a.j - 1]!.to,
     };
     if (day !== 'today') dayUsed = true;
+    if (a.sense?.k === 'act' && a.sense.id === 'social:visit') g.other = false;
     // Somebody else was the subject a moment ago: maybe it is still about them.
     if (farPerson) g.doubt = true;
     // "bought beers for dad": a word nobody explained, just before, makes a slip uncertain.

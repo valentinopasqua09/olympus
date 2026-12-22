@@ -21,7 +21,7 @@ const ONES: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
   un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16,
 };
-const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, vingt: 20, trente: 30, quarante: 40, cinquante: 50 };
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
 export const NUMBER_WORDS = [...Object.keys(ONES), ...Object.keys(TENS)];
 const set = (s: string) => new Set(s.split(' '));
 const MIN = set('min mins minute minutes mn mns minuts minuites minnutes minites mintes'), HOUR = set('hour hours hr hrs heure heures');
@@ -249,7 +249,7 @@ function timeAt(t: readonly Token[], i: number): Time | null {
   const whole0 = eq(t[i], 'pendant', 'during') ? i + 1 : eq(t[i], 'the') ? i + 1 : i;
   if (eq(t[whole0], 'whole', 'entire', 'tout', 'toute')) { const m = moment(t, whole0 + 1); if (m?.m === 'class') return { i, j: m.j, during: 'class' }; }
   // "nuit de 8h", "dormi 7h": a length, never an hour of the day
-  if (/^(nuit|dormi|dors|dort)$/.test(t[i - 1]?.w ?? '')) { const l = length(t, eq(t[i], 'de', 'd') ? i + 1 : i); if (l && l.minutes >= 60 && l.minutes <= 900) return { i, j: l.j, minutes: l.minutes }; }
+  if (/^(nuit|dormi|dors|dort)$/.test(t[i - 1]?.w ?? '')) { const l = length(t, eq(t[i], 'de', 'd') ? i + 1 : i); if (l && l.minutes >= 60 && l.minutes <= 900 && !(eq(t[l.j], 'a', '-', 'to', 'jusqu') && clock(t, l.j + 1, true))) return { i, j: l.j, minutes: l.minutes }; }
   const p = part(t, i);
   if (p) return p;
 
@@ -295,6 +295,8 @@ function timeAt(t: readonly Token[], i: number): Time | null {
       const b = clock(t, j, true);
       const certain = !a.unmarked || (b && !b.unmarked) || prep === 'from' || prep === 'between' || prep === 'at' || isRange || loose;
       if (b && certain) {
+        // "muscu 1h15 à 18h": one hour and a quarter, at 18:00.
+        if (prep === '' && a.amb !== undefined && a.amb <= 240 && word && t[j - 1]?.w === 'a' && b.clock[0]![0] - a.amb > 480) return { i, j: a.j, minutes: a.amb, ...(vague ? { vague: true } : {}) };
         // "2 to 4pm": the pm counts for both.
         const both = a.clock.length > 1 && b.clock.length === 1 && b.clock[0]![0] >= 720 && a.clock[1]![0] < b.clock[0]![0] ? PM_ALL(a.clock) : a.clock;
         return { i, j: b.j, from: both, to: b.clock, ...(vague ? { vague: true } : {}) };

@@ -92,7 +92,8 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     return make('sport', session ?? sport ?? 'sport', { sport, details, sure: (g.doubt ? 0.5 : 1) * (sport ? 1 : 0.8) });
   }
   function businessOf() {
-    const id = business?.id ?? (context.businesses.length === 1 ? context.businesses[0]!.id : nearBusiness);
+    const hinted = context.businesses.filter((b) => b.title.toLowerCase().split(/\W+/).some((x) => x.length >= 4 && g.words.includes(x)));
+    const id = business?.id ?? (context.businesses.length === 1 ? context.businesses[0]!.id : nearBusiness ?? (hinted.length === 1 ? hinted[0]!.id : null));
     const p = part?.k === 'part' ? part : has('post') ? { part: 'clients' as const, action: 'social post' } : null;
     if (!business && !timed && !has('work') && !act && !(part && nearBusiness)) return null;
     return make('business', id ?? 'business', { business: id, part: p?.part ?? null, action: p?.action ?? '', sure: id ? 1 : 0.7 });
@@ -112,7 +113,7 @@ function moodOf(g: Group, reading: Reading): number | null {
   const edge = (x: string | undefined) => x === undefined || /^[.,;!?]$/.test(x);
   let left = g.i - 1;
   while (/^(pretty|so|very|really|super|quite|kinda|kind|of|a|bit|assez|plutot|un|peu|vraiment|tres|trop|and|et|but|mais|also)$/.test(w[left] ?? '')) left--;
-  const mine = g.j - g.i > 1 || near.some((x) => /^(feel|felt|feeling|am|m|suis|sens|sentais|etais|humeur|mood|day|journee|moral)$/.test(x)) || /^(day|journee|mood|humeur|today|aujourd)$/.test(next) || (edge(w[left]) && (edge(w[g.j]) || /^(about|because|by|but|and|et|mais|car|parce|a|par|pour|de|d|today|aujourd|ce|this|with|que|que)$/.test(w[g.j] ?? ''))) || ((near.at(-1) === 'un' || near.at(-1) === 'peu' || near.at(-1) === 'bit' || near.at(-1) === 'so') && near.length > 0);
+  const mine = g.j - g.i > 1 || /(^| )(today|hui) (was|is|has been|c etait|c est|etait)( \w+)?$/.test(near.join(' ')) || near.some((x) => /^(feel|felt|feeling|am|m|suis|sens|sentais|etais|humeur|mood|day|journee|moral)$/.test(x)) || /^(day|journee|mood|humeur|today|aujourd)$/.test(next) || (edge(w[left]) && (edge(w[g.j]) || /^(about|because|by|but|and|et|mais|car|parce|a|par|pour|de|d|today|aujourd|ce|this|with|que|que)$/.test(w[g.j] ?? ''))) || ((near.at(-1) === 'un' || near.at(-1) === 'peu' || near.at(-1) === 'bit' || near.at(-1) === 'so') && near.length > 0);
   if (!mine) return null;
   return g.neg ? (s.v >= 4 ? 2 : s.v <= 2 ? 3 : 2) : s.v;
 }
@@ -173,6 +174,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         }
         if (real(g) && has('asleep') && !g.times.length && (/^(on|sur|in|dans|en|devant)$/.test(reading.tokens[g.j]?.w ?? '') || reading.groups.slice(k + 1).some((x) => !x.unknown && x.senses.some((s) => s.k === 'act' || s.k === 'subject')))) items.push({ ...start, activity: 'nap', title: 'nap', sure: 0.6 });
         if (!real(g) || !g.times.some((t) => t.from || t.to)) return;
+        // "fell asleep around 3 and woke up at 4": the end of the nap.
+        const doze = items.at(-1), up = g.times.find((t) => t.from);
+        if (has('wake') && up && doze?.activity === 'nap' && doze.text === n && g.i - doze.group.j <= 12 && doze.times.length === 1 && doze.times[0]!.from && !doze.times[0]!.to) { doze.times = [{ ...doze.times[0]!, to: up.from! }]; return; }
         const nap = has('asleep') && night !== undefined && night > 660 && night < 1230;
         if (nap) items.push({ ...start, activity: 'nap', title: 'nap' });
         else items.push({ ...start, activity: has('wake') ? 'wake' : 'bed', title: '', times: g.times.map((t) => { if (t.from || !t.to) return t; const { to, ...rest } = t; return { ...rest, from: to }; }) });
@@ -194,6 +198,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (!m) { if (g.unknown && g.times.length === 0) return; return; }
       const item: Item = { ...m, times: g.times, writtenAt, group: g, text: n };
       if (g.day === 'yesterday' || g.other || (g.about && item.slip)) return;
+      // "my aunt came over": the family, not a friend.
+      if (item.activity === 'social' && g.senses.some((x) => x.k === 'act' && x.id === 'social:visit')) { if (reading.tokens.slice(Math.max(0, g.i - 5), g.j + 5).some((x) => /^(aunt|uncle|cousins?|grandma|grandpa|grandparents|parents|brother|sister|nephew|niece|mum|mom|dad|family|tante|oncle|cousines?|mamie|papi|papy|frere|soeur|famille|neveu|mere|pere|maman|papa)$/.test(x.w))) { item.activity = 'family'; item.title = 'family'; } }
       const wish = { activity: item.activity as Activity, subject: item.subject, sport: item.sport };
       if (g.day === 'tomorrow' || (g.future && !g.intent)) { if (!g.neg && !item.what && !item.slip) out.tomorrow.push(wish); return; }
       if (!real(g)) {
