@@ -3,10 +3,16 @@ name: iPhone
 on:
   schedule: [{ cron: '41 2 * * 1' }]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Which Mac (Intel ones have their own queue)
+        type: choice
+        options: [macos-latest, macos-15-intel]
+        default: macos-latest
 permissions: { contents: read }
 jobs:
   safari:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
