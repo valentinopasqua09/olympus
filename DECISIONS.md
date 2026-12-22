@@ -82,6 +82,7 @@ Format: choice / reason / rejected alternative.
 - **D54 Harm:** a person is "harmed" below -0.1 h of sleep or -0.1 of mood (out of 5) against the same life without the app. Smaller gaps are the noise of a few lives.
 - **D55 Virtual people follow the advised sport and session** 75% of the time once they follow the advice to train, like the advised topic (D48). Before, they trained a sport picked by chance, so no training plan could be better than another. An assumption.
 - **D56 Hercules must beat dice:** a random plan with the same total time, same people, same luck. The first version lost. Causes: too little work for the heart, sessions cut too short. Now it aims at the middle of the WHO range (225 minutes), with sessions close to my usual length.
+- **D57 "After 20 logs in a subject"** (work time) means 20 times I told study in that subject. Rejected: 20 finished homeworks, which few people reach in a year.
 
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/

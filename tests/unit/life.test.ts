@@ -11,7 +11,7 @@ const order = (list: Record<string, D>, cash?: number) => { const d = new Desk()
 const LISTS: [why: string, list: Record<string, D>, expected: string[], cash?: number][] = [
   ['same everything: the most important first', { a: { importance: 2 }, b: { importance: 5 }, c: { importance: 3 } }, ['b', 'c', 'a']],
   ['same importance: the closest age first', { late: { deadlineAge: 40 }, soon: { deadlineAge: 20 }, mid: { deadlineAge: 22 } }, ['soon', 'mid', 'late']],
-  ['a long preparation makes it urgent', { quick: { deadlineAge: 23 }, long: { deadlineAge: 23, prepDays: 1000 } }, ['long', 'quick']],
+  ['a long preparation makes it urgent', { quick: { deadlineAge: 23 }, slow: { deadlineAge: 23, prepDays: 1000 } }, ['slow', 'quick']],
   ['what I can pay now before what I cannot', { rich: { cost: 900_000 }, cheap: { cost: 2000 } }, ['cheap', 'rich'], 50_000],
   ['a dream that waits for another comes after it', { trip: { prerequisites: ['licence'] }, licence: {} }, ['licence', 'trip']],
   ['the season: possible now before possible in 8 months', { summer: { months: [7] }, winter: { months: [11, 12] } }, ['winter', 'summer']],

@@ -58,7 +58,7 @@ const BUGS: Bug[] = [
   // --- step 4: the agents and Zeus ---
   ['a slip counts once, however often', G, '** times }', '** 1 }', GRADE],
   ['a missing day is a zero', G, "if (!d?.told) return { grade: null, why: 'no-log' };", '', ZEUS],
-  ['more time than planned gives more points', G, 'Math.min(1, m / wanted[i]!.minutes)', 'Math.min(1.5, m / wanted[i]!.minutes)', GRADE],
+  ['one line eats the time of another line', G, 'Math.min(pool.get(name) ?? 0, w.minutes - got[i]!)', '(pool.get(name) ?? 0)', GRADE],
   ['the advice part forgotten', G, 'o * objectives + (1 - o) * followed', 'objectives', GRADE],
   ['a sick day is graded', G, "if (d.sick || world.period(day, 'sick')) return { grade: null, why: 'sick' };", '', GRADE],
   ['the same hour told twice counts twice', G, 'b.end - Math.max(b.start, until.get(name) ?? 0)', 'b.end - b.start', GRADE],
@@ -100,7 +100,7 @@ const root = resolve('.');
 mkdirSync(join(root, '.cache'), { recursive: true });
 const work = mkdtempSync(join(root, '.cache/planted-'));
 const vitest = join(root, 'node_modules/vitest/vitest.mjs');
-const chosen = BUGS.filter(([name]) => !only || name.includes(only));
+const chosen = BUGS.filter(([name, , , , test]) => !only || name.includes(only) || test.includes(only));
 let missed = 0;
 
 function run(bug: Bug, n: number): Promise<void> {
@@ -121,7 +121,7 @@ function run(bug: Bug, n: number): Promise<void> {
 }
 try {
   const queue = chosen.map((b, i) => [b, i] as const);
-  await Promise.all(Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) }, async () => { for (let x = queue.shift(); x; x = queue.shift()) await run(...x); }));
+  await Promise.all(Array.from({ length: Number(process.env.WORKERS) || Math.max(2, Math.floor(availableParallelism() / 2)) }, async () => { for (let x = queue.shift(); x; x = queue.shift()) await run(...x); }));
 } finally { rmSync(work, { recursive: true, force: true }); }
 console.log(`${chosen.length - missed}/${chosen.length} planted bugs ${process.env.CHECK ? 'match the code' : 'caught'}`);
 process.exitCode = missed / chosen.length > 0.1 ? 1 : 0;

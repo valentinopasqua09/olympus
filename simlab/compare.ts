@@ -26,7 +26,7 @@ import { nobody, simulate, type AppUnderTest } from './window.ts';
 export const RIVALS = ['none', 'equal', 'deadline', 'zeus'] as const;
 /** `dice`: Zeus with a random training plan, to prove Hercules. Not one of the three rivals. */
 export type Name = (typeof RIVALS)[number] | 'dice';
-export interface LifeResult { person: string; seed: string; who: Name; out: Outcome; /** Grade given, true quality. */ grades: [number, number][]; right: [same: number, days: number, near: number, share: number]; did: Record<string, number>; asked: Record<string, number>; plan: { ms: number; most: number }; predicted: [error: number, inside: number, share: number, before: number][]; trust: number; /** Work time: my past tasks in that subject, minutes expected, true minutes, inside the range. */ tasks: [logs: number, expected: number, truth: number, inside: number][]; /** Fitness believed, hidden strength and heart. */ fitness: [number, number][]; faults: Fault[]; checks: number; broken: string[]; orders: number }
+export interface LifeResult { person: string; seed: string; who: Name; out: Outcome; /** Grade given, true quality. */ grades: [number, number][]; right: [same: number, days: number, near: number, share: number]; did: Record<string, number>; asked: Record<string, number>; plan: { ms: number; most: number }; predicted: [error: number, inside: number, share: number, before: number][]; trust: number; /** Work time: how many times I told study in that subject, minutes expected, true minutes, inside the range. */ tasks: [logs: number, expected: number, truth: number, inside: number][]; /** Fitness believed, hidden strength and heart. */ fitness: [number, number][]; faults: Fault[]; checks: number; broken: string[]; orders: number }
 interface Job { critic?: boolean; person: string; seed: string; who: Name; days: number; sets: string[] }
 
 function run({ person, seed, who, days, sets, critic }: Job): LifeResult {
@@ -42,7 +42,7 @@ function run({ person, seed, who, days, sets, critic }: Job): LifeResult {
     const fresh = life.year.homework.filter((h) => h.givenOn < life.today && h.due > life.today && !timed.has(h.id));
     if (fresh.length) {
       const world = (app as Olympus).world(momentOf(life.today, 300, 'Europe/Paris'), 'Europe/Paris', life.today), known = world.all('studyTask');
-      for (const h of fresh) { const t = known.find((x) => x.key === h.id); if (!t || t.done) continue; timed.add(h.id); const e = taskMinutes(world, t); tasks.push([known.filter((x) => x.done && x.spent && x.subject === h.subject).length, e.minutes, h.minutes, Number(h.minutes >= e.low && h.minutes <= e.high)]); }
+      for (const h of fresh) { const t = known.find((x) => x.key === h.id); if (!t || t.done) continue; timed.add(h.id); const e = taskMinutes(world, t); tasks.push([world.days.reduce((n, d) => n + d.blocks.filter((b) => b.activity === 'study' && b.subject === h.subject).length, 0), e.minutes, h.minutes, Number(h.minutes >= e.low && h.minutes <= e.high)]); }
     }
     // Every four weeks: does the fitness Hercules believes in follow the hidden body?
     if (life.history.length >= 28 && life.history.length % 28 === 0) { const t = life.history.at(-1)!; fitness.push([bodyOf((app as Olympus).world(momentOf(life.today, 300, 'Europe/Paris'), 'Europe/Paris', life.today)).fitness, t.strength + t.cardio]); }
@@ -80,7 +80,7 @@ if (!isMainThread && (workerData as { zeus?: boolean } | null)?.zeus) parentPort
 
 export interface Versus { mean: number; low: number; high: number; grades: number; body: number; money: number; mood: number; sleep: number; hurt: number; /** The same interval, for the body alone. */ bodyLow: number }
 export interface Score {
-  /** Work time after 20 tasks in the subject: median error (0.25 = 25%), share inside the range. */ work: { error: number; inside: number; count: number; early: number };
+  /** Work time after 20 logs in the subject: median error (0.25 = 25%), share inside the range. */ work: { error: number; inside: number; count: number; early: number };
   /** Rank correlation between the fitness Hercules believes in and the hidden body. */ fitness: number;
   versus: Partial<Record<Name, Versus>>; fair: number; fairPerLife: number; days: number;
   exams: { error: number; inside: number; count: number; within: number }; right: { same: number; near: number; share: number; count: number }; plan: { ms: number; most: number }; average: number;

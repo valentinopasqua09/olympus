@@ -49,6 +49,10 @@ describe('what Hercules never does', () => {
     const best = options(d.world()).sort((a, b) => b.gain - a.gain)[0]!; expect(best.muscles.thighs ?? 0).toBeLessThan(0.6);
     for (const p of hercules.propose(d.world(), [], 's')) if (p.what.sport === 'gym') expect(['legs', 'lower']).not.toContain(p.what.action);
   });
+  it('never the same gym session two days in a row, even a short one', () => {
+    const d = new Desk().usual(20); d.told(ago(1)).block(ago(1), 'sport', 1000, { sport: 'gym', minutes: 25, details: { session: 'full body' } }); const w = d.world();
+    expect(options(w).some((o) => o.session === 'full body')).toBe(true); for (const p of hercules.propose(w, [], 's')) expect(p.id).not.toBe('hercules/gym/full body');
+  });
   it('pain: that place rests, and a doctor is named', () => {
     const d = new Desk().usual(30); d.told(ago(1), { pains: ['knee'] }); const w = d.world(), c = conditionsFor(w);
     expect(c.some((x) => x.kind === 'forbidTag' && x.params.tag === 'muscle:thighs')).toBe(true); expect(c.find((x) => x.code === 'pain')!.why).toMatch(/doctor/i);

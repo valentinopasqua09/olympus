@@ -63,6 +63,11 @@ describe('the plan', () => {
   it('late at 17:00: only what is left, and what is done stays done', () => {
     const d = student().told(TODAY).block(TODAY, 'sport', 600, { sport: 'gym', minutes: 70 }), w = d.world(17 * 60), p = { key: TODAY, ...replan(w, 's').fields } as Plan; fits(w, p, 17 * 60); expect(p.blocks.some((b) => b.activity === 'sport')).toBe(false); expect(p.blocks.length).toBeGreaterThan(0);
   });
+  it('one training a day, even when only the heart was worked', () => {
+    // A light walk leaves every muscle fresh: only the rule "one training a day" can stop a second one.
+    const at = (sport: string | null) => { const d = student().told(ago(1)).told(TODAY); if (sport) d.block(TODAY, 'sport', 600, { sport, minutes: 25 }); return replan(d.world(13 * 60), 's').fields.blocks.some((b) => b.activity === 'sport'); };
+    expect(at(null)).toBe(true); expect(at('walking')).toBe(false);
+  });
   it('ill or in distress: almost nothing', () => { for (const f of [{ sick: true }, { distress: true }]) { const w = student().told(ago(1), f).world(), p = planOf(w); expect(p.light).toBe(true); expect(p.blocks.filter((b) => !b.rest && b.agent !== 'life').reduce((s, b) => s + minutesOf(b), 0)).toBeLessThanOrEqual(30); expect(p.blocks.some((b) => b.activity === 'sport' && !b.rest)).toBe(false); } });
   it('never takes sleep: bedtime is my target or earlier', () => { for (const wake of [360, 450, 600]) { const d = student().put('profile', 'me', { wake }).put('classBlock', 'c', { weekday: 5, start: 480, end: 600 }), w = d.world(), b = bedtime(w, TODAY).bed; expect(b).toBeLessThanOrEqual(w.me.bed); expect(b).toBeGreaterThanOrEqual(1230); } });
   it('the word of the evening is kept, until something changes', () => {
@@ -94,6 +99,13 @@ describe('notifications', () => {
   it('at most 4 a day, never in class or at night, each with a length', () => {
     const d = student().put('classBlock', 'c1', { weekday: 4, start: 480, end: 720 }).put('classBlock', 'c2', { weekday: 5, start: 600, end: 960 }), w = d.world(300), all = prepare(w, 's'); expect(all.length).toBeGreaterThan(7);
     for (let i = 0; i < 7; i++) { const day = addDays(TODAY, i), l = all.filter((n) => n.day === day); expect(l.length).toBeLessThanOrEqual(MOST); for (const n of l) { expect(n.minute).toBeGreaterThan(360); expect(n.minute).toBeLessThan(w.me.bed); for (const c of w.classesOn(day)) expect(n.minute < c.start || n.minute >= c.end).toBe(true); expect(`${n.title} ${n.body}`).toMatch(/\d ?(min|h)\b/); expect(n.body).not.toMatch(bad); } }
+  });
+  it('a day with eight things still brings 4 notifications, none when a class has just started', () => {
+    const d = student().put('classBlock', 'c1', { weekday: 4, start: 480, end: 700 }), w = d.world(300), base = planOf(w), thing = (start: number, i: number) => ({ ...base.blocks[0]!, title: `Thing ${i}`, agent: 'job' as const, activity: 'study' as const, subject: 'maths' as const, rest: false, start, end: start + 45 });
+    const plan = (starts: number[]): Plan => ({ ...base, light: false, blocks: starts.map(thing), advice: starts.map((_, i) => ({ agent: 'job' as const, title: `Thing ${i}`, priority: 5, activity: 'study' as const, subject: 'maths' as const, sport: null, minutes: 45, code: base.advice[0]!.code, data: base.advice[0]!.data })) });
+    expect(noticesOf(w, TODAY, plan([720, 780, 840, 900, 960, 1020, 1080, 1140]))).toHaveLength(4);
+    // Class until 11:40, work at 11:42: the phone would ring at 11:37, in class.
+    expect(noticesOf(w, TODAY, plan([702])).some((n) => n.code === 'task')).toBe(false); expect(noticesOf(w, TODAY, plan([706])).some((n) => n.code === 'task')).toBe(true);
   });
   it('done already: cancelled', () => {
     const d = student(), w = d.world(300), p = planOf(w), n = noticesOf(w, TODAY, p).find((x) => x.about)!; expect(useful(w, n)).toBe(true);

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { gradeDay, gradeOf, type GradeInput } from '../../src/agents/zeus/grade.ts';
+import { gradeDay, gradeOf, type GradeInput, doneOf } from '../../src/agents/zeus/grade.ts';
 import { confirm } from '../../src/agents/zeus/timetable.ts';
 import { World } from '../../src/agents/world.ts';
 import { momentOf } from '../../src/core/day.ts';
@@ -80,6 +80,15 @@ const input: fc.Arbitrary<GradeInput> = fc.record({
   weights: fc.record({ job: fc.double({ min: 0, max: 1, noNaN: true }), hercules: fc.double({ min: 0, max: 1, noNaN: true }), money: fc.double({ min: 0, max: 1, noNaN: true }), life: fc.double({ min: 0, max: 1, noNaN: true }) }),
 });
 const times = { numRuns: 2000 };
+describe('what I tell twice', () => {
+  const block = (activity: 'study' | 'sport', start: number, end: number, subject: 'maths' | 'physics' | null = null) => ({ activity, subject, sport: null, start, end });
+  it('the same hour told twice counts once', () => {
+    const sum = (l: Parameters<typeof doneOf>[0]) => doneOf(l).reduce((a, d) => a + d.minutes, 0);
+    expect(sum([block('study', 600, 660, 'maths'), block('study', 600, 660, 'maths')])).toBe(60);
+    expect(sum([block('study', 630, 720, 'maths'), block('study', 600, 660, 'maths')])).toBe(120);
+    expect(sum([block('study', 600, 660, 'maths'), block('study', 600, 660, 'physics')])).toBe(120);
+  });
+});
 describe('always true', () => {
   it('between 0 and 20, and the waterfall ends exactly on the grade', () => fc.assert(fc.property(input, (i) => {
     const g = gradeOf(i); expect(g.value).toBeGreaterThanOrEqual(-1e-9); expect(g.value).toBeLessThanOrEqual(20 + 1e-9);
