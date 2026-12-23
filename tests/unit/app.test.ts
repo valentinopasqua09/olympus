@@ -148,6 +148,14 @@ describe('a plan that changes during the day', () => {
     // Something is already done today: nothing moves.
     const begun = student(); begun.open(next(440)); begun.tick(NEXT, 0, 1, next(600)); const now = JSON.stringify(read(begun).blocks); begun.tell(TODAY, text, next(605)); begun.seal(TODAY, next(606)); expect(JSON.stringify(read(begun).blocks)).toBe(now);
   });
+  it('in the evening, a word about yesterday never puts a new task on today', () => {
+    const next = (minute: number) => at(minute, NEXT), text = 'gym from 18 to 19:30, bench 5x8 at 70 kilos, squats 5x8 at 90, deadlift 4x6 at 100', read = (app: Olympus, minute: number) => app.world(next(minute)).plans.get(NEXT)!;
+    for (const minute of [1260, 1290, 1335, 1360, 1375]) for (const about of ['its bedtime', 'its text', 'both'] as const) {
+      const app = student(); app.open(next(440)); const morning = JSON.stringify(read(app, 700).blocks); app.open(next(minute));
+      if (about !== 'its text') app.quick(TODAY, { bed: 1470 }, next(minute)); if (about !== 'its bedtime') app.tell(TODAY, text, next(minute)); app.quick(NEXT, { wake: 420 }, next(minute + 1));
+      expect(JSON.stringify(read(app, minute + 1).blocks), `${about}, told at ${minute}`).toBe(morning); expect(app.world(next(minute + 1)).today).toBe(NEXT);
+    }
+  });
   it('an exam of today, added today, has its forecast', () => { const app = student(); app.form([change('exam', 'now', { subject: 'maths', day: TODAY, start: 840, title: 'Surprise', coefficient: 1 }) as Change], at(620)); expect(rows(app.state, 'exam').find((e) => e.key === 'now')!.predicted).toBeGreaterThan(0); });
   it('a new exam tomorrow changes today, a finished homework does not', () => {
     const app = student(30, (d) => d.put('studyTask', 'h', { subject: 'maths', title: 'Exercises', due: addDays(TODAY, 3) })), p = plan(app); app.form([change('studyTask', 'h', { done: true, doneOn: TODAY }) as Change], at(700)); expect(whyChange(app.world(at(700)), p)).toBeNull(); expect(plan(app)).toEqual(p);

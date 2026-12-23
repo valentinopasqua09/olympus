@@ -157,6 +157,7 @@ const BUGS: Bug[] = [
   ['one number in the verdict, another in the list', 'src/agents/hercules/hercules.ts', 'for (const d of world.last(7)) for (const [h, k]', 'for (const d of world.last(14)) for (const [h, k]', BODY],
   ['a wrong tap can never be repaired', OLY, 'if (found.answered !== undefined) this.#unanswer', 'if (false) this.#unanswer', ENGINE],
   ['numbers typed at 23:00 count the cards twice', 'src/ui/told.ts', "l.subject === x.subject", "l.subject !== x.subject", SCREENS],
+  ['a task falls on me at 22:20', OLY, ' || world.minute > world.me.bed - DUSK', '', ENGINE],
   ['an exam about nothing', 'simlab/calendar.ts', 'if (final && mine.some((c) => c.taughtOn < final))', 'if (final)', LIFE],
 ];
 const only = process.argv[2]; // part of a name, to run just that one

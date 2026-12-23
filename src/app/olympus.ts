@@ -29,6 +29,8 @@ const HABITS = new Set<string>(['scrolling', 'video-games', 'alcohol', 'masturba
 const EVENING = 240;
 /** 4:00 in the morning, in minutes of the day told: what I write after that is written the day after. */
 const NEXT_MORNING = 28 * 60;
+/** The last three hours before bed. */
+const DUSK = 180;
 /** Why today's plan is new when yesterday is told this morning. */
 const FOLLOWS = 'it follows what you did yesterday';
 /** Questions about one day, at most. */
@@ -328,10 +330,10 @@ export class Olympus {
     if (next > today) this.save(this.#changed([change('plan', next, this.planFor(next, at).fields as never) as Change]), at); else if (next === today) this.#follow(day, at);
     return row(this.state, 'dayFacts', day)?.confirmed ? this.#award(day, at) : {};
   }
-  /** Yesterday told only now: today was planned without knowing it. Nothing is done yet, so the plan is made again. */
+  /** Yesterday told only now: today was planned without knowing it. Nothing is done yet, so the plan is made again. Not in the evening: a task added two hours before bed only costs points. */
   #follow(day: Day, at: At): void {
     const world = this.world(at), given = world.plans.get(world.today), first = Math.min(...rows(this.state, 'dayText').filter((t) => t.day === day).map((t) => t.order)), now = world.day(world.today);
-    if (!given || now?.told || now?.blocks.length || !Number.isFinite(first) || (first <= given.madeAt && given.changed !== FOLLOWS)) { this.adapt(at); return; }
+    if (!given || now?.told || now?.blocks.length || world.minute > world.me.bed - DUSK || !Number.isFinite(first) || (first <= given.madeAt && given.changed !== FOLLOWS)) { this.adapt(at); return; }
     this.#replace(world, given, planDay(world, world.today, SEED, { from: Math.max(world.minute + 5, world.me.wake) }), at, FOLLOWS);
   }
   /** The plan of a day to come, seen from its own morning. */

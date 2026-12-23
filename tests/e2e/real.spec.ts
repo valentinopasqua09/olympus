@@ -121,7 +121,7 @@ test.use({ timezoneId: TZ, locale: 'en-GB', contextOptions: { reducedMotion: 're
 for (const who of (process.env.REAL_WHO ?? 'athlete,founder').split(',')) test(`${who}: ${DAYS} days in the real app end like the same days in SimLab`, async ({ page }, info) => {
   test.setTimeout(60_000 + DAYS * 25_000); page.setDefaultTimeout(8000); const faults = watch(page), person = PEOPLE.find((p) => p.id === who)!, engine = new Recorder(); simulate(person, seeds('training', 3)[2]!, START, DAYS, engine);
   await page.addInitScript(() => { const old = crypto.randomUUID.bind(crypto), w = window as unknown as { keys: string[] }; w.keys = []; crypto.randomUUID = () => ((w.keys.length > 1 ? w.keys.shift() : w.keys[0]) ?? old()) as ReturnType<typeof old>; if (matchMedia('(pointer: coarse)').matches) document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '17px'; }); });
-  const hands = new Hands(page), at = (now: number) => page.clock.setSystemTime(now), graded: string[] = [], grades = new Map<string, number | null>(); let first = true, wrong = 0, lines = 0; const odd: string[] = [];
+  const hands = new Hands(page), at = async (now: number): Promise<void> => { if (now > clock) { clock = now; await page.clock.setSystemTime(now); } /* a real clock never goes back */ }, graded: string[] = [], grades = new Map<string, number | null>(); let clock = 0, first = true, wrong = 0, lines = 0; const odd: string[] = [];
   await page.clock.install({ time: engine.steps[0]!.message.now }); await page.goto(''); await ready(page);
   const mornings: string[] = []; let read = 0;
   for (const { message: m, questions, lines: heard, morning } of engine.steps) {
