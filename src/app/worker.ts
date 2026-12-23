@@ -1,0 +1,21 @@
+// The agents think here, away from the screen: a tap is never slowed down by a calculation.
+import { EventStore, StorageFullError } from '../core/log/store.ts';
+import type { LogEvent } from '../core/log/event.ts';
+import { Core } from './core.ts';
+import type { Answer, Ask, News } from './protocol.ts';
+import type { ViewName } from './views/index.ts';
+
+const post = (m: Answer | News): void => (self as unknown as { postMessage(m: unknown): void }).postMessage(m);
+const tabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('olympus-log'), device = new URLSearchParams(self.location.search).get('device') ?? 'device';
+const ready = (async () => {
+  const core = await Core.open(await EventStore.open(), () => crypto.randomUUID(), device);
+  core.onSaved = (events) => tabs?.postMessage(events);
+  tabs?.addEventListener('message', (m: MessageEvent<LogEvent[]>) => { core.receive(m.data); post({ news: 'changed', damaged: core.damaged, events: core.app.state.size }); });
+  post({ news: 'ready', damaged: core.damaged, events: core.app.state.size });
+  return core;
+})();
+self.addEventListener('message', (m: MessageEvent<Ask>) => void (async () => {
+  const q = m.data;
+  try { const core = await ready; post({ id: q.id, ok: true, result: 'view' in q ? core.view(q.view as ViewName, q.at, q.args) : 'act' in q ? await core.act(q.act, q.at) : await core.backup(q.at) }); }
+  catch (e) { post({ id: q.id, ok: false, error: e instanceof Error ? e.message : String(e), code: e instanceof StorageFullError ? 'full' : e instanceof Error && (e.name === 'BackupError' || e.message.startsWith('Refused')) ? 'refused' : 'broken' }); }
+})());

@@ -3,15 +3,19 @@
 import { daysBetween } from '../src/core/day.ts';
 import type { World } from '../src/agents/world.ts';
 import { minutesOf } from '../src/agents/world.ts';
+import { planDay } from '../src/agents/zeus/plan.ts';
+import { SEED } from '../src/app/olympus.ts';
 import type { Guidance, GuidanceItem } from './life.ts';
 import { asked, Olympus } from './olympus.ts';
 import { Rng } from './rng.ts';
 
 abstract class Rival extends Olympus {
+  /** The rivals never change their mind during the day. */
+  override shown(): Guidance | null { return null; }
   /** What to do with this much time, most important first. */
   abstract choose(world: World, day: string, minutes: number): Omit<GuidanceItem, 'start'>[];
   override guide(now: number, tz: string, day: string): Guidance {
-    const world = this.world(now, tz, day), plan = (world.plans.get(day) ?? this.plan(world, day).fields), blocks = [...plan.blocks].sort((a, b) => a.start - b.start), total = blocks.reduce((s, b) => s + minutesOf(b), 0);
+    const world = this.world(now, tz, day), plan = (world.plans.get(day) ?? planDay(world, day, SEED).fields), blocks = [...plan.blocks].sort((a, b) => a.start - b.start), total = blocks.reduce((s, b) => s + minutesOf(b), 0);
     const items: GuidanceItem[] = []; let i = 0, used = 0;
     // Poured into the hours Zeus would use, one thing after the other.
     for (const x of this.choose(world, day, total)) {
@@ -43,6 +47,7 @@ export class NearestDeadline extends Rival {
 /** Zeus, but Hercules is replaced by dice: any of my sports, any session, any day, any length. The same total time as Hercules asks, never more. */
 export class RandomTraining extends Olympus {
   #time = 0;
+  override shown(): Guidance | null { return null; }
   override guide(now: number, tz: string, day: string): Guidance {
     const g = super.guide(now, tz, day), world = this.world(now, tz, day), sports = world.all('mySport').filter((s) => s.active).map((s) => s.sport).sort(), dice = new Rng(`dice/${day}`), items = g.items.filter((i) => i.activity !== 'sport');
     this.#time += g.items.filter((i) => i.activity === 'sport').reduce((s, i) => s + i.minutes, 0);

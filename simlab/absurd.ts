@@ -40,6 +40,7 @@ export class Critic {
 
   /** What the person reads in the morning. `past` is the hidden truth of the days before. */
   morning(day: string, state: LogState, plan: Plan, said: readonly Said[], past: readonly TrueDay[]): void {
+    if (this.#texts.at(-1)?.day === day) this.#texts.pop();
     const c = (rule: number, ok: boolean, detail: () => string) => this.#check(rule, day, ok, detail), at = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, blocks = [...plan.blocks].sort((a, b) => a.start - b.start), long = (l: typeof blocks) => l.reduce((s, b) => s + b.end - b.start, 0);
     const profile = rows(state, 'profile')[0]!, away = rows(state, 'period').some((p) => day >= p.from && day <= p.until), classes = away ? [] : rows(state, 'classBlock').filter((k) => k.weekday === weekday(day)), exams = rows(state, 'exam'), today = exams.filter((e) => e.day === day && e.start !== null), eve = exams.filter((e) => e.day === addDays(day, 1) && e.grade === null), events = rows(state, 'fixedEvent').filter((e) => e.day === day);
     const work = blocks.filter((b) => WORK.has(b.activity) && !b.rest), sports = blocks.filter((b) => b.activity === 'sport'), hard = (d: string) => rows(state, 'block').filter((b) => b.day === d && b.activity === 'sport' && b.end - b.start >= 35), before = past.at(-1), clash = (a: { start: number; end: number }, from: number, to: number) => a.start < to && a.end > from, bed = plan.bed ?? profile.bed;

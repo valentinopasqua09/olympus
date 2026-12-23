@@ -19,7 +19,7 @@ export interface Answer { question: number; value: number | string | boolean }
 /** A line of the timetable, as the person sees it on the screen. */
 export interface Line { start: number; activity: Activity; subject: Subject | null; sport: string | null }
 /** Anything that plays the role of the app: the real engines, or a rival. */
-export interface AppUnderTest { receive(message: Message): void; guide(now: number, tz: string, day: string): Guidance; /** What the app understood of a day, if it shows it. */ timetable?(day: string): Line[]; /** The quick questions it asks about a day. */ questions?(day: string): Question[] }
+export interface AppUnderTest { receive(message: Message): void; guide(now: number, tz: string, day: string): Guidance; /** What the app understood of a day, if it shows it. */ timetable?(day: string): Line[]; /** The quick questions it asks about a day. */ questions?(day: string): Question[]; /** What is on the screen later the same day. Null: nothing changed since the morning. */ shown?(now: number, tz: string, day: string): Guidance | null }
 export interface SimDay { truth: TrueDay; said: Said | null; guidance: Guidance }
 export interface Run { person: Person; seed: string; life: Life; days: SimDay[] }
 
@@ -138,16 +138,18 @@ export function simulate(person: Person, seed: string, start: string, count: num
     if (forms.length) app.receive(pass({ now: morning, tz: before, day, text: null, changes: forms, fixes: [], answers: [] }));
     watch?.(life);
     const guidance = structuredClone(app.guide(morning, before, day));
-    if (late) tell(late.message, late.said, late.truth, true);
+    // Told in the morning: today's plan may change at once, and the person sees the new one.
+    let seen = guidance;
+    if (late) { tell(late.message, late.said, late.truth, true); seen = structuredClone(app.shown?.(late.message.now, late.message.tz, day) ?? guidance); }
     late = null;
-    const truth = life.nextDay(guidance);
+    const truth = life.nextDay(seen);
     const said = speak(person, truth, life.results, (id) => life.businesses.find((b) => b.id === id)!.title, rng);
     if (said) {
       const message: Message = { now: momentOf(day, said.writtenAt, truth.tz), tz: truth.tz, day, text: said.text, changes: quickLog(life, truth, person, rng.fork(`quick/${day}`)), fixes: [], answers: [] };
       if (said.writtenAt > 28 * 60) late = { message, said, truth };
       else tell(message, said, truth, false);
     }
-    days.push({ truth, said, guidance });
+    days.push({ truth, said, guidance: seen });
   }
   return { person, seed, life, days };
 }

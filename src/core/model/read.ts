@@ -17,6 +17,12 @@ function toRow<K extends Kind>(kind: K, entity: Entity): RowOf<K> | null {
   return row as RowOf<K>;
 }
 
+/** What a field is worth when nobody wrote it. */
+export const usualValue = (kind: Kind, field: string): Json | undefined => structuredClone(shapeOf(kind)[field]?.fallback);
+
+/** A thing as new: every field at its usual value. */
+export const blank = (kind: Kind): Record<string, Json> => Object.fromEntries(Object.entries(shapeOf(kind)).flatMap(([name, f]) => (f.fallback === undefined ? [] : [[name, structuredClone(f.fallback)]])));
+
 /** Things that miss something essential are left out here and reported by `problems`. */
 export function rows<K extends Kind>(state: LogState, kind: K): RowOf<K>[] {
   return state.all(kind).map((e) => toRow(kind, e)).filter((r) => r !== null);

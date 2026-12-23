@@ -62,7 +62,7 @@ export function confirm(state: LogState, day: Day, u: Understood): Change[] {
   u.blocks.forEach((b, i) => {
     const fields: FieldsOf<'block'> = {
       day, ...possibleHours(b.start, b.end), activity: b.activity, title: b.title.slice(0, 300), subject: b.subject, concepts: b.concepts, business: b.business, part: b.part, action: b.action.slice(0, 60),
-      sport: b.sport, effort: null, details: b.details, confidence: b.confidence, guessed: b.said.minutes === null && b.said.end === null,
+      sport: b.sport, effort: null, details: b.details, confidence: b.confidence, guessed: b.said.minutes === null && b.said.end === null, anchor: '',
     };
     add(change('block', `${day}/${i}`, fields) as Change);
   });

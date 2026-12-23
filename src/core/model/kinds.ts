@@ -74,7 +74,14 @@ export const KINDS = {
     day: day(), start: clockMinutes(), end: clockMinutes(), activity: oneOf(ACTIVITIES), title: text(300, ''),
     subject: maybe(subject), concepts: list(id, 50), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''),
     sport: maybe(text(40)), effort: maybe(number(1, 10)), details: record(text(200)), confidence: number(0, 1, 1), /** I did not say how long: the length is a guess. */ guessed: flag(false),
+    /** Where it was said: which text, where in it. Empty: tapped or typed in a form. */ anchor: text(250, ''),
   },
+  /** One line of the timetable that I corrected. It stays corrected when the texts of the day are read again. */
+  dayEdit: { day: day(), anchor: text(250), removed: flag(false), relabel: flag(false), activity: maybe(oneOf(ACTIVITIES)), subject: maybe(subject), sport: maybe(text(40)), start: maybe(clockMinutes()), end: maybe(clockMinutes()) },
+  /** What I tapped about a day. A tap wins over the text, until a later text says something else. `counts`: how many times, per bad habit. */
+  dayFix: { day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), mood: maybe(scale5), drinks: maybe(integer(0, 60)), sick: maybe(flag(false)), counts: record(integer(0, 100)) },
+  /** A quick question about a day, and my answer (both as JSON). Empty answer: still waiting. */
+  question: { day: day(), order: integer(0, 100, 0), anchor: text(250, ''), question: text(4000), answer: text(200, '') },
   /** What the timetable alone can't hold: when I got up, went to bed, bad habits (one count per habit). Confirmed by me. */
   dayFacts: {
     day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), slips: record(integer(0, 100)), confirmed: flag(false),
@@ -98,6 +105,10 @@ export const KINDS = {
     bed: maybe(clockMinutes()), light: flag(false), /** A mark of what the plan was built on. */ basis: text(100, ''), /** Why it is not the plan of the evening before. */ changed: text(60, ''),
   },
   notice: { at: number(0, 1e15), title, body: text(1000, ''), read: flag(false), code: text(60, '') },
+  /** Experience. One row per amount, so points can only go up, even when two devices disagree. */
+  xp: { day: day(), agent: oneOf([...AGENTS, 'zeus']), points: integer(0, 1e6) },
+  /** A file kept on this device only: the log holds its name. */
+  document: { subject, title, day: day(), size: integer(0, 1e10, 0) },
   setting: { value: text(1000, '') },
 } satisfies Record<string, Shape>;
 

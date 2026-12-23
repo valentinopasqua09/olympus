@@ -5,7 +5,7 @@ import type { World } from '../world.ts';
 import { minutesOf } from '../world.ts';
 import { clamp, mean, median, quantile, robustMean } from '../stats.ts';
 import { Luck } from '../../core/luck.ts';
-import { MEMORY } from './memory.ts';
+import { curve, MEMORY } from './memory.ts';
 import { DOUBT, toGrade, versionsOf, type Many, type Topic } from './versions.ts';
 
 type Exam = RowOf<'exam'>;
@@ -25,6 +25,8 @@ export interface Study {
   gain(subject: Subject, minutes: number): number;
   /** Which concepts to work on now, the most useful first, never before what they need. */
   focus(subject: Subject, count: number): Level[];
+  /** How much of a concept I still master today, 0-1. */
+  now(id: string): number;
   forecast(exam: Exam, seed: string, minutesPerDay?: number): Forecast;
   /** Minutes a day I usually give to this subject. */
   usual: Record<string, number>;
@@ -118,6 +120,7 @@ export function studyOf(world: World): Study {
     return {
       yield: gives, topics, past: v.past, offset, noise, usual, forecast, program: (e) => v.program(e).map((t) => topics.get(t.id)!),
       gain: (s, minutes) => { const p = planOf(s).points; if (!p.length || minutes <= 0) return 0; const i = minutes / STEP, a = Math.min(p.length, Math.floor(i)), x = a ? p[a - 1]! : 0; return x + (Math.min(p.length, i) - a) * ((p[a] ?? x) - x); },
+      now: (id) => { const t = topics.get(id); return t ? clamp(t.known * curve(today + NOW - t.last, t.stability)) : 0; },
       focus: (s, count) => [...new Set(planOf(s).order)].slice(0, count).map((id) => topics.get(id)!),
     };
   });

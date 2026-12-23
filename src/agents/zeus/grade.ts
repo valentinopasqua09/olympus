@@ -88,6 +88,9 @@ export function doneOf(blocks: readonly { activity: Activity; subject: Subject |
   return out;
 }
 
+/** How much of each line of the plan is done, from 0 to 1. The same rule as the grade, so a tick on the screen never lies. */
+export const progressOf = (plan: Pick<Plan, 'blocks'>, blocks: Parameters<typeof doneOf>[0]): number[] => match(plan.blocks.map((b) => ({ activity: b.activity, subject: b.subject, sport: b.sport ?? null, minutes: b.end - b.start, weight: b.weight, rest: b.rest })), doneOf(blocks)).credit;
+
 export type DayGrade = { grade: Grade; why: null } | { grade: null; why: 'no-log' | 'no-plan' | 'sick' | 'distress' | 'nothing-understood' };
 export function gradeDay(world: World, day: string): DayGrade {
   const d = world.day(day), plan = world.plans.get(day);

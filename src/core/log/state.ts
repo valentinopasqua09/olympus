@@ -54,6 +54,9 @@ export class LogState {
     return entity && entity.fields.get(DELETED)?.value !== true ? entity : undefined;
   }
 
+  /** Known, but erased. */
+  erased(kind: string, key: string): boolean { return this.#kinds.get(kind)?.get(key)?.fields.get(DELETED)?.value === true; }
+
   all(kind: string): Entity[] {
     return [...this.#kinds.get(kind)?.values() ?? []]
       .filter((e) => e.fields.get(DELETED)?.value !== true)

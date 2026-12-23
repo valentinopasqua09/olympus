@@ -46,6 +46,8 @@ jobs:
       - run: npx playwright test --project=${{ matrix.device }}
         env: { HOME: /root }
   publish:
+    # Paused until the whole app is finished: the page online stays the last test page. Turned on again in step 7 (repository variable PUBLISH = yes).
+    if: vars.PUBLISH == 'yes'
     needs: [guard, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 10

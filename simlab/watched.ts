@@ -25,6 +25,12 @@ export class Watched extends Olympus {
     if (day.endsWith('-01')) { const month = monthReport(world, addDays(day, -1), 'olympus'); for (const text of [month.decision.text, ...month.records, ...Object.values(month.progress)]) this.critic.text(day, text); }
     return guidance;
   }
+  /** A plan changed during the day is checked like the first one. */
+  override shown(now: number, tz: string, day: string): Guidance | null {
+    const world = this.world(now, tz, day), plan = world.plans.get(day)!;
+    if (plan.changed) { this.critic.morning(day, this.state, plan, plan.advice.map((a) => ({ code: a.code, about: a.title, text: say(a.code, a.data, day) })), this.life?.history ?? []); this.obeyed(day, plan); }
+    return super.shown(now, tz, day);
+  }
   /** Maximum minutes, forbidden muscles, rest, blocked hours, minimum minutes: read again from the saved plan. */
   obeyed(day: string, plan: Plan): void {
     const minutes = (agent: string, tag?: unknown) => plan.blocks.filter((b) => b.agent === agent && !b.rest && (!tag || b.business === tag)).reduce((s, b) => s + b.end - b.start, 0);
