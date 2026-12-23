@@ -93,6 +93,8 @@ const BUGS: Bug[] = [
   ['late sport after a short night', COND, "(const a of ['job', 'money', 'hercules'] as const)", "(const a of ['job', 'money'] as const)", ZEUS],
   ['a full day right after the fever', HABITS, 'easing(world, day) ? Math.min(most, PACE.easy) : most', 'most', ZEUS],
   ['silence after the fever means healthy', HABITS, 'Math.min(3, ill.length) : 4)', 'Math.min(3, ill.length) : 0)', ZEUS],
+  ['old healthy weeks hide a month of illness', 'src/agents/zeus/habits.ts', 'const all = lately(world, day), most', 'const all = world.last(90).slice(-28).map(usefulMinutes), most', ZEUS],
+  ['ill days without news are forgotten', 'src/agents/zeus/habits.ts', 'i <= 28 && ill > 0', 'i <= 28 && ill > 9', ZEUS],
   ['the list never gets shorter', 'src/agents/zeus/habits.ts', 'clamp(Math.round(PACE.few + PACE.more * done), 3, 7)', '7', ZEUS],
   ['the month says all is well with low grades', REPORT, 'average < 10 || ', 'average < -1 || ', ZEUS],
   ['a second training the same day', PLAN, "if (before.some((b) => b.activity === 'sport'))", 'if (false)', ZEUS],

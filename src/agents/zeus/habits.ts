@@ -26,6 +26,12 @@ export function easing(world: World, day: Day): { since: number; heard: boolean 
   const since = daysBetween(last, day), heard = world.days.some((d) => d.told && d.day > last && d.day < day);
   return since <= (heard ? Math.min(3, ill.length) : 4) ? { since, heard } : null;
 }
+/** Useful minutes of my last 28 days, of the calendar: weeks of good health before a bad month prove nothing. After an ill day, no news means nothing done (4 days at most). Too few days told: the last ones I told, wherever they are. */
+export function lately(world: World, day: Day): number[] {
+  const out: number[] = []; let ill = 0;
+  for (let i = 32; i >= 1; i--) { const f = world.day(addDays(day, -i)); ill = f?.told ? (f.sick ? 4 : 0) : ill; if (i <= 28 && f?.told) out.push(usefulMinutes(f)); else if (i <= 28 && ill > 0) out.push(0); if (!f?.told) ill--; }
+  return out.length >= 5 ? out : world.last(90).slice(-28).map(usefulMinutes);
+}
 /** Minutes of real work I can do on a day like this one. Classes take energy, so school days are counted apart. */
 export function capacity(world: World, day: Day): { minutes: number; usual: number; days: number; done: number | null } {
   const school = world.classesOn(day).length > 0, normal = world.last(42).filter((d) => !d.sick && !d.distress && !world.period(d.day, 'trip'));
@@ -37,7 +43,7 @@ export function capacity(world: World, day: Day): { minutes: number; usual: numb
   // Doing almost everything: a bit more. Doing half: ask for less, but never give up.
   const trust = done === null ? 1 : clamp(0.72 + 0.42 * done, 0.8, 1.12);
   // Whatever the day, never close to twice what I usually manage.
-  const all = world.last(90).slice(-28).map(usefulMinutes), most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown, top = easing(world, day) ? Math.min(most, PACE.easy) : most; // the planner may go 30 minutes over
+  const all = lately(world, day), most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown, top = easing(world, day) ? Math.min(most, PACE.easy) : most; // the planner may go 30 minutes over
   return { minutes: clamp(usual * PACE.challenge * trust, 45, top), usual, days: like.length, done };
 }
 /** How many things in a day, from the share of my lists that I really do. */

@@ -8,7 +8,7 @@ import { money } from '../../src/agents/money/money.ts';
 import { valueAt, type Condition, type ConditionKind } from '../../src/agents/types.ts';
 import { minutesOf, type Plan, type World } from '../../src/agents/world.ts';
 import { conditionsFor, settle } from '../../src/agents/zeus/conditions.ts';
-import { bedtime, easing, thingsFor } from '../../src/agents/zeus/habits.ts';
+import { bedtime, capacity, easing, lately, thingsFor } from '../../src/agents/zeus/habits.ts';
 import { MOST, noticesOf, prepare, useful } from '../../src/agents/zeus/notices.ts';
 import { morningPlan, planDay, replan } from '../../src/agents/zeus/plan.ts';
 import { dayReport, monthReport, weekReport } from '../../src/agents/zeus/report.ts';
@@ -162,6 +162,17 @@ describe('notifications', () => {
     const d = student(), w = d.world(300), p = planOf(w), n = noticesOf(w, TODAY, p).find((x) => x.about)!; expect(useful(w, n)).toBe(true);
     const b = p.blocks.find((x) => x.start === n.minute + 5)!; d.told(TODAY, { bed: null }).block(TODAY, b.activity, 460, { minutes: minutesOf(b), subject: b.subject, sport: b.sport }); expect(useful(d.world(400), n)).toBe(false);
   });
+});
+describe('a month with three illnesses', () => {
+  /** Healthy weeks of 4 hours a day, then ill again and again. Many ill days are never told. */
+  const month = (sickDays: number[], silent: number[]) => { const d = student(0); for (let i = 75; i >= 1; i--) { const day = ago(i), sick = sickDays.includes(i); if (silent.includes(i)) continue; d.told(day, { sick }); if (!sick) d.block(day, 'study', 900, { minutes: i > 28 ? 240 : 160, subject: 'physics' }); } return d.world(); };
+  const bad = [26, 25, 24, 18, 17, 9, 8], quiet = [23, 22, 21, 16, 15, 14, 13, 7, 6, 5];
+  it('the days of illness I did not tell count as nothing done, 4 at most, and old healthy weeks no longer count', () => {
+    const l = lately(month(bad, quiet), TODAY); expect(l).toHaveLength(28); expect(l.filter((m) => m === 0)).toHaveLength(17); expect(Math.max(...l)).toBeLessThan(240);
+    const lost = lately(month([20], [19, 18, 17, 16, 15, 14, 13]), TODAY); expect(lost.filter((m) => m === 0)).toHaveLength(5); expect(lost).toHaveLength(25);
+  });
+  it('never close to twice what I really managed: 150 minutes at most', () => { const w = month(bad, quiet); expect(capacity(w, TODAY).minutes).toBeLessThanOrEqual(120); const work = planDay(w, TODAY, 's').fields.blocks.filter((b) => !b.rest && ['study', 'anki', 'sport', 'business'].includes(b.activity)).reduce((s, b) => s + minutesOf(b), 0); expect(work).toBeLessThanOrEqual(150); });
+  it('almost no day told lately: what I told before still counts', () => { const l = lately(month([], Array.from({ length: 26 }, (_, i) => i + 1)), TODAY); expect(l).toHaveLength(28); expect(Math.max(...l)).toBeGreaterThanOrEqual(240); });
 });
 describe('questions', () => {
   it('never more than 3 in one evening', () => {

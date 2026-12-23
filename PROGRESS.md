@@ -14,20 +14,19 @@
 - The four agents (`src/agents/job|hercules|money|life`), planner, conditions, grade, questions, voice, reports, notifications (`src/agents/zeus`)
 - SimLab: exact judge (tested against a slow calculation), 3 rivals, dice instead of Hercules, critic with 58 rules, work-time check
 - Job's new engine (`src/agents/job/versions.ts`): 60 possible versions of me, corrected by my grades and cards (D67-D75)
-- 289 tests pass, 102 of 102 planted bugs caught
+- 293 tests pass, 104 planted bugs caught
 
-## Owner's new target (23 December): right subject 90%, gate 4 stays CLOSED
+## Right subject: the owner accepted 66% on 23 December (D79), 80% and 90% are not reached
 - Final version, fresh validation year, same 36 lives: right subject 60.6% → 66.2% (difference +5.6, 95%: 2.9 to 8.4: real)
 - Same year against the rivals: +0.381 / +0.258 / +0.240, 0 absurd in 1.88 M checks, orders 0 broken of 14,748, work time 21%. Exam predictions: middle error 1.3 (old 1.2), inside the range 82% (old 77%)
 - But the whole life does not change: new - old Zeus -0.001 (-0.057 to 0.054), exam grades +0.01 point
 - A perfect choice (100%, scratch copy that knows the truth) would add only +0.09 exam point (-0.02 to 0.19), D78
 - No new question kept: each one was measured, none helped (D71)
 - Ceiling (perfect agent that knows the hidden formulas but only what I tell): about 73%. With every minute and chapter told: 84%. With the true weight and hours of each chapter too: about 95%
-- So 90% cannot be reached with what the app knows. Finish as close as possible, show the proof, ASK the owner. Never lower the target silently
 
 ## Exact next action
-1. The owner decides about the 90% target (the question was asked on 23 December). Do not open the locked groups before
-2. Then gate 4 on the two fresh locked groups (`locked` v3, `locked-b` v4), once; SIM_REPORT.md; push; robot + iPhone lane
+1. Gate 4, first try on locked v3 + v4: one fault (rule 30 after three illnesses in a month), fixed (D80). 120 new practice lives are checking the fix: `.cache/hunt.ts`
+2. Gate 4 again on the new locked groups (v5, v6): `OLYMPUS_GATE=1 SIM_SEEDS=5 SIM_DAYS=365 SIM_GROUP=locked` then `locked-b`; `node scripts/sim-report.ts locked,locked-b 5`; push; robot + iPhone lane
 3. Step 5 only after gate 4
 
 ## Known bugs / risks
