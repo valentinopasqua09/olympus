@@ -45,7 +45,7 @@ export const LINES = {
   'bad-day': ['It happens. Tomorrow starts with one thing.', 'A hard day. It is over.', 'This one is behind you.', 'One day. Not you.'],
   'bed': ['In bed at {time}.', 'Screens off. Bed at {time}.', 'The day ends at {time}.'],
   'bed/exam': ['{subject} tomorrow. In bed at {time}.', 'Sleep wins exams. {time}.', 'Bed at {time}. {subject} tomorrow.'],
-  'morning': ['Today: {n}. First: {what}, {time}.', '{n} today. Start with {what} at {time}.', 'The plan is ready. {what}, {time}. {n} in all.'],
+  'morning': ['Today: {n}. First: {what}, {time}.', '{n} today. Start with {what} at {time}.', 'Start with {what} at {time}. {n} today.'],
 } as const;
 export type Code = keyof typeof LINES;
 const hash = (s: string): number => { let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; return h; };

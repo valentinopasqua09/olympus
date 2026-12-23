@@ -58,6 +58,10 @@ describe('the heart of the app', () => {
     const other = await start(); expect(await other.core.act({ do: 'restore', text: file }, at(TODAY, 1302))).toMatchObject({ damaged: 0 }); expect(see(other.core)).toBe(see(core)); expect(await other.core.act({ do: 'restore', text: file }, at(TODAY, 1303))).toMatchObject({ added: 0 });
     await expect(other.core.act({ do: 'restore', text: 'hello' }, at(TODAY, 1304))).rejects.toThrow(); expect(see(other.core)).toBe(see(core));
   });
+  it('a new device that was opened first never spoils the backup', async () => {
+    const { core } = await start(); await core.act({ do: 'form', changes: [me] }, at(TODAY, 480)); await core.act({ do: 'open' }, at(TODAY, 481)); const file = await core.backup(at(TODAY, 1200)), before = core.view('day', at(TODAY, 1370));
+    const other = await start(); await other.core.act({ do: 'open' }, at(TODAY, 1370)); await other.core.act({ do: 'restore', text: file }, at(TODAY, 1370)); await other.core.act({ do: 'open' }, at(TODAY, 1370)); expect((before as { planned: unknown[] }).planned.length).toBeGreaterThan(0); expect(other.core.view('day', at(TODAY, 1370))).toEqual(before);
+  });
   it('does taps one after the other, even when they come together', async () => {
     const { core } = await start(); await core.act({ do: 'form', changes: [me] }, at(TODAY, 480));
     await Promise.all([1, 2, 3, 4, 5].map((mood) => core.act({ do: 'quick', day: TODAY, tap: { mood } }, at(TODAY, 1300)))); expect(rows(core.app.state, 'mood').map((m) => m.value)).toEqual([5]);

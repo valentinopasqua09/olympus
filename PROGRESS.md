@@ -1,6 +1,6 @@
 # Progress
 
-**Step 4 of 9 finished.** Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December 2026. Step 5 waits for the owner's "go".
+**Step 4 of 9 finished.** Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December 2026. **Step 5 is running** (the owner said to start it on 23 December).
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -21,15 +21,19 @@
 - Ceiling of a perfect agent: about 73% with what I tell, 84% with every minute and chapter told, about 95% with the true weight and hours too (D77)
 - A perfect choice would add only +0.09 exam point (-0.02 to 0.19), D78. No new question kept: none helped (D71)
 
+## Step 5, running (D83-D95)
+- Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac
+- Publishing is paused (`vars.PUBLISH`), because the old test page is still online: turn it on in step 7
+
 ## Exact next action
-1. On "go": step 5 (characters, design, all screens). Read its section of the specification first
-2. From step 5 on, each gate also asks to play 3 full days by hand
-3. For step 5: a log written the next morning ("I'm ill") must remake that day's plan at once; the plan screen says why a plan changed; the quick log needs habit taps, mood, sleep, food, protein, alcohol
+1. Tests of every screen, Mac + iPhone, light + dark (`tests/e2e/`): what each one must show, contrast, touch size. Adapt `shell.spec.ts` and `scripts/ios-safari.ts` to the real app
+2. Real-app lane: a virtual student types and taps in the real interface; same final state as the engine alone
+3. Gate 5: everything, planted bugs for the new engine, training lives again, new locked groups (versions 7 and 8 in `simlab/seeds.ts`), 3 full days played by hand
 
 ## Known bugs / risks
 - False bad habits in ordinary texts: 3 in group v5, exactly the most allowed. Look for the cause on training lives in step 8
 - Fair grade 0.80 for a target of 0.80: no room to lose any
-- Tricky words: about 1 hard trap sentence in 20 can still fool Zeus. So a bad habit must be shown with "not me" before it counts (D34), step 5
+- Tricky words: about 1 hard trap sentence in 20 can still fool Zeus. So a bad habit is shown with "not me" before it counts (D34)
 - "then my phone for an hour" is not understood: shown as unknown words
 - Supabase pause: should be prevented by the night job; confirm after 29 December 2026
 - The owner's iPhone keeps 1 test space on the server (cap 5): the real app must delete it and reuse the place

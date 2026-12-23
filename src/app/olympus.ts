@@ -261,6 +261,8 @@ export class Olympus {
   // --- the day turns ---
   /** Every time the app opens, and when a new day starts. */
   open(at: At): Outcome {
+    // A device that does not know me yet plans nothing: its empty plan would win over the real one when my backup or my other device arrives.
+    if (!row(this.state, 'profile', 'me')) return { won: {} };
     const world = this.world(at), day = world.today, started = row(this.state, 'setting', 'day-started')?.value === day, out: Change[] = [], won: Partial<Record<Player, number>> = {};
     if (!started) {
       // A day I told and did not look at again: what Zeus understood is taken as right.

@@ -4,12 +4,10 @@ import { minutesOf } from '../../agents/world.ts';
 import { SPORTS } from '../../agents/hercules/sports.ts';
 import { ACTIVITY_NAME, SUBJECT_NAME } from '../../agents/words.ts';
 import { addDays, daysBetween, type Day } from '../../core/day.ts';
-import type { Activity, Agent, Subject } from '../../core/model/kinds.ts';
+import type { Activity, Subject } from '../../core/model/kinds.ts';
 import { levelOf, points, rankOf, type Level, type Player } from '../game.ts';
 
-export type Tone = Agent | 'zeus' | 'bad' | 'plain';
-const TONE: Partial<Record<Activity, Tone>> = { study: 'job', anki: 'job', sport: 'hercules', business: 'money', hobby: 'life', social: 'life', family: 'life', scrolling: 'bad', 'video-games': 'bad', alcohol: 'bad', masturbation: 'bad' };
-export const toneOf = (a: Activity): Tone => TONE[a] ?? 'plain';
+export { toneOf, type Tone } from '../tone.ts';
 export interface Thing { activity: Activity; subject: Subject | null; sport?: string | null; business?: string | null; title?: string }
 /** The short name of something I did or will do. */
 export function nameOf(world: World, b: Thing): string {

@@ -78,7 +78,7 @@ export interface JobVerdict { subjects: Verdict[]; /** Where the next hour gains
 /** No exam in sight: is what I do enough? My last grades tell, never the minutes alone. */
 export function quiet(world: World, usual: number | null): string {
   const low = world.subjects.flatMap((s) => { const last = world.exams.filter((e) => e.subject === s && e.grade !== null).at(-1), target = world.target(s).target; return last && last.grade! < target ? [{ s, grade: last.grade!, target }] : []; }).sort((a, b) => b.target - b.grade - (a.target - a.grade))[0];
-  if (low) return `No exam in sight: time to catch up. ${SUBJECT_NAME[low.s]}: ${low.grade}/20, you want ${low.target}.${usual === null ? '' : ` ${duration(usual)} a day is not enough.`}`;
+  if (low) return `No exam in sight: time to catch up. Last grade in ${SUBJECT_NAME[low.s]}: ${low.grade}/20, you want ${low.target}.${usual === null || usual < 5 ? '' : ` ${duration(Math.round(usual / 5) * 5)} a day is not enough.`}`;
   if (usual === null || usual < 30) return 'No exam in sight. Half an hour a day keeps it easy.';
   return `No exam in sight. ${duration(usual)} a day${world.exams.some((e) => e.grade !== null) ? ', and your grades hold' : ''}. Keep it.`;
 }

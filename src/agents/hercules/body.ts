@@ -29,7 +29,7 @@ export function sessionOf(b: Block): Session | null {
 }
 
 export interface BodyState {
-  sessions: Session[]; /** Average daily load over 42 and 7 days. */ fitness: number; fatigue: number;
+  sessions: Session[]; /** Average daily load over 42 and 7 days. */ fitness: number; fatigue: number; /** The same two, day after day. */ curve: { day: Day; fitness: number; fatigue: number }[];
   /** 0-100: ready for something hard? */ readiness: number; /** This week compared with my usual week. 1 = as usual. */ jump: number; weekLoad: number; usualWeek: number;
   /** 0 = destroyed, 1 = fresh. */ fresh: Map12; /** Work of each muscle over 7 days, in hours of hard work. */ week: Map12; /** Hard sets per muscle over 7 days. */ sets: Map12; /** Days since each muscle really worked. */ since: Map12;
   cardioMinutes: number; count7: number; lastHard: number; /** Days with real training among the last 6. */ days6: number;
@@ -42,8 +42,8 @@ export function bodyOf(world: World): BodyState {
     for (const s of sessions) byDay.set(s.day, (byDay.get(s.day) ?? 0) + s.load);
     // A day I did not tell counts as an average one: silence is not rest.
     const toldDays = world.days.filter((d) => d.told), usual = toldDays.length ? sessions.reduce((a, s) => a + s.load, 0) / toldDays.length : 0;
-    let fitness = usual, fatigue = usual;
-    for (let i = Math.max(0, n - 120); i < n; i++) { const day = addDays(first, i), load = world.day(day)?.told ? byDay.get(day) ?? 0 : usual; fitness += (load - fitness) / 42; fatigue += (load - fatigue) / 7; }
+    let fitness = usual, fatigue = usual; const curve: BodyState['curve'] = [];
+    for (let i = Math.max(0, n - 120); i < n; i++) { const day = addDays(first, i), load = world.day(day)?.told ? byDay.get(day) ?? 0 : usual; fitness += (load - fitness) / 42; fatigue += (load - fatigue) / 7; curve.push({ day, fitness: Math.round(fitness), fatigue: Math.round(fatigue) }); }
     const loadOf = (from: number, to: number) => { let sum = 0; for (let i = from; i <= to; i++) { const day = addDays(world.today, -i); sum += world.day(day)?.told ? byDay.get(day) ?? 0 : i <= n ? usual : 0; } return sum; };
     const weekLoad = loadOf(1, 7), weeks = clamp(n / 7, 1, 4), usualWeek = Math.max(300, loadOf(8, 28) / Math.max(1, weeks - 1) || weekLoad);
     const nights = [0, 1, 2].map((i) => world.sleep(addDays(world.today, -i))).filter((h) => h !== null), sleep = nights.length ? nights.reduce((a, h) => a + h, 0) / nights.length : 7.5;
@@ -63,7 +63,7 @@ export function bodyOf(world: World): BodyState {
     }
     for (const m of MUSCLES) fresh[m] = clamp(1 - fresh[m]);
     const form = fitness > 0 ? (fitness - fatigue) / Math.max(fitness, 60) : 0;
-    return { sessions, fitness, fatigue, readiness: Math.round(100 * clamp(0.68 + 0.55 * form + 0.06 * clamp(sleep - 7.5, -3, 1))), jump: weekLoad / usualWeek, weekLoad, usualWeek, fresh, week, sets, since, cardioMinutes, count7, lastHard, days6: new Set(sessions.filter((s) => s.load >= 180 && s.day < world.today && daysBetween(s.day, world.today) <= 6).map((s) => s.day)).size };
+    return { sessions, fitness, fatigue, curve, readiness: Math.round(100 * clamp(0.68 + 0.55 * form + 0.06 * clamp(sleep - 7.5, -3, 1))), jump: weekLoad / usualWeek, weekLoad, usualWeek, fresh, week, sets, since, cardioMinutes, count7, lastHard, days6: new Set(sessions.filter((s) => s.load >= 180 && s.day < world.today && daysBetween(s.day, world.today) <= 6).map((s) => s.day)).size };
   });
 }
 

@@ -5,24 +5,29 @@ import { addDays, type Day } from '../../core/day.ts';
 import { AGENTS, type Agent } from '../../core/model/kinds.ts';
 import { row } from '../../core/model/read.ts';
 import { gradeDay } from '../../agents/zeus/grade.ts';
-import { streak } from '../game.ts';
+import { RATE, streak } from '../game.ts';
 import type { At, Olympus } from '../olympus.ts';
-import { longDate, rankFor, type Rank } from './common.ts';
+import { lastDays, longDate, rankFor, type Rank } from './common.ts';
 import { dayView, type Line } from './day.ts';
+import { barOf, type GradeBar } from './reports.ts';
 
 export type Face = 'calm' | 'proud' | 'worried' | 'speaking';
+/** One line of the plan, with what it brings. */ export interface Quest extends Line { index: number; xp: number }
 export interface HomeView {
   day: Day; date: string; minute: number; hello: string; ready: boolean;
   grade: { value: number; label: string } | null; face: Face; done: number; asked: number;
-  next: { line: Line; index: number; when: string; now: boolean } | null; quests: Line[]; bed: number | null; changed: string; light: boolean; told: boolean; sealed: boolean;
+  next: { line: Quest; index: number; when: string; now: boolean } | null; quests: Quest[]; bed: number | null; changed: string; light: boolean; told: boolean; sealed: boolean;
   /** One word from Zeus: what is new, or what matters now. */ word: { text: string; to: string | null; button: string }; unread: number; questions: number;
   agents: { agent: Agent; rank: Rank; face: Face; busy: boolean }[]; zeus: Rank; streak: { days: number; today: boolean; best: number };
+  /** The grades of the last 7 days, today included. Empty before the first one. */ week: GradeBar[];
 }
 export function homeView(app: Olympus, at: At): HomeView {
-  const world = app.world(at), day = world.today, d = dayView(app, at), eve = addDays(day, -1), ready = Boolean(row(app.state, 'profile', 'me')), quests = d.planned, real = quests.filter((q) => !q.rest), open = quests.map((line, index) => ({ line, index })).filter((x) => !x.line.rest && x.line.done < 0.95);
+  const world = app.world(at), day = world.today, d = dayView(app, at), eve = addDays(day, -1), ready = Boolean(row(app.state, 'profile', 'me')), quests = d.planned.map((q, index): Quest => ({ ...q, index, xp: q.rest ? 0 : Math.round((q.end - q.start) * (RATE[q.tone as Agent] ?? 0)) })), real = quests.filter((q) => !q.rest), open = quests.map((line, index) => ({ line, index })).filter((x) => !x.line.rest && x.line.done < 0.95);
   const minute = world.minute, now = open.find((x) => x.line.start <= minute + 5 && x.line.end > minute), next = now ?? open.find((x) => x.line.start > minute) ?? open[0] ?? null, late = next && !now && next.line.end <= minute;
   const yesterday = gradeDay(world, eve), lastPlan = world.plans.get(eve), missing = Boolean(lastPlan && !world.day(eve)?.told && world.days.some((x) => x.day < eve || x.day === eve)), notices = world.all('notice').filter((n) => !n.read).sort((a, b) => b.at - a.at), waiting = d.questions.filter((q) => q.answered === null).length;
   const grade = d.grade ? { value: d.grade.value, label: d.grade.soFar ? 'so far' : 'today' } : !d.told && yesterday.grade ? { value: yesterday.grade.shown, label: 'yesterday' } : null, all = real.length > 0 && real.every((q) => q.done >= 0.95);
+  // A morning message is old news in the afternoon: it stays in the inbox only.
+  const fresh = notices.find((n) => n.code === 'week' || n.code === 'month' || at.now - n.at < 2 * 3600e3);
   const word = ((): HomeView['word'] => {
     if (d.calm) return { text: d.calm[0]!, to: '#/tell', button: 'Read' };
     if (!ready) return { text: 'I am Zeus. Tell me who you are, and I will organise your days.', to: '#/settings', button: 'Start' };
@@ -31,18 +36,19 @@ export function homeView(app: Olympus, at: At): HomeView {
     if (missing) return { text: 'Yesterday is not told yet. One minute is enough.', to: `#/tell/${eve}`, button: 'Tell' };
     if (d.plan?.light) return { text: d.plan.orders[0]?.why || 'A light day. Rest comes first.', to: null, button: '' };
     if (d.plan?.changed) return { text: `New plan: ${d.plan.changed}.`, to: '#/plan', button: 'See it' };
-    if (notices[0]) return { text: `${notices[0].title}. ${notices[0].body}`, to: '#/inbox', button: 'Open' };
+    if (fresh) return { text: `${fresh.title}. ${fresh.body}`, to: '#/inbox', button: 'Open' };
     if (all) return { text: say('win/all', {}, day), to: '#/tell', button: 'Tell my day' };
     if (late) return { text: 'You are late. I can move what is left.', to: 'replan', button: 'Replan' };
     if (minute >= world.me.bed - 90) return { text: 'The day is closing. Tell me how it went.', to: '#/tell', button: 'Tell my day' };
     return next?.line.why ? { text: next.line.why, to: null, button: '' } : { text: 'Nothing is planned now. Enjoy it.', to: null, button: '' };
   })();
+  const week = lastDays(day, 7).map((x) => barOf(world, x));
   const face: Face = d.calm || d.sick ? 'worried' : d.told && d.grade ? (d.grade.value >= 13 ? 'proud' : d.grade.value < 7 ? 'worried' : 'calm') : all ? 'proud' : 'calm';
   return {
     day, date: longDate(day), minute, hello: minute < 720 ? 'Good morning' : minute < 1080 ? 'Good afternoon' : 'Good evening', ready, grade, face, done: real.filter((q) => q.done >= 0.95).length, asked: real.length,
     next: next && !d.told ? { ...next, now: Boolean(now), when: now ? `Now, until ${clock(next.line.end)}` : late ? `Was at ${clock(next.line.start)}` : next.line.start - minute < 60 ? `In ${duration(Math.max(5, Math.round((next.line.start - minute) / 5) * 5))}` : `At ${clock(next.line.start)}` } : null,
     quests, bed: d.bed, changed: d.plan?.changed ?? '', light: d.plan?.light ?? false, told: d.told, sealed: d.sealed, word, unread: notices.length, questions: waiting,
     agents: AGENTS.map((agent) => { const mine = real.filter((q) => q.tone === agent), good = mine.length > 0 && mine.every((q) => q.done >= 0.95); return { agent, rank: rankFor(world, agent), face: good ? 'proud' : d.told && mine.length > 0 && mine.every((q) => q.done < 0.2) ? 'worried' : 'calm', busy: mine.some((q) => q.done < 0.95) }; }),
-    zeus: rankFor(world, 'zeus'), streak: streak(world),
+    zeus: rankFor(world, 'zeus'), streak: streak(world), week: week.some((b) => b.grade !== null) ? week : [],
   };
 }

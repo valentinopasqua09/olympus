@@ -8,7 +8,7 @@ import type { World } from '../agents/world.ts';
 export type Player = Agent | 'zeus';
 const AREA: Partial<Record<Activity, Agent>> = { study: 'job', anki: 'job', sport: 'hercules', business: 'money', hobby: 'life', social: 'life', family: 'life' };
 /** Points per minute. Free time counts too, but nobody becomes a legend by only resting. */
-const RATE: Record<Agent, number> = { job: 1, money: 1.2, hercules: 1.6, life: 0.5 };
+export const RATE: Record<Agent, number> = { job: 1, money: 1.2, hercules: 1.6, life: 0.5 };
 const MOST_MINUTES = 300;
 
 /** What a told day is worth. The time given to each part of my life, and for Zeus the grade itself. */

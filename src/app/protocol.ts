@@ -11,7 +11,10 @@ export type Action =
   | { do: 'edit'; key: string; start?: number; end?: number; right?: { activity: Activity; subject: Subject | null; sport: string | null }; title?: string } | { do: 'remove'; key: string } | { do: 'not-me'; day: Day; habit: string }
   | { do: 'add'; day: Day; block: Blocky; more?: Change[] } | { do: 'tick'; day: Day; index: number; share: number } | { do: 'quick'; day: Day; tap: { wake?: number | null; bed?: number | null; mood?: number; drinks?: number | null; food?: number | null; protein?: 'low' | 'ok' | 'high' | null; sick?: boolean; habit?: { key: string; times: number } } }
   | { do: 'form'; changes: Change[] } | { do: 'replan' } | { do: 'close'; day: Day } | { do: 'seal'; day: Day } | { do: 'undo'; id: number } | { do: 'restore'; text: string } | { do: 'read-notices' };
-export interface Done { /** Points won, per agent. */ won: Partial<Record<Player, number>>; /** Give this back to undo. 0: nothing changed. */ undo: number; /** For a restored backup: entries added, entries damaged. */ added?: number; damaged?: number }
+export interface LevelUp { who: Player; from: number; to: number; rank: string; points: number }
+export interface Done { /** Points won, per agent. */ won: Partial<Record<Player, number>>; /** Who went up. */ levels: LevelUp[]; /** Give this back to undo. 0: nothing changed. */ undo: number; /** For a restored backup: entries added, entries damaged. */ added?: number; damaged?: number }
+/** The first message: which device this is. */
+export interface Hello { hello: string }
 export type Ask = { id: number; at: At } & ({ view: string; args?: unknown } | { act: Action } | { backup: true });
 export type Answer = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string; code: 'full' | 'refused' | 'broken' };
 /** Sent without being asked: the log was read, or something came from another tab. */

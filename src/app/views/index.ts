@@ -14,4 +14,4 @@ export const VIEWS = {
 };
 export type ViewName = keyof typeof VIEWS;
 export type ViewOf<N extends ViewName> = ReturnType<(typeof VIEWS)[N]>;
-export type ArgsOf<N extends ViewName> = Parameters<(typeof VIEWS)[N]> extends [unknown, unknown, infer A] ? A : undefined;
+export type ArgsOf<N extends ViewName> = Exclude<Parameters<(typeof VIEWS)[N]>[2], undefined>;

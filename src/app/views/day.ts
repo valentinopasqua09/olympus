@@ -34,7 +34,7 @@ export interface DayView {
   day: Day; name: string; date: string; today: Day; future: boolean; /** Minutes of my day now, if this is today. */ minute: number | null; me: { wake: number; bed: number };
   planned: Line[]; real: Line[]; busy: { start: number; end: number; title: string; kind: string }[]; bed: number | null; plan: { changed: string; light: boolean; orders: { agent: Agent; why: string }[] } | null;
   wake: number | null; slept: number | null; wentToBed: number | null; mood: number | null; food: number | null; protein: string | null; drinks: number | null; sick: boolean;
-  texts: { key: string; text: string; at: number }[]; told: boolean; sealed: boolean; slips: Slip[]; unknown: string[]; facts: string[]; questions: { key: string; q: Question; /** Null: still open. */ answered: number | string | boolean | null }[];
+  texts: { key: string; text: string; at: number }[]; told: boolean; sealed: boolean; slips: Slip[]; unknown: string[]; facts: string[]; questions: { key: string; q: Question; /** The line it is about, in words. */ about: { start: number; end: number; title: string; words: string } | null; /** Null: still open. */ answered: number | string | boolean | null }[];
   grade: { value: number; soFar: boolean; objectives: number; advice: number | null; falls: Falls[] } | null; why: string | null;
   report: { win: string; problem: string; order: string } | null; calm: readonly string[] | null; tapped: Record<string, number>; habits: { key: string; name: string; severity: Severity }[];
   tomorrow: { day: Day; lines: Line[]; bed: number | null } | null; closes: boolean;
@@ -46,10 +46,13 @@ export function fallsOf(world: World, steps: readonly Step[]): Falls[] {
   const all = [...map.values()].filter((f) => Math.abs(f.points) >= 0.05), tasks = all.filter((f) => f.kind !== 'habit').sort((a, b) => a.points - b.points);
   return [...tasks, ...all.filter((f) => f.kind === 'habit')];
 }
+/** The words around, up to the nearest comma: enough to recognise my own sentence. */
+function around(text: string, from: number, to: number): string { const a = Math.max(text.lastIndexOf(',', from - 1), text.lastIndexOf('.', from - 1), text.lastIndexOf('\n', from - 1)) + 1, ends = [',', '. ', '\n'].map((c) => text.indexOf(c, to)).filter((i) => i >= 0), b = Math.min(text.length, ...ends), s = text.slice(Math.max(a, from - 40), Math.min(b, to + 40)).trim(); return s || text.slice(from, to).trim(); }
 export function dayView(app: Olympus, at: At, args: { day?: Day } = {}): DayView {
   const now = app.world(at), day = args.day ?? now.today, world = day === now.today ? now : app.world(at, day), future = day > now.today, plan = now.plans.get(day), d = now.day(day), facts = row(app.state, 'dayFacts', day), health = row(app.state, 'healthDay', day);
   const reading = future ? null : app.reading(day, at), u = reading?.u ?? null, late = d ? lates(d, now.me) : {}, slips = Object.entries({ ...d?.slips, ...late }).filter(([h, n]) => n > 0 && !now.habitOff(h));
-  const quote = (habit: string): string => { const b = u?.blocks.find((x) => x.activity === habit), s = b?.spans[0]; return s ? reading!.texts[s.text]!.text.slice(s.from, s.to).trim() : habit === 'late-wake' && d?.wake != null ? `Up at ${clock(d.wake)}, target ${clock(now.me.wake)}` : habit === 'late-bed' && d?.bed != null ? `Bed at ${clock(d.bed)}, target ${clock(now.me.bed)}` : habit === 'alcohol' && health?.drinks ? `${health.drinks} drinks` : 'You said it'; };
+  const quote = (habit: string): string => { const b = u?.blocks.find((x) => x.activity === habit), s = b?.spans[0]; return s ? around(reading!.texts[s.text]!.text, s.from, s.to) : habit === 'late-wake' && d?.wake != null ? `Up at ${clock(d.wake)}, target ${clock(now.me.wake)}` : habit === 'late-bed' && d?.bed != null ? `Bed at ${clock(d.bed)}, target ${clock(now.me.bed)}` : habit === 'alcohol' && health?.drinks ? `${health.drinks} drinks` : 'You said it'; };
+  const aboutOf = (q: Question) => { const b = 'block' in q && q.block !== null ? u?.blocks[q.block] : undefined; return b ? { start: b.start, end: b.end, title: nameOf(now, b), words: b.words } : null; };
   const result = d?.told ? gradeDay(now, day) : null, soFar = !d?.told && plan && d && d.blocks.length && !future && !d.sick ? gradeWith(now, plan, d) : null, grade = result?.grade ?? soFar, next = now.plans.get(addDays(day, 1));
   const report = d?.told ? dayReport(now, day, next ?? null) : null, chips: string[] = [];
   if (u) {
@@ -61,12 +64,12 @@ export function dayView(app: Olympus, at: At, args: { day?: Day } = {}): DayView
   return {
     day, name: sayDay(day, now.today), date: longDate(day), today: now.today, future, minute: day === now.today ? now.minute : null, me: { wake: now.me.wake, bed: now.me.bed },
     planned: plannedLines(now, plan), real: (d?.blocks ?? []).map((b) => realLine(now, b)), bed: plan?.bed ?? null,
-    busy: [...now.classesOn(day).map((c) => ({ start: c.start, end: c.end, title: c.title || (c.subject ? SUBJECT_NAME[c.subject] : 'Class'), kind: 'class' })), ...now.all('fixedEvent').filter((e) => e.day === day).map((e) => ({ start: e.start, end: e.end, title: e.title, kind: 'event' })), ...now.exams.filter((e) => e.day === day).map((e) => ({ start: e.start ?? 540, end: (e.start ?? 540) + 120, title: `${SUBJECT_NAME[e.subject]} exam`, kind: 'exam' }))].sort((a, b) => a.start - b.start),
+    busy: [...now.classesOn(day).map((c) => ({ start: c.start, end: c.end, title: c.subject && c.title.toLowerCase() === c.subject ? SUBJECT_NAME[c.subject] : c.title || (c.subject ? SUBJECT_NAME[c.subject] : 'Class'), kind: 'class' })), ...now.all('fixedEvent').filter((e) => e.day === day).map((e) => ({ start: e.start, end: e.end, title: e.title, kind: 'event' })), ...now.exams.filter((e) => e.day === day).map((e) => ({ start: e.start ?? 540, end: (e.start ?? 540) + 120, title: `${SUBJECT_NAME[e.subject]} exam`, kind: 'exam' }))].sort((a, b) => a.start - b.start),
     plan: plan ? { changed: plan.changed, light: plan.light, orders: plan.conditions.map((c) => ({ agent: c.agent, why: String(c.data.why ?? '') })).filter((c, i, l) => c.why && l.findIndex((x) => x.why === c.why) === i) } : null,
     wake: d?.wake ?? null, slept: world.sleep(day), wentToBed: d?.bed ?? null, mood: row(app.state, 'mood', day)?.value ?? null, food: health?.food ?? null, protein: health?.protein ?? null, drinks: health?.drinks ?? null, sick: Boolean(d?.sick || now.period(day, 'sick')),
     texts: (reading?.texts ?? []).map((t) => ({ key: t.key, text: t.text, at: t.order })), told: d?.told ?? false, sealed: facts?.confirmed ?? false,
     slips: slips.map(([habit, times]) => ({ habit, name: habitName(now, habit), times, severity: now.severities[habit] ?? 'minor', quote: quote(habit) })), unknown: [...new Set((u?.unknown ?? []).map((x) => x.quote))].slice(0, 6), facts: chips,
-    questions: future ? [] : app.questions(day, at).map((q) => ({ key: q.key, q: q.q, answered: (q.answered ?? null) as number | string | boolean | null })),
+    questions: future ? [] : app.questions(day, at).map((q) => ({ key: q.key, q: q.q, about: aboutOf(q.q), answered: (q.answered ?? null) as number | string | boolean | null })),
     grade: grade ? { value: grade.shown, soFar: !d?.told, objectives: grade.objectives, advice: grade.advice, falls: fallsOf(now, grade.steps) } : null, why: result?.why ?? null,
     report: report && !report.calm ? { win: report.win, problem: report.problem, order: report.order } : null, calm: d?.distress ? CALM : null, tapped: facts?.tapped ?? {},
     habits: Object.entries(now.severities).filter(([h]) => !h.startsWith('late-') && !now.habitOff(h)).map(([key, severity]) => ({ key, name: habitName(now, key), severity })),

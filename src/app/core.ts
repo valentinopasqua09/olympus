@@ -5,6 +5,7 @@ import { LogState } from '../core/log/state.ts';
 import { change, type Change } from '../core/model/read.ts';
 import { dayOf } from '../core/day.ts';
 import type { Action, Done } from './protocol.ts';
+import { levelOf, points, rankOf, type Player } from './game.ts';
 import { Olympus, type At } from './olympus.ts';
 import { VIEWS, type ViewName } from './views/index.ts';
 
@@ -20,14 +21,15 @@ export class Core {
   receive(events: readonly LogEvent[]): void { this.app.state.applyAll(events); }
   act(a: Action, at: At): Promise<Done> { const run = this.#line.then(() => this.#act(a, at)); this.#line = run.catch(() => {}); return run; }
   async #act(a: Action, at: At): Promise<Done> {
-    let done: Omit<Done, 'undo'>;
+    let done: Pick<Done, 'won' | 'added' | 'damaged'>; const before = a.do === 'open' || a.do === 'seal' ? points(this.app.world(at)) : null;
     try { done = this.#do(a, at); } catch (e) { this.app.take(); await this.reload(); throw e; } // half of an action is never kept
-    const { events, back } = this.app.take(); if (!events.length) return { ...done, undo: 0 };
+    const { events, back } = this.app.take(); if (!events.length) return { ...done, levels: [], undo: 0 };
     // "Saved" means written on the disk. If it cannot be written, the screen must not pretend.
     try { await this.#disk.append(events); } catch (e) { await this.reload(); throw e; }
-    this.onSaved(events); const id = ++this.#n; this.#backs.set(id, back); this.#backs.delete(id - 20); return { ...done, undo: a.do === 'undo' || a.do === 'open' ? 0 : id };
+    const after = before && points(this.app.world(at)), levels = after ? (Object.keys(after) as Player[]).flatMap((who) => { const from = levelOf(before[who]).level, to = levelOf(after[who]); return to.level > from ? [{ who, from, to: to.level, rank: rankOf(to.level), points: after[who] }] : []; }) : [];
+    this.onSaved(events); const id = ++this.#n; this.#backs.set(id, back); this.#backs.delete(id - 20); return { ...done, levels, undo: a.do === 'undo' || a.do === 'open' || a.do === 'restore' ? 0 : id };
   }
-  #do(a: Action, at: At): Omit<Done, 'undo'> {
+  #do(a: Action, at: At): Pick<Done, 'won' | 'added' | 'damaged'> {
     const { app } = this, won = {};
     switch (a.do) {
       case 'open': return app.open(at); case 'tell': app.tell(a.day, a.text, at); return { won }; case 'rewrite': app.rewrite(a.day, a.key, a.text, at); return { won }; case 'answer': app.answer(a.day, a.key, a.value, at); return { won };
