@@ -14,7 +14,7 @@ beforeAll(() => {
     const one = emptyScore(); each.set(p.id, one);
     for (const seed of list) {
       const reader = new Reader();
-      for (const d of simulate(p, seed, '2026-09-01', days, reader).days) { const got = d.said && reader.read.get(d.said.day); if (d.said && got) for (const s of [one, all]) scoreText(s, d.said, got); }
+      for (const d of simulate(p, seed, '2026-09-07', days, reader).days) { const got = d.said && reader.read.get(d.said.day); if (d.said && got) for (const s of [one, all]) scoreText(s, d.said, got); }
     }
   }
   if (process.env.SIM_GROUP) console.log(`${process.env.SIM_GROUP} x${list.length} ${days} days:`, JSON.stringify(summary(all)));

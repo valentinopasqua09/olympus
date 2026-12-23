@@ -20,7 +20,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R13 | Tasks, programme, target grades | in the tutorial and later |  |  | ⬜ |
 | R14 | Import concepts prepared by an outside AI | 15 answer formats | src/agents/job/import.ts | tests/unit/import.test.ts (15 formats and more) | 🟡 no screen yet |
 | R15 | Estimates how long work takes | the lab's error target | src/agents/job/work.ts | tests/sim/zeus.test.ts | 🟡 measured at the gate |
-| R16 | After each log: work more or switch subject | right-subject target of the lab | src/agents/job/job.ts, study.ts | tests/sim/zeus.test.ts | 🟠 under the target, see SIM_REPORT.md |
+| R16 | After each log: work more or switch subject | right-subject target of the lab | src/agents/job/job.ts, study.ts | tests/sim/zeus.test.ts | 🟠 about 65%: first targets (80%, 90%) not reached, floor of 66% accepted (D79, D81) |
 | R17 | Each of the 4 subjects, and all of them | 4 views and a common one agree |  |  | ⬜ |
 | R18 | Aims at better grades | simulated grades above the rivals | src/agents/job/ | tests/sim/zeus.test.ts | 🟡 no screen yet |
 | R19 | Flashcard section per subject | changes the memory estimate | src/agents/job/memory.ts | tests/unit/zeus.test.ts | 🟡 no screen yet |
@@ -64,7 +64,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R57 | Tested, checked, corrected | final checklist complete |  |  | ⬜ |
 | R58 | Only the finished copy is sent | no draft sent |  |  | ⬜ |
 | R59 | Quality before speed | nothing removed to go faster |  |  | ⬜ |
-| R60 | Constant realistic simulation | the lab is green at each gate and each night | `simlab/` | `tests/sim/`, `scripts/planted.ts` | 🟠 lab ready, agents to come |
+| R60 | Constant realistic simulation | the lab is green at each gate and each night | `simlab/` | `tests/sim/`, `scripts/planted.ts` | 🟡 green at gate 4, screens to come |
 | R61 | The app keeps checking itself | self-check, safe updates, accuracy |  |  | ⬜ |
 | R62 | Own words and own habits can be added | parser uses them after one correction | src/parser/context.ts, understand.ts | tests/unit/parser.test.ts (Zeus learns) | 🟡 no screen yet |
 | R63 | Sick mode: lighter plan, no punishment | worked days | src/agents/zeus/plan.ts, grade.ts | tests/unit/zeus.test.ts (ill), grade.test.ts | 🟡 no screen yet |

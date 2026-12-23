@@ -1,6 +1,6 @@
 # Progress
 
-**Step 4 of 9 in progress.** Gates 1, 2 and 3: OPEN since 22 December 2026.
+**Step 4 of 9 finished.** Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December 2026. Step 5 waits for the owner's "go".
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -10,26 +10,25 @@
 - Step 3: Zeus reads the text (`src/parser/`): times, negation, corrections, other people, own words, learning, questions, distress
 - Gate 3 checks: 140 tests pass, 43/43 planted bugs caught, new locked seeds pass (reading 9/9, lives 22/22), 6 real-server tests, Mac + iPhone browser tests, night job, real Safari in the simulator (green on its second try: the first froze before opening the page)
 
-## Step 4, written and running
+## Step 4, done (D47-D82)
 - The four agents (`src/agents/job|hercules|money|life`), planner, conditions, grade, questions, voice, reports, notifications (`src/agents/zeus`)
 - SimLab: exact judge (tested against a slow calculation), 3 rivals, dice instead of Hercules, critic with 58 rules, work-time check
-- Job's new engine (`src/agents/job/versions.ts`): 60 possible versions of me, corrected by my grades and cards (D67-D75)
+- Job's engine (`src/agents/job/versions.ts`): 60 possible versions of me, corrected by my grades and cards (D67-D75)
 - 293 tests pass, 104 planted bugs caught
 
-## Right subject: the owner accepted 66% on 23 December (D79), 80% and 90% are not reached
-- Final version, fresh validation year, same 36 lives: right subject 60.6% → 66.2% (difference +5.6, 95%: 2.9 to 8.4: real)
-- Same year against the rivals: +0.381 / +0.258 / +0.240, 0 absurd in 1.88 M checks, orders 0 broken of 14,748, work time 21%. Exam predictions: middle error 1.3 (old 1.2), inside the range 82% (old 77%)
-- But the whole life does not change: new - old Zeus -0.001 (-0.057 to 0.054), exam grades +0.01 point
-- A perfect choice (100%, scratch copy that knows the truth) would add only +0.09 exam point (-0.02 to 0.19), D78
-- No new question kept: each one was measured, none helped (D71)
-- Ceiling (perfect agent that knows the hidden formulas but only what I tell): about 73%. With every minute and chapter told: 84%. With the true weight and hours of each chapter too: about 95%
+## Right subject: about 65%. Neither 80% nor 90% is reached
+- The owner accepted a floor of 66% on 23 December (D79). Gate: 66.2% and 65.1%, luck about 3 points either way. The second passes only with that margin (D81)
+- Ceiling of a perfect agent: about 73% with what I tell, 84% with every minute and chapter told, about 95% with the true weight and hours too (D77)
+- A perfect choice would add only +0.09 exam point (-0.02 to 0.19), D78. No new question kept: none helped (D71)
 
 ## Exact next action
-1. Gate 4, first try on locked v3 + v4: one fault (rule 30 after three illnesses in a month), fixed (D80). 120 new practice lives are checking the fix: `.cache/hunt.ts`
-2. Gate 4 again on the new locked groups (v5, v6): `OLYMPUS_GATE=1 SIM_SEEDS=5 SIM_DAYS=365 SIM_GROUP=locked` then `locked-b`; `node scripts/sim-report.ts locked,locked-b 5`; push; robot + iPhone lane
-3. Step 5 only after gate 4
+1. On "go": step 5 (characters, design, all screens). Read its section of the specification first
+2. From step 5 on, each gate also asks to play 3 full days by hand
+3. For step 5: a log written the next morning ("I'm ill") must remake that day's plan at once; the plan screen says why a plan changed; the quick log needs habit taps, mood, sleep, food, protein, alcohol
 
 ## Known bugs / risks
+- False bad habits in ordinary texts: 3 in group v5, exactly the most allowed. Look for the cause on training lives in step 8
+- Fair grade 0.80 for a target of 0.80: no room to lose any
 - Tricky words: about 1 hard trap sentence in 20 can still fool Zeus. So a bad habit must be shown with "not me" before it counts (D34), step 5
 - "then my phone for an hour" is not understood: shown as unknown words
 - Supabase pause: should be prevented by the night job; confirm after 29 December 2026
@@ -45,9 +44,10 @@
 - `CRITIC=1 SHORT=1 DICE=1 node scripts/sim-zeus.ts training 2 200` (Zeus against rivals; env: SEEDS, WHO, RIVALS, WORKERS, SAVE)
 - `node scripts/record-lives.ts` then `node scripts/tune-choice.ts` (how often the best subject is chosen, on training lives)
 - `node scripts/sim-look.ts look <person> <day> <days>` (read a hidden life) | `node scripts/sim-obey.ts` (who follows advice)
-- Gate only: `OLYMPUS_GATE=1 SIM_GROUP=locked SIM_SEEDS=5 SIM_DAYS=365 npx vitest run tests/sim`
+- Gate only, about 1 h: `OLYMPUS_GATE=1 SIM_GROUP=locked SIM_SEEDS=5 SIM_DAYS=365 npx vitest run tests/sim`, then `locked-b`, then `OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`
 - `gh workflow run iphone.yml -f runner=macos-15-intel` (Intel: Apple Silicon Macs were never free). Check that the run uses the latest commit
 
-## Last simulation scores (locked seeds, version 2)
-Reading: 98.6% (target 90%), times within 10 min (target 15), 0 false bad habits in 16,792 texts, 96% of real ones seen.
-Agents: nothing to measure yet. See SIM_REPORT.md.
+## Last simulation scores (locked v5 / v6, 120 lives of a year). See SIM_REPORT.md
+Reading 98.5% (target 90%), 0 false bad habits on traps, 3 in 33,578 texts, 96% of real ones seen.
+Gains: no app +0.43/+0.42, equal time +0.28/+0.30, nearest deadline +0.25/+0.18. Fair grade 0.80/0.81. Exams 80% in range, 1.2 points off. Work time 21%.
+0 absurd in 6.29 M checks, 0 orders broken of 48,474, nobody harmed. These groups are now used: raise the versions before the next gate.
