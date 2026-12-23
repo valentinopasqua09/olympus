@@ -24,6 +24,8 @@ function possible(world: World, q: Question, tapped: boolean): Answers {
       return q.options.map((n, i) => [n, weigh[i]! / all]);
     }
     case 'done': { const l = world.last(21).map((d) => completion(world, d.day)).filter((x) => x !== null), p = clamp(l.length >= 4 ? mean(l) * 0.8 : 0.4, 0.15, 0.8); return [[1, p], [0.5, 0.15], [0, 0.85 - p]]; }
+    // Most evenings, everything was told. Otherwise, more likely a subject I work on often.
+    case 'more': { const often = q.options.map((s) => 1 + told.filter((d) => d.blocks.some((b) => b.activity === 'study' && b.subject === s)).length), all = often.reduce((a, x) => a + x, 0); return [[false, 0.75], ...q.options.map((s, i): [string, number] => [s, (0.25 * often[i]!) / all])]; }
     case 'subject': return even(world.subjects); case 'activity': case 'minutes': return even(q.options);
     case 'wake': return even(q.options); case 'bed': return even(q.options);
   }
@@ -42,6 +44,8 @@ export function questionsFor(world: World, day: Day, u: Understood): Question[] 
   // How many times? About habits I said nothing about, or said only once when it is usually more.
   const taps = world.day(day)?.slips ?? {}, tapped = Object.keys(taps).length > 0, heard = { ...u, slips: Object.fromEntries([...new Set([...Object.keys(u.slips), ...Object.keys(taps)])].map((h) => [h, Math.max(u.slips[h] ?? 0, taps[h] ?? 0)])) };
   for (const habit of Object.keys(world.severities).sort()) if (!habit.startsWith('late-') && !world.habitOff(habit) && !taps[habit] && !all.some((q) => q.ask === 'slip' && q.habit === habit) && !u.notDone.some((x) => x.activity === habit)) { const from = heard.slips[habit] ?? 0; if (from < 3 && (from === 0 || habit !== 'alcohol')) all.push({ ask: 'habit', habit, options: habit === 'alcohol' ? [0, 1] : Array.from({ length: 4 - from }, (_, i) => from + i) }); }
+  // An exam is coming and I told some of my work: the rest matters to choose the next subject.
+  const exams = [...new Set(world.comingExams(undefined, 45).map((e) => e.subject))]; if (exams.length > 1) all.push({ ask: 'more', options: world.subjects });
   const value = (x: Understood) => gradeWith(world, plan, x).value;
   return all.map((q, i) => {
     const list = possible(world, q, tapped).map(([v, p]) => [value(answer(heard, q, v)), p] as const), middle = list.reduce((s, [g, p]) => s + g * p, 0), moves = Math.sqrt(list.reduce((s, [g, p]) => s + p * (g - middle) ** 2, 0));

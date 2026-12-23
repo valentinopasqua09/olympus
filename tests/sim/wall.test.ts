@@ -48,8 +48,9 @@ describe('the wall around the truth', () => {
   });
   it('locked seeds stay closed outside a gate', () => {
     expect(() => seeds('locked', 2, false)).toThrow(/only at a gate/);
+    expect(() => seeds('locked-b', 2, false)).toThrow(/only at a gate/);
     expect(seeds('locked', 2, true)).toHaveLength(2);
-    expect(new Set([...seeds('training', 9), ...seeds('validation', 9), ...seeds('locked', 9, true)]).size).toBe(27);
+    expect(new Set([...seeds('training', 9), ...seeds('validation', 9), ...seeds('locked', 9, true), ...seeds('locked-b', 9, true)]).size).toBe(36);
   });
   it('every number of the virtual human has a source or says "assumption"', () => {
     for (const [name, p] of Object.entries(PARAMS)) expect(p.why, name).toMatch(/^assumption$|https:\/\/|doi /);

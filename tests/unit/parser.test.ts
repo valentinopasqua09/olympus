@@ -4,7 +4,8 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createEvent, type Json } from '../../src/core/log/event.ts';
 import { LogState } from '../../src/core/log/state.ts';
-import { change } from '../../src/core/model/read.ts';
+import { change, checkFields } from '../../src/core/model/read.ts';
+import { confirm } from '../../src/agents/zeus/timetable.ts';
 import { contextOf, EMPTY_CONTEXT } from '../../src/parser/context.ts';
 import type { ReadBlock, ReadingContext, Understood } from '../../src/parser/types.ts';
 import { lessonCounts, lessonFrom, understand } from '../../src/parser/understand.ts';
@@ -184,4 +185,8 @@ describe('any text at all', () => {
   it('is repeatable', () => fc.assert(fc.property(soup, (text) => { expect(tell(text)).toEqual(tell(text)); }), { numRuns: 60, seed: 4 }));
   it('accepts nothing, and an empty life', () => { whole(understand([], EMPTY_CONTEXT)); whole(tell('', EMPTY_CONTEXT)); whole(tell('🙂🙂 !!! ???', EMPTY_CONTEXT)); });
   it('reads 300 words quickly', () => { const text = load('stories11').map((c) => c.text).join(' ').split(' ').slice(0, 300).join(' '); tell(text); const t = performance.now(); whole(tell(text)); expect(performance.now() - t).toBeLessThan(500); });
+  it('an impossible hour never makes the app refuse a whole day', () => {
+    const u = tell('maths from 2pm to 3pm'), state = new LogState(), save = (start: number, end: number) => confirm(state, '2026-11-12', { ...u, blocks: [{ ...u.blocks[0]!, start, end }] }).filter((c) => c.kind === 'block').map((c) => { expect(checkFields(c.kind, c.fields as Record<string, Json>, true, c.key)).toEqual([]); return [(c.fields as { start: number }).start, (c.fields as { end: number }).end]; })[0];
+    expect(save(1650, 2190)).toEqual([1650, 2160]); expect(save(-30, 60)).toEqual([0, 60]); expect(save(300, 2000)).toEqual([300, 360]); expect(save(840, 900)).toEqual([840, 900]); expect(save(900, 800)).toEqual([900, 900]);
+  });
 });

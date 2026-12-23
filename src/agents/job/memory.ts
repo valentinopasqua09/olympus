@@ -1,36 +1,16 @@
-// What I know and how fast I forget it. One stability per concept (in days), as in flash-card apps.
-import { clamp } from '../stats.ts';
-
-export interface Memory { id: string; /** Hours to learn it well. */ need: number; importance: number; /** Understood, 0-1. */ known: number; /** Days for recall to fall to 90%. */ stability: number; last: number }
-/** Tuned on training lives only (scripts/tune-job.ts). */
-export const MEMORY = { learn: 1.3, first: 40, grow: 0.9, cards: 0.55, heard: 0.25, /** Share of my usual work on a day I did not tell. */ silent: 0.85, asked: 0.6, longest: 400 };
-
-export const recall = (m: Memory, day: number): number => (m.known <= 0 ? 0 : (1 + ((19 / 81) * Math.max(0, day - m.last)) / m.stability) ** -0.5);
-export const mastery = (m: Memory, day: number): number => m.known * recall(m, day);
-
-/** Work on a concept. Working when I had started to forget makes the memory last longer. */
-export function work(m: Memory, minutes: number, day: number, kind: 'study' | 'cards' = 'study'): void {
-  if (minutes <= 0) return;
-  const before = recall(m, day), strength = kind === 'study' ? 1 : MEMORY.cards;
-  if (kind === 'study') m.known += (1 - m.known) * (1 - Math.exp((-MEMORY.learn * minutes) / 60 / m.need));
-  else if (m.known > 0) m.known += (1 - m.known) * (1 - Math.exp((-0.25 * MEMORY.learn * minutes) / 60 / m.need));
-  m.stability = clamp(Math.max(m.stability, MEMORY.first) * (1 + MEMORY.grow * strength * Math.sqrt(minutes / 30) * (1.1 - before)), MEMORY.first, MEMORY.longest);
-  m.last = day;
-}
-/** Heard in class: a first idea, quickly forgotten. */
-export function hear(m: Memory, day: number): void {
-  if (m.known < MEMORY.heard) m.known = MEMORY.heard;
-  m.stability = Math.max(m.stability, MEMORY.first); m.last = day;
-}
-/** Flash cards tell how much I really remember: the estimate moves towards it. */
-export function correct(m: Memory, share: number, day: number, trust = 0.35): void {
-  const days = Math.max(0.5, day - m.last), p = clamp(share, 0.3, 0.985);
-  const seen = ((19 / 81) * days) / (p ** -2 - 1);
-  if (m.known > 0) m.stability = clamp(m.stability ** (1 - trust) * seen ** trust, 0.5, MEMORY.longest);
-}
-/** Average of a list of concepts, the important ones count more. */
-export function score(list: readonly Memory[], day: number): number {
-  let sum = 0, weight = 0;
-  for (const m of list) { sum += m.importance * mastery(m, day); weight += m.importance; }
-  return weight ? sum / weight : 0;
+// How long I remember. The public rule of modern flash-card apps (FSRS): one stability per concept, in days. Nothing here comes from the virtual humans (DECISIONS.md D17, D68).
+/** Tuned on training lives only, on how often the best subject is chosen (scripts/tune-choice.ts). The rule is public, only its numbers are tuned. */
+export const MEMORY = {
+  /** Understanding gained: share of what is left, per hour of work, for a concept of one hour. */ learn: 0.83, /** Understood after hearing it in class. */ heard: 0.12,
+  /** Stability after a first session of 30 minutes, after a class, days. */ first: 3.7, class: 1.24,
+  /** Growth of the stability at each new session: bigger when I had almost forgotten (space), smaller when the memory is already old (slow), longer sessions count more (long). */
+  gain: 10.3, slow: 0.1, space: 1.73, long: 0.95, /** Working again before I forgot anything still helps a little. */ again: 1.03,
+  /** 10 minutes of cards on a concept, compared with 30 minutes of study. */ cards: 1.35, longest: 400,
+};
+/** Share still remembered after some days. */
+export const curve = (days: number, stability: number): number => (stability <= 0 ? 0 : 1 / Math.sqrt(1 + ((19 / 81) * Math.max(0, days)) / stability));
+/** New stability after a session. `amount`: 1 = 30 minutes of study. `left`: share still remembered just before. */
+export function grow(stability: number, left: number, amount: number, first = MEMORY.first): number {
+  if (stability <= 0) return Math.min(MEMORY.longest, first * amount);
+  return Math.min(MEMORY.longest, stability * (1 + amount * stability ** -MEMORY.slow * (MEMORY.gain * (Math.exp(MEMORY.space * (1 - left)) - 1) + MEMORY.again)));
 }

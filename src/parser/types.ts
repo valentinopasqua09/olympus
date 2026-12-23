@@ -41,7 +41,8 @@ export type Question =
   | { ask: 'wake' | 'bed'; options: number[] }
   /** Planned, and I did not mention it. Yes (1), partly (0.5), no (0). */
   | { ask: 'done'; title: string; activity: Activity; subject: Subject | null; sport: string | null; start: number; minutes: number }
-  /** A habit I often have, and I said nothing about it today. Yes or no. */
+  /** Did I study anything else today? One tap: a subject, or no (false). The length is guessed. */
+  | { ask: 'more'; options: Subject[] }
   /** How many times today? One tap: the last number means "or more". */
   | { ask: 'habit'; habit: string; options: number[] };
 

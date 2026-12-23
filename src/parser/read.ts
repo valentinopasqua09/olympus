@@ -225,7 +225,8 @@ export function read(text: string, context: ReadingContext): Reading {
     if (s.k === 'act' && s.a === 'transport' && /^(on|in|dans) /.test(a.words) && l === 'none' && far <= 2) return false;
     if (f.act?.id === 'chores:helping' && ['none', 'verb', 'and'].includes(l) && far <= 5 && !w.slice(g.j, a.i).some((x) => /^(i|j|je)$/.test(x)) && (s.k === 'subject' || s.k === 'concept' || isTag(s, 'homework', 'work', 'exam', 'cards'))) return true;
     if (f.act?.id === 'scrolling:youtube' && (s.k === 'subject' || s.k === 'concept') && ['none', 'verb'].includes(l) && far <= 4) return true;
-    if (s.k === 'subject' && l === 'none' && far === 0 && !g.times.length && g.senses.some((x) => x.k === 'subject' && x.s === s.s)) return true;
+    // "chem at 3:30 for an hour chem homework noon-12:30": a time in between, so two sessions.
+    if (s.k === 'subject' && l === 'none' && far === 0 && !(timeBetween && times.some((x) => x.i >= a.j && x.i - a.j <= 3 && (x.from || x.minutes !== undefined))) && !g.times.length && g.senses.some((x) => x.k === 'subject' && x.s === s.s)) return true;
     if (f.act?.id === 'business:business' && s.k === 'subject' && (far === 0 || /^(d|de|of|in|en)$/.test(prep)) && far <= 1) return true;
     if ((s.k === 'business' || s.k === 'part') && g.senses.some((x) => x.k === 'subject' && x.s === 'cs') && ['none', 'verb'].includes(l) && !g.times.length && far <= 5) return true;
     // "tidied my notes", "bike in front of a series"
@@ -533,7 +534,7 @@ export function read(text: string, context: ReadingContext): Reading {
 
 function linkBetween(from: number, to: number, atoms: readonly Atom[], w: readonly string[]): Link {
   let l: Link = 'none';
-  for (let k = from; k < to; k++) { if (/^[.;!?]$/.test(w[k]!)) l = 'stop'; else if (w[k] === ',' || w[k] === ':') l = stronger(l, 'comma'); else if (w[k] === '&' || w[k] === '+') l = stronger(l, 'and'); }
+  for (let k = from; k < to; k++) { if (/^[.;!?]$/.test(w[k]!)) l = 'stop'; else if (w[k] === ',' || (w[k] === ':' && !(/^\d+$/.test(w[k - 1] ?? '') && /^\d/.test(w[k + 1] ?? '')))) l = stronger(l, 'comma'); /* not the ':' of 3:30 */ else if (w[k] === '&' || w[k] === '+') l = stronger(l, 'and'); }
   for (const a of atoms) if (a.i >= from && a.i < to && a.sense?.k === 'tag') {
     const m: Partial<Record<Tag, Link>> = { then: 'then', but: 'but', and: 'and', or: 'or', me: 'me', verb: 'verb', fix: 'verb' };
     const x = m[a.sense.t]; if (x && !(x === 'me' && !SUBJECT_PRONOUNS.has(w[a.i]!))) l = stronger(l, x);

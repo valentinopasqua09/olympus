@@ -7,23 +7,23 @@ import { P } from './params.ts';
 
 /** Expected grade of an exam for what is known, without luck. */
 const gradeFor = (known: number): number => 20 * (P.examFloor + (1 - P.examFloor) * known ** P.examHardness);
-/** For each subject: the true points one more hour tonight would add to the coming exams, used in the best way. Null: no exam in sight. */
+/** For each subject: the true points one more hour tonight would add to the coming exams, used in the best way. Null: no exam in sight.
+ *  Every split of the hour between topics is tried, in pieces of 20 minutes. The time given to one topic is one session, as in a real evening (DECISIONS.md D67). */
 export function trueGains(life: Life, minutes = 60, horizon = 60): Partial<Record<Subject, number>> {
-  const day = life.today, i = life.history.length, time = i + 0.75, out: Partial<Record<Subject, number>> = {};
+  const day = life.today, i = life.history.length, time = i + 0.75, out: Partial<Record<Subject, number>> = {}, mind = life.mind, pieces = Math.round(minutes / 20);
   const concepts = new Map(life.year.concepts.map((c) => [c.id, c]));
   for (const subject of SUBJECTS) {
     const exams = life.year.exams.filter((e) => e.subject === subject && e.day > day && e.knownFrom <= day && daysBetween(day, e.day) <= horizon);
     if (!exams.length) continue;
-    const ids = [...new Set(exams.flatMap((e) => e.concepts))].filter((id) => concepts.get(id)!.taughtOn <= day);
-    const mind = life.mind.copy();
-    const points = (m: typeof mind) => exams.reduce((s, e) => { const at = i + daysBetween(day, e.day) + e.start / 1440; let w = 0, k = 0; for (const id of e.concepts) { const imp = concepts.get(id)!.importance; w += imp; k += imp * m.mastery(id, at); } return s + e.coefficient * gradeFor(k / w); }, 0);
-    const before = points(mind);
-    for (let done = 0; done < minutes; done += 20) {
-      let best = '', most = -1;
-      for (const id of ids) { const m = mind.copy(); m.learn(concepts.get(id)!, 20, 0.75, time); const g = points(m); if (g > most) { most = g; best = id; } }
-      if (best) mind.learn(concepts.get(best)!, 20, 0.75, time);
-    }
-    out[subject] = points(mind) - before;
+    const ids = [...new Set(exams.flatMap((e) => e.concepts))].filter((id) => concepts.get(id)!.taughtOn <= day), at = exams.map((e) => i + daysBetween(day, e.day) + e.start / 1440);
+    const weight = exams.map((e) => e.concepts.reduce((s, id) => s + concepts.get(id)!.importance, 0)), base = exams.map((e, x) => e.concepts.reduce((s, id) => s + concepts.get(id)!.importance * mind.mastery(id, at[x]!), 0) / weight[x]!);
+    const points = (known: readonly number[]) => known.reduce((s, k, x) => s + exams[x]!.coefficient * gradeFor(k), 0), before = points(base);
+    /** What n pieces on this topic add to each exam. */
+    const adds = ids.map((id) => Array.from({ length: pieces + 1 }, (_, n) => { const m = mind.copy(); if (n) m.learn(concepts.get(id)!, n * 20, 0.75, time); return exams.map((e, x) => (n && e.concepts.includes(id) ? (concepts.get(id)!.importance * (m.mastery(id, at[x]!) - mind.mastery(id, at[x]!))) / weight[x]! : 0)); }));
+    let best = 0;
+    const split = (from: number, left: number, known: readonly number[]): void => { best = Math.max(best, points(known) - before); if (left) for (let a = from; a < ids.length; a++) for (let n = 1; n <= left; n++) split(a + 1, left - n, known.map((k, x) => k + adds[a]![n]![x]!)); };
+    split(0, pieces, base);
+    out[subject] = best;
   }
   return out;
 }

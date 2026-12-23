@@ -6,6 +6,7 @@ import { gradeDay } from '../src/agents/zeus/grade.ts';
 import { momentOf } from '../src/core/day.ts';
 import type { Subject } from '../src/core/model/kinds.ts';
 import { GRADES, studyOf } from '../src/agents/job/study.ts';
+import { CURVE, DOUBT } from '../src/agents/job/versions.ts';
 import { bodyOf } from '../src/agents/hercules/body.ts';
 import { taskMinutes } from '../src/agents/job/work.ts';
 import { MEMORY } from '../src/agents/job/memory.ts';
@@ -26,13 +27,13 @@ import { nobody, simulate, type AppUnderTest } from './window.ts';
 export const RIVALS = ['none', 'equal', 'deadline', 'zeus'] as const;
 /** `dice`: Zeus with a random training plan, to prove Hercules. Not one of the three rivals. */
 export type Name = (typeof RIVALS)[number] | 'dice';
-export interface LifeResult { person: string; seed: string; who: Name; out: Outcome; /** Grade given, true quality. */ grades: [number, number][]; right: [same: number, days: number, near: number, share: number]; did: Record<string, number>; asked: Record<string, number>; plan: { ms: number; most: number }; predicted: [error: number, inside: number, share: number, before: number][]; trust: number; /** Work time: how many times I told study in that subject, minutes expected, true minutes, inside the range. */ tasks: [logs: number, expected: number, truth: number, inside: number][]; /** Fitness believed, hidden strength and heart. */ fitness: [number, number][]; faults: Fault[]; checks: number; broken: string[]; orders: number }
+export interface LifeResult { person: string; seed: string; who: Name; out: Outcome; /** Grade given, true quality. */ grades: [number, number][]; right: [same: number, days: number, near: number, share: number, /** Exam points lost, all choices together. */ lost: number]; did: Record<string, number>; asked: Record<string, number>; plan: { ms: number; most: number }; predicted: [error: number, inside: number, share: number, before: number][]; trust: number; /** Work time: how many times I told study in that subject, minutes expected, true minutes, inside the range. */ tasks: [logs: number, expected: number, truth: number, inside: number][]; /** Fitness believed, hidden strength and heart. */ fitness: [number, number][]; faults: Fault[]; checks: number; broken: string[]; orders: number }
 interface Job { critic?: boolean; person: string; seed: string; who: Name; days: number; sets: string[] }
 
 function run({ person, seed, who, days, sets, critic }: Job): LifeResult {
-  for (const s of sets) { const [k, v] = s.split('=') as [string, string], [box, key] = k.split('.') as [string, string], o = { MEMORY, HERCULES, JOB, LIFE, MONEY, PACE, RULES, GRADES }[box] as Record<string, number>; if (!o || !(key in o)) throw new Error(s); o[key] = Number(v); }
+  for (const s of sets) { const [k, v] = s.split('=') as [string, string], [box, key] = k.split('.') as [string, string], o = { MEMORY, CURVE, DOUBT, HERCULES, JOB, LIFE, MONEY, PACE, RULES, GRADES }[box] as Record<string, number>; if (!o || !(key in o)) throw new Error(s); o[key] = Number(v); }
   const p = PEOPLE.find((x) => x.id === person)!, app: AppUnderTest = who === 'none' ? nobody : who === 'equal' ? new EqualTime() : who === 'deadline' ? new NearestDeadline() : who === 'dice' ? new RandomTraining() : critic ? new Watched(p) : new Olympus();
-  const asked: Record<string, number> = {}, did: Record<string, number> = {}, right: [number, number, number, number] = [0, 0, 0, 0]; let ms = 0, most = 0, n = 0;
+  const asked: Record<string, number> = {}, did: Record<string, number> = {}, right: [number, number, number, number, number] = [0, 0, 0, 0, 0]; let ms = 0, most = 0, n = 0;
   const guide = app.guide.bind(app);
   app.guide = (now, tz, day) => { const a = performance.now(), g = guide(now, tz, day), t = performance.now() - a; ms += t; most = Math.max(most, t); n++; for (const i of g.items) asked[i.activity] = (asked[i.activity] ?? 0) + i.minutes; return g; };
   const fitness: [number, number][] = [], tasks: LifeResult['tasks'] = [], timed = new Set<string>();
@@ -49,8 +50,8 @@ function run({ person, seed, who, days, sets, critic }: Job): LifeResult {
     // Every fourth morning: is the subject Job would choose the one that truly gains the most?
     if (life.history.length < 40 || life.history.length % 4) return;
     const truth = Object.entries(trueGains(life)).sort((a, b) => b[1] - a[1]) as [Subject, number][]; if (truth.length < 2 || truth[0]![1] <= 0.05) return;
-    const day = life.today, study = studyOf((app as Olympus).world(momentOf(day, 300, 'Europe/Paris'), 'Europe/Paris', day)), mine = truth.map(([x]) => x).sort((a, b) => study.gain(b, 60) - study.gain(a, 60))[0]!, lost = truth[0]![1] - truth.find(([x]) => x === mine)![1];
-    right[0] += Number(lost <= 1e-9); right[1]++; right[2] += Number(lost < 0.25); right[3] += 1 - lost / truth[0]![1];
+    const day = life.today, study = studyOf((app as Olympus).world(momentOf(day, 300, 'Europe/Paris'), 'Europe/Paris', day)), mine = truth.map(([x]) => x).sort().sort((a, b) => study.gain(b, 60) - study.gain(a, 60))[0]!, lost = truth[0]![1] - truth.find(([x]) => x === mine)![1];
+    right[0] += Number(lost <= 1e-9); right[1]++; right[2] += Number(lost < 0.25); right[3] += 1 - lost / truth[0]![1]; right[4] += lost;
   });
   for (const d of r.days) for (const b of d.truth.blocks) did[b.activity] = (did[b.activity] ?? 0) + b.end - b.start;
   const grades: [number, number][] = [], predicted: LifeResult['predicted'] = [];
@@ -83,7 +84,7 @@ export interface Score {
   /** Work time after 20 logs in the subject: median error (0.25 = 25%), share inside the range. */ work: { error: number; inside: number; count: number; early: number };
   /** Rank correlation between the fitness Hercules believes in and the hidden body. */ fitness: number;
   versus: Partial<Record<Name, Versus>>; fair: number; fairPerLife: number; days: number;
-  exams: { error: number; inside: number; count: number; within: number }; right: { same: number; near: number; share: number; count: number }; plan: { ms: number; most: number }; average: number;
+  exams: { error: number; inside: number; count: number; within: number }; right: { same: number; near: number; share: number; count: number; /** Exam points lost on average by a wrong choice. */ lost: number }; plan: { ms: number; most: number }; average: number;
   faults: (Fault & { person: string })[]; checks: number; broken: string[]; orders: number;
   /** People who sleep less or feel worse than in the same life without the app, on average over the seeds. */ harmed: { person: string; mood: number; sleep: number }[];
 }
@@ -103,7 +104,7 @@ export function score(all: readonly LifeResult[]): Score {
   return {
     versus, work: workOf(z.flatMap((x) => x.tasks)), fitness: rankCorrelation(z.flatMap((x) => x.fitness)), fair: rankCorrelation(pairs), fairPerLife: avg(z.map((x) => (x.grades.length >= 20 ? rankCorrelation(x.grades) : NaN)).filter(Number.isFinite)), days: pairs.length,
     exams: { error: pred[pred.length >> 1]?.[0] ?? NaN, inside: avg(pred.map((p) => p[1])), count: pred.length, within: [...pred].sort((a, b) => a[2] - b[2])[Math.floor(0.8 * pred.length)]?.[2] ?? NaN },
-    right: { same: tot(0) / tot(1), near: tot(2) / tot(1), share: tot(3) / tot(1), count: tot(1) }, plan: { ms: avg(z.map((x) => x.plan.ms)), most: Math.max(...z.map((x) => x.plan.most)) }, average: avg(pairs.map((p) => p[0])),
+    right: { same: tot(0) / tot(1), near: tot(2) / tot(1), share: tot(3) / tot(1), count: tot(1), lost: tot(4) / Math.max(1, tot(1) - tot(0)) }, plan: { ms: avg(z.map((x) => x.plan.ms)), most: Math.max(...z.map((x) => x.plan.most)) }, average: avg(pairs.map((p) => p[0])),
     faults: z.flatMap((x) => x.faults.map((f) => ({ ...f, person: x.person }))), checks: z.reduce((s, x) => s + x.checks, 0), broken: z.flatMap((x) => x.broken.map((b) => `${x.person} ${b}`)), orders: z.reduce((s, x) => s + x.orders, 0), harmed,
   };
 }

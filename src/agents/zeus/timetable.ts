@@ -6,6 +6,8 @@ import { change, remove, rows, type Change } from '../../core/model/read.ts';
 import type { Question, Understood } from '../../parser/types.ts';
 
 type Right = Pick<Understood['blocks'][number], 'activity' | 'subject' | 'sport'>;
+/** The log accepts hours until noon of the next day. */
+const LAST_MINUTE = 36 * 60;
 const HABIT_BLOCKS = new Set(['scrolling', 'video-games', 'alcohol', 'masturbation']);
 /** I corrected one line of the timetable: what it really was. A bad habit that was not one no longer counts, and the other way round. */
 export function fix(u: Understood, line: number, right: Right): Understood {
@@ -25,6 +27,8 @@ export function settle(u: Understood, planned: readonly { activity: string; subj
   });
   return { ...u, blocks };
 }
+/** Usual length of a study session I forgot to tell. Assumption: the forgotten ones are the short ones. */
+const MORE = 40;
 /** I answered one quick question. */
 export function answer(u: Understood, q: Question, value: number | string | boolean): Understood {
   const at = (block: number, change: Partial<Understood['blocks'][number]>): Understood => ({ ...u, blocks: u.blocks.map((b, i) => (i === block ? { ...b, ...change, confidence: 1 } : b)) });
@@ -39,6 +43,11 @@ export function answer(u: Understood, q: Question, value: number | string | bool
       const minutes = Math.round((q.minutes * Math.min(1, part)) / 5) * 5;
       return { ...u, blocks: [...u.blocks, { activity: q.activity, title: q.title, subject: q.subject, concepts: [], sport: q.sport, business: null, part: null, action: '', details: {}, start: q.start, end: q.start + minutes, said: { start: null, end: null, minutes, vague: true }, confidence: 0.8, spans: [], words: '' }] };
     }
+    case 'more': {
+      if (typeof value !== 'string') return u;
+      const end = Math.max(...u.blocks.map((b) => b.end), 1080), start = Math.min(end, 1380);
+      return { ...u, blocks: [...u.blocks, { activity: 'study', title: value, subject: value as Right['subject'], concepts: [], sport: null, business: null, part: null, action: '', details: {}, start, end: start + MORE, said: { start: null, end: null, minutes: null, vague: true }, confidence: 0.8, spans: [], words: '' }] };
+    }
     case 'wake': return typeof value === 'number' ? { ...u, wake: value } : u;
     case 'bed': return typeof value === 'number' ? { ...u, bed: value } : u;
   }
@@ -48,12 +57,18 @@ export function lates(day: { wake: number | null; bed: number | null }, me: { wa
   return { ...(day.wake !== null && day.wake > me.wake + 30 ? { 'late-wake': 1 } : {}), ...(day.bed !== null && day.bed > me.bed + 30 ? { 'late-bed': 1 } : {}) };
 }
 
+/** No activity lasts more than 16 hours or ends after 4 in the morning of the second night. A wrong hour must never make the app refuse a whole day. */
+function possibleHours(start: number, end: number): { start: number; end: number } {
+  const a = Math.min(Math.max(0, start), LAST_MINUTE - 5), b = Math.min(Math.max(a, end), LAST_MINUTE);
+  return { start: a, end: b - a > 16 * 60 ? a + 60 : b };
+}
+
 /** Replaces everything known about this day, except what I typed in the forms. */
 export function confirm(state: LogState, day: Day, u: Understood): Change[] {
   const out: Change[] = [], add = (...c: Change[]) => void out.push(...c);
   u.blocks.forEach((b, i) => {
     const fields: FieldsOf<'block'> = {
-      day, start: b.start, end: Math.max(b.start, b.end), activity: b.activity, title: b.title.slice(0, 300), subject: b.subject, concepts: b.concepts, business: b.business, part: b.part, action: b.action.slice(0, 60),
+      day, ...possibleHours(b.start, b.end), activity: b.activity, title: b.title.slice(0, 300), subject: b.subject, concepts: b.concepts, business: b.business, part: b.part, action: b.action.slice(0, 60),
       sport: b.sport, effort: null, details: b.details, confidence: b.confidence, guessed: b.said.minutes === null && b.said.end === null,
     };
     add(change('block', `${day}/${i}`, fields) as Change);

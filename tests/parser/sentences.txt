@@ -232,3 +232,7 @@ swiming at 4pm => sport:swimming 16:00
 @33:00 went to bed at 2 => bed 26:00
 @33:00 maths from 8 to 10 in the evening, slept at 1:30 => study:maths 20:00-22:00; bed 25:30
 woke up at 10 wait no 10 15 did chemistry until lunch then I should have done maths but I was on tiktok for about an hour gym back from 4 to 5 30 and I slept at 2 => wake 10:15; study:chemistry; not study:maths; scrolling 60m; sport:gym 16:00-17:30; bed 26:00
+# The same subject twice, a time each: two sessions. Found on a training life.
+studied chem like 3:30 for an hour chem homework noon-12:30pm => study:chemistry 15:30-16:30; study:chemistry 12:00-12:30
+maths 1h maths exercises 2h => study:maths 60m; study:maths 120m
+chem for an hour chem was hard => study:chemistry 60m

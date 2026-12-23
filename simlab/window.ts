@@ -89,6 +89,11 @@ function answers(questions: readonly Question[], lines: readonly Line[], truth: 
         const fun = (a: string) => (['hobby', 'social', 'family'].includes(a) ? 'fun' : a), minutes = truth.blocks.filter((b) => fun(b.activity) === fun(q.activity) && (!q.subject || b.subject === q.subject) && (!q.sport || b.sport === q.sport)).reduce((s, b) => s + b.end - b.start, 0), share = minutes / q.minutes;
         const real = share >= 0.8 ? 1 : share >= 0.3 ? 0.5 : 0; out.push({ question, value: real < 1 && r.chance(person.optimism * 0.45) ? real + 0.5 : real }); break;
       }
+      case 'more': {
+        // A session left out comes back to mind 3 times in 4. An optimist sometimes claims one that never was.
+        const left = lines.filter((l) => l.activity === 'study').map((l) => l.subject), missed = truth.blocks.filter((b) => { if (b.activity !== 'study' || b.end - b.start < 10) return false; const i = left.indexOf(b.subject ?? null); if (i >= 0) left.splice(i, 1); return i < 0; }).sort((a, b) => b.end - b.start - (a.end - a.start))[0];
+        out.push({ question, value: missed ? (r.chance(REMEMBERS) ? missed.subject! : false) : r.chance(BOASTS * person.optimism) ? r.pick(q.options) : false }); break;
+      }
       case 'wake': out.push({ question, value: quarter(truth.wake) }); break;
       case 'bed': if (nextMorning) out.push({ question, value: quarter(truth.bed) }); break;
     }
@@ -112,6 +117,8 @@ function quickLog(life: Life, truth: TrueDay, person: Person, rng: Rng): Change[
 }
 /** How often the habits are tapped in the quick log. Assumption. */
 const TAPS = 0.65;
+/** "Did you study anything else today?" Assumptions, fixed before any measure. */
+const REMEMBERS = 0.75, BOASTS = 0.3;
 /** How often a question gets its tap. Assumption. */
 const ANSWERS = 0.85;
 /** How often somebody bothers to correct a wrong line. An assumption: the app makes it one tap. */

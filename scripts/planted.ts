@@ -9,8 +9,11 @@ type Bug = [name: string, file: string, good: string, bad: string, test: string]
 const LIFE = 'tests/sim/life.test.ts', WALL = 'tests/sim/wall.test.ts', MODEL = 'tests/unit/model.test.ts', PARSER = 'tests/unit/parser.test.ts', READING = 'tests/sim/reading.test.ts';
 const GRADE = 'tests/unit/grade.test.ts', SOLVE = 'tests/unit/solve.test.ts', BOOKS = 'tests/unit/money.test.ts', BODY = 'tests/unit/hercules.test.ts', DREAMS = 'tests/unit/life.test.ts', ZEUS = 'tests/unit/zeus.test.ts', LIVES = 'tests/sim/zeus.test.ts';
 const G = 'src/agents/zeus/grade.ts', PLAN = 'src/agents/zeus/plan.ts', COND = 'src/agents/zeus/conditions.ts', NOTE = 'src/agents/zeus/notices.ts', REPORT = 'src/agents/zeus/report.ts', MONEY = 'src/agents/money/books.ts', LIFES = 'src/agents/life/life.ts', HERC = 'src/agents/hercules/hercules.ts', BODYS = 'src/agents/hercules/body.ts', TYPES = 'src/agents/types.ts', HABITS = 'src/agents/zeus/habits.ts';
+const MEMORIES = 'tests/unit/memory.test.ts', JUDGE = 'tests/sim/judge.test.ts', VERSIONS = 'src/agents/job/versions.ts';
 const READ = 'src/parser/read.ts', UNDERSTAND = 'src/parser/understand.ts';
 const BUGS: Bug[] = [
+  ['3:30 is cut in two', READ, "(w[k] === ':' && !(/^\\d+$/.test(w[k - 1] ?? '') && /^\\d/.test(w[k + 1] ?? '')))", "w[k] === ':'", PARSER],
+  ['an impossible hour blocks the whole day', 'src/agents/zeus/timetable.ts', '...possibleHours(b.start, b.end)', 'start: b.start, end: Math.max(b.start, b.end)', PARSER],
   ['a detail of the business counts as a second activity', UNDERSTAND, "x.activity === 'business' && !item.times.length && ['comma'", "false && ['comma'", PARSER],
   ['forgetting goes backwards', 'simlab/mind.ts', '** -(P.forgettingPower', '** (P.forgettingPower', LIFE],
   ['study teaches nothing', 'simlab/mind.ts', '-1.9 * quality', '-0.0 * quality', LIFE],
@@ -28,7 +31,7 @@ const BUGS: Bug[] = [
   ['the wall passes living objects', 'simlab/window.ts', 'freeze(structuredClone(x))', 'x', WALL],
   ['the truth leaks with the text', 'simlab/window.ts', 'text: said.text, changes: quickLog', 'text: said.text, ...({ claims: said.claims }), changes: quickLog', WALL],
   ['late text arrives too early', 'simlab/window.ts', 'if (said.writtenAt > 28 * 60) late = { message, said, truth };\n      else ', '', WALL],
-  ['locked seeds always open', 'simlab/seeds.ts', "group === 'locked' && !gate", 'false', WALL],
+  ['locked seeds always open', 'simlab/seeds.ts', 'locked && !gate', 'false', WALL],
   ['the app imports the truth', 'src/core/day.ts', '\nexport ', "\nimport '../../simlab/rng.ts';\nexport ", WALL],
   ['decimal cents accepted', 'src/core/model/schema.ts', 'Number.isSafeInteger(v)', "typeof v === 'number'", MODEL],
   ['missing date accepted', 'src/core/model/read.ts', 'else if (f.fallback === undefined) return null;', '', MODEL],
@@ -103,6 +106,14 @@ const BUGS: Bug[] = [
   ['done, but still reminded', NOTE, 'return done < 0.8 * n.about!.minutes;', 'return true;', ZEUS],
   ['a value the log refuses', 'src/core/model/kinds.ts', 'weight: number(0, 1e6, 1), rest', 'weight: number(0, 40, 1), rest', ZEUS],
   ['heavy work two days in a row', HERC, '(body.lastHard >= 2 || body.readiness >= 55) && body.days6 < 5', 'true', BODY],
+  ['the judge counts one hour on a topic as three sessions', 'simlab/judge.ts', 'm.learn(concepts.get(id)!, n * 20, 0.75, time);', 'for (let q = 0; q < n; q++) m.learn(concepts.get(id)!, 20, 0.75, time);', JUDGE],
+  ['chapters of the exam not seen yet are forgotten', 'src/agents/job/study.ts', 'v.usualWeight(e.subject) * e.concepts', '0 * e.concepts', MEMORIES],
+  ['real grades change nothing', VERSIONS, 'see(e.grade, guess, DOUBT.grade, 20);', 'void see;', MEMORIES],
+  ['a bad card score changes nothing', VERSIONS, 'Math.exp(DOUBT.believe * Math.sign(gap)', 'Math.exp(0 * Math.sign(gap)', MEMORIES],
+  ['a silent day is an empty day', VERSIONS, 'DOUBT.silent * luck.pick(days2)', '0 * luck.pick(days2)', MEMORIES],
+  ['a fact told later the same day is not seen', VERSIONS, '${world.today}/${world.state.size}/', '${world.today}/', MEMORIES],
+  ['trying something changes what I know', 'src/agents/job/study.ts', 't.known[k] = a; t.strength[k] = b; t.last[k] = c; return out;', 't.strength[k] = b; t.last[k] = c; return out;', MEMORIES],
+  ['two evenings apart help no more than one', 'src/agents/job/memory.ts', '(Math.exp(MEMORY.space * (1 - left)) - 1)', '0.2', MEMORIES],
   ['revision for an exam that is over', 'src/agents/job/job.ts', 'const nextExam = (world: World, s: Subject) => world.comingExams(s)[0];', 'const nextExam = (world: World, s: Subject) => world.exams.find((e) => e.subject === s);', LIVES],
 ];
 const only = process.argv[2]; // part of a name, to run just that one

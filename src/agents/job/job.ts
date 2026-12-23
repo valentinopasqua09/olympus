@@ -5,7 +5,7 @@ import { minutesOf, type World } from '../world.ts';
 import { clamp, robustMean, slope } from '../stats.ts';
 import { duration, grade, plural, SUBJECT_NAME, workHours, days as inDays } from '../words.ts';
 import { nothing, obey, type AgentMind, type AgentReport, type Condition, type Knowledge, type Learned, type Period, type Proposal, type Trend } from '../types.ts';
-import { recall } from './memory.ts';
+import { curve } from './memory.ts';
 import { accuracy, studyOf, type Forecast } from './study.ts';
 import { speedOf, taskMinutes } from './work.ts';
 
@@ -55,7 +55,7 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
     }
     // Flash cards: what I learned and start to forget.
     const horizon = daysBetween(world.days[0]?.day ?? world.today, world.today) + Math.min(days, 14), learned = [...study.topics.values()].filter((t) => t.subject === s && t.known > 0.35);
-    const fading = learned.reduce((a, t) => a + (t.importance / 3) * (1 - recall(t, horizon)), 0) / Math.max(1, learned.length);
+    const fading = learned.reduce((a, t) => a + (t.importance / 3) * (1 - curve(horizon - t.last, t.stability)), 0) / Math.max(1, learned.length);
     if (learned.length >= 3 && fading > 0.12) out.push({
       id: `job/anki/${s}`, agent: 'job', title: `${name} flash cards`, tags: ['study', s, 'anki'], minutes: { min: 10, ideal: 15, max: 25 }, value: [[10, 60 * clamp(fading)], [15, 78 * clamp(fading)], [25, 95 * clamp(fading)]], energy: 'low', confidence: known / 3,
       reason: { code: 'job/anki', data: { subject: name, forgotten: `${Math.round(100 * clamp(fading))}%` } }, what: { ...nothing, activity: 'anki', subject: s },
