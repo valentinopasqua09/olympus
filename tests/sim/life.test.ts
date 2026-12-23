@@ -20,6 +20,11 @@ beforeAll(() => {
 }, 120_000);
 const most = (f: (l: ReturnType<typeof describeLife>) => number) => Object.entries(look).sort((a, b) => f(b[1]) - f(a[1])).map(([id]) => id);
 
+describe('a short life', () => {
+  it('has no exam about nothing: every exam comes after at least one lesson, and has a real grade', () => {
+    for (const p of PEOPLE) for (const days of [3, 9, 20]) for (const seed of group) { const r = simulate(p, seed, '2026-09-07', days); for (const e of r.life.year.exams) expect(e.concepts.length, `${p.id} ${days} ${e.id}`).toBeGreaterThan(0); }
+  });
+});
 describe('a day holds together', () => {
   it('covers the whole day, no hole, no overlap, no impossible number', () => {
     for (const r of all) {

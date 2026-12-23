@@ -91,7 +91,8 @@ export function buildYear(person: Person, start: Day, days: number, rng: Rng): Y
       exams.push({ id: `${subject}-test-${n}`, subject, title: `Test ${n}`, day, start: r.pick([8, 10, 14]) * 60, minutes: 110, coefficient: 1, concepts: topics.map((c) => c.id), knownFrom: addDays(day, -r.int(8, 20)) });
     }
     const final = school[school.length - 3 - s];
-    if (final) exams.push({ id: `${subject}-final`, subject, title: 'Final exam', day: final, start: 8 * 60, minutes: 230, coefficient: 3, concepts: mine.filter((c) => c.taughtOn < final).map((c) => c.id), knownFrom: start });
+    // A life of a few days may end before the first lesson: an exam about nothing has no grade.
+    if (final && mine.some((c) => c.taughtOn < final)) exams.push({ id: `${subject}-final`, subject, title: 'Final exam', day: final, start: 8 * 60, minutes: 230, coefficient: 3, concepts: mine.filter((c) => c.taughtOn < final).map((c) => c.id), knownFrom: start });
     for (let i = 3 + s; i < school.length - 6; i += r.int(5, 9)) {
       const known = mine.filter((c) => c.taughtOn <= school[i]!);
       if (known.length) homework.push({ id: `${subject}-hw-${i}`, subject, title: r.pick(Object.keys(HOMEWORK)), givenOn: school[i]!, due: school[Math.min(school.length - 1, i + r.int(2, 6))]!, minutes: 0, concepts: known.slice(-2).map((c) => c.id) });

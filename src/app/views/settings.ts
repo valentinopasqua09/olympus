@@ -7,7 +7,7 @@ import { SUBJECTS, type Agent, type Severity, type Subject } from '../../core/mo
 import { row } from '../../core/model/read.ts';
 import type { At, Olympus } from '../olympus.ts';
 import { sayDay } from './common.ts';
-import { HABIT_NAME } from './day.ts';
+import { HABIT_NAME } from '../../agents/words.ts';
 
 export interface InboxView { today: Day; items: { key: string; title: string; body: string; code: string; when: string; at: number; read: boolean; day: string }[]; unread: number }
 export function inboxView(app: Olympus, at: At): InboxView {

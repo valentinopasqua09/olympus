@@ -21,7 +21,7 @@ import { calm, ready, visit, watch } from './help.ts';
 
 const TZ = 'Europe/Paris', DAYS = Number(process.env.REAL_DAYS ?? 5), START = '2026-09-07', BORN = '2007-04-02', NAMES = { maths: 'Maths', physics: 'Physics', chemistry: 'Chemistry', cs: 'CS' } as const, HABITS: Record<string, string> = { scrolling: 'Scrolling', 'video-games': 'Video games', masturbation: 'Masturbation' }, MOODS = ['Awful', 'Low', 'Okay', 'Good', 'Great'];
 const time = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-interface Step { message: Message; /** What the engine understood and asked, just after the text. */ questions: Question[]; lines: { start: number; activity: string }[] }
+interface Step { message: Message; /** What the engine understood and asked, just after the text. */ questions: Question[]; lines: { start: number; activity: string }[]; /** A morning: the app is only opened and read, and these lines are planned. */ morning?: string[] }
 /** SimLab's person, with the engine alone. Every message is kept, to be played again with fingers. */
 class Recorder extends Engine {
   readonly steps: Step[] = [];
@@ -31,6 +31,7 @@ class Recorder extends Engine {
     return { ...m, changes: m.changes.map((c) => { const x = c.fields as Loose; return { ...c, fields: { ...x, ...(x.concepts ? { concepts: only(x.concepts) } : {}), ...(x.prerequisites ? { prerequisites: only(x.prerequisites) } : {}), ...(c.kind === 'profile' ? { birthDate: BORN } : {}) } } as Change; }) };
   }
   override receive(sent: Message): void { const m = this.#typed(sent); super.receive(m); this.steps.push({ message: m, questions: this.questions(m.day), lines: this.timetable(m.day) }); }
+  override guide(now: number, tz: string, day: string): ReturnType<Engine['guide']> { const g = super.guide(now, tz, day); this.steps.push({ message: { now, tz, day, text: null, changes: [], fixes: [], answers: [] }, questions: [], lines: [], morning: this.world(now, tz, day).plans.get(day)!.blocks.map((b) => time(b.start)) }); return g; }
 }
 const main = (page: Page) => page.locator('main'), sheet = (page: Page) => page.locator('dialog.sheet[open]'), button = (from: Page | Locator, name: string | RegExp) => from.getByRole('button', { name, exact: typeof name === 'string' });
 const shut = (page: Page) => expect(sheet(page)).toHaveCount(0);
@@ -68,7 +69,7 @@ class Hands {
     for (const c of list) {
       const x = fieldsOf(c); await this.keys(c.key);
       if (c.kind === 'exam' && 'day' in x) {
-        this.titles.set(c.key, x.title); this.subjects.set(c.key, x.subject); await visit(page, '#/job'); await button(main(page), 'Add an exam').click(); const s = sheet(page); await button(s, NAMES[x.subject as 'maths']).click(); await s.getByLabel('Name').fill(x.title); await s.getByLabel('Day').fill(x.day); await s.getByLabel('Starts at').fill(time(x.start)); await s.getByLabel('Coefficient').fill(String(x.coefficient));
+        this.titles.set(c.key, x.title); this.subjects.set(c.key, x.subject); await visit(page, '#/job'); await button(main(page), 'Add an exam').first().click(); const s = sheet(page); await button(s, NAMES[x.subject as 'maths']).click(); await s.getByLabel('Name').fill(x.title); await s.getByLabel('Day').fill(x.day); await s.getByLabel('Starts at').fill(time(x.start)); await s.getByLabel('Coefficient').fill(String(x.coefficient));
         for (const k of x.concepts as string[]) { const name = this.titles.get(k), chip = name ? button(s, name) : null; if (chip && (await chip.count())) await chip.click(); }
         await button(s, 'Add').click(); await shut(page);
       } else if (c.kind === 'exam' && 'grade' in x) { const name = this.titles.get(c.key)!; await visit(page, `#/job/${this.subjects.get(c.key)}`); await main(page).getByRole('button', { name: new RegExp(name) }).first().click(); await sheet(page).getByLabel(/grade/i).fill(String(x.grade)); await button(sheet(page), 'Save').click(); await shut(page); await calm(page); }
@@ -112,6 +113,8 @@ const asked = (page: Page, q: Question, lines: Step['lines']): Locator => {
   return q.ask === 'minutes' ? has(at, 'how long?') : q.ask === 'activity' ? has('What was', at) : q.ask === 'subject' ? has('Which subject', at) : q.ask === 'slip' ? has(q.quote, 'a bad habit') : q.ask === 'wake' ? has('When did you get up?') : q.ask === 'bed' ? has('When do you go to bed?') : q.ask === 'done' ? has(`${q.title}: done?`) : has(`${('habit' in q && HABITS[q.habit]) || 'Alcohol'}: how many times?`);
 };
 
+/** The grade that stays: for less than a tenth of a second a day may still show what it was before the news of today. */
+async function calmGrade(page: Page): Promise<number | null> { const g = page.locator('.reveal .g b'); let old: string | null = ''; for (let i = 0; i < 20; i++) { const now = (await g.count()) ? await g.innerText() : null; if (now === old) break; old = now; await page.waitForTimeout(250); } return old === null ? null : Number(old); }
 /** How many there are, once the screen has finished changing. */
 async function settled(l: Locator): Promise<number> { let old = -1; for (let i = 0; i < 20; i++) { const n = await l.count(); if (n === old) return n; old = n; await new Promise((ok) => setTimeout(ok, 150)); } return old; }
 test.use({ timezoneId: TZ, locale: 'en-GB', contextOptions: { reducedMotion: 'reduce' } });
@@ -120,8 +123,10 @@ for (const who of (process.env.REAL_WHO ?? 'athlete,founder').split(',')) test(`
   await page.addInitScript(() => { const old = crypto.randomUUID.bind(crypto), w = window as unknown as { keys: string[] }; w.keys = []; crypto.randomUUID = () => ((w.keys.length > 1 ? w.keys.shift() : w.keys[0]) ?? old()) as ReturnType<typeof old>; if (matchMedia('(pointer: coarse)').matches) document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '17px'; }); });
   const hands = new Hands(page), at = (now: number) => page.clock.setSystemTime(now), graded: string[] = [], grades = new Map<string, number | null>(); let first = true, wrong = 0, lines = 0; const odd: string[] = [];
   await page.clock.install({ time: engine.steps[0]!.message.now }); await page.goto(''); await ready(page);
-  for (const { message: m, questions, lines: heard } of engine.steps) {
+  const mornings: string[] = []; let read = 0;
+  for (const { message: m, questions, lines: heard, morning } of engine.steps) {
     await at(m.now); if (first) { first = false; await hands.start(m.changes, m.day); continue; }
+    if (morning) { await page.reload(); await ready(page); await visit(page, '#/plan'); const planned = await settled(page.locator('.tt .col:not(.real) .tb')); read++; if (planned !== morning.length) mornings.push(`${m.day}: ${planned} planned, ${morning.length} in SimLab`); continue; }
     // The app is closed between two moments of a day, like on a phone.
     if (m.text !== null || m.changes.length) { await page.reload(); await ready(page); await calm(page); }
     if (m.text === null && m.changes.length) { await hands.forms(m.changes, m.day); continue; }
@@ -134,7 +139,7 @@ for (const who of (process.env.REAL_WHO ?? 'athlete,founder').split(',')) test(`
     await button(main(page), /Grade me$/).click(); await expect(page.locator('.reveal')).toBeVisible(); await calm(page, 700); graded.push(m.day);
   }
   // Read again at the end: telling my bedtime the next day may change the grade of the day before.
-  for (const day of graded) { await visit(page, `#/tell/${day}`); await expect(main(page).locator('header.top')).toContainText(`${Number(day.slice(8))} ${new Date(day).toLocaleString('en-GB', { month: 'long' })}`); await expect(page.locator('.reveal')).toBeVisible(); const g = page.locator('.reveal .g b'); grades.set(day, (await g.count()) ? Number(await g.innerText()) : null); }
+  for (const day of graded) { await visit(page, `#/tell/${day}`); await expect(main(page).locator('header.top')).toContainText(`${Number(day.slice(8))} ${new Date(day).toLocaleString('en-GB', { month: 'long' })}`); await expect(page.locator('.reveal')).toBeVisible(); grades.set(day, await calmGrade(page)); }
   // The life in the app, as its own copy gives it.
   const last = engine.steps.at(-1)!.message; await visit(page, '#/settings/copy'); const [file] = await Promise.all([page.waitForEvent('download'), button(main(page), 'Save a copy').click()]), state = new LogState(), { events, damaged } = readBackup(readFileSync(await file.path(), 'utf8')); state.applyAll(events); expect(damaged).toBe(0);
   if (process.env.REAL_KEEP) { copyFileSync(await file.path(), `.cache/real-${who}-app.json`); writeFileSync(`.cache/real-${who}-sim.json`, writeBackup(engine.state.events(), last.now)); }
@@ -143,6 +148,6 @@ for (const who of (process.env.REAL_WHO ?? 'athlete,founder').split(',')) test(`
   for (const [day, g] of grades) { const e = gradeDay(other, day).grade?.shown ?? null, x = gradeDay(world, day).grade?.shown ?? null; if (x !== g && g !== null) close.push(`${day}: screen ${g}, file ${x}`); if (e !== null && g !== null) far = Math.max(far, Math.abs(e - g)); if ((e === null) !== (g === null)) close.push(`${day}: screen ${g}, SimLab ${e}`); }
   // The same critic as in SimLab reads every plan the student saw.
   const critic = new Critic(person); for (const plan of rows(state, 'plan').filter((p) => p.day <= last.day)) { /* with what the app knew at that moment, not with what came later */ const then = new LogState(); then.applyAll(events.filter((e) => e.at <= plan.madeAt + 1000)); critic.morning(plan.day, then, plan, plan.advice.map((a) => ({ code: a.code, about: a.title, text: say(a.code, a.data, plan.day) })), []); }
-  console.log(`${info.project.name} ${who}: ${DAYS} days, ${grades.size} evenings graded, ${mine.length} lines (${theirs.length} in SimLab, ${lost.length} lost, ${more.length} more), lines shown ${lines - wrong}/${lines}, widest difference of grade ${far.toFixed(1)}, not typed: ${hands.missing.join('\n   ') || 'nothing'}${odd.length ? `\n  ${odd.join('\n  ')}` : ''}${lost.length || more.length ? `\n  lost: ${lost.slice(0, 6).join(' | ')}\n  more: ${more.slice(0, 6).join(' | ')}` : ''}`);
-  expect(faults).toEqual([]); expect(close, 'the grade on the screen is the grade in the file').toEqual([]); expect(critic.faults, 'nothing absurd').toEqual([]); expect(wrong / Math.max(1, lines)).toBeLessThan(0.02); expect(lost.length + more.length).toBeLessThanOrEqual(0.05 * theirs.length); expect(far, 'the same grade, give or take the hours of a tap').toBeLessThanOrEqual(2); expect(grades.size).toBeGreaterThanOrEqual(DAYS * person.logs * 0.5);
+  console.log(`${info.project.name} ${who}: ${DAYS} days, ${grades.size} evenings graded, ${mine.length} lines (${theirs.length} in SimLab, ${lost.length} lost, ${more.length} more), lines shown ${lines - wrong}/${lines}, mornings ${read - mornings.length}/${read}${mornings.length ? ` (${mornings.slice(0, 4).join(' ; ')})` : ''}, widest difference of grade ${far.toFixed(1)}, not typed: ${hands.missing.join('\n   ') || 'nothing'}${odd.length ? `\n  ${odd.join('\n  ')}` : ''}${lost.length || more.length ? `\n  lost: ${lost.slice(0, 6).join(' | ')}\n  more: ${more.slice(0, 6).join(' | ')}` : ''}`);
+  expect(faults).toEqual([]); expect(close, 'the grade on the screen is the grade in the file').toEqual([]); expect(critic.faults, 'nothing absurd').toEqual([]); expect(wrong / Math.max(1, lines)).toBeLessThan(0.02); expect(lost.length + more.length).toBeLessThanOrEqual(0.03 * theirs.length); expect(mornings.length, 'the same plan every morning').toBeLessThanOrEqual(1); expect(far, 'the same grade').toBeLessThanOrEqual(1); expect(grades.size).toBeGreaterThanOrEqual(DAYS * person.logs * 0.5);
 });

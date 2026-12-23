@@ -1,6 +1,7 @@
 // Home: the sky, Zeus and my grade in the middle, the four others around him, and what to do now.
 import { useEffect, useState } from 'preact/hooks';
 import type { HomeView, Quest } from '../../app/views/home.ts';
+import type { Line } from '../../app/views/day.ts';
 import { Lightning, Zeus } from '../art/index.ts';
 import { act, buzz, go, useClimb, useView } from '../hooks.ts';
 import { Button, Card, Empty, hhmm, Icon, Medal, NAME, Ready, Round, Say, Sheet, Tag, type IconName } from '../kit/index.tsx';
@@ -34,6 +35,10 @@ function Tick({ q, day, big }: { q: Quest; day: string; big?: boolean }) {
 export function QuestRow({ q, day, onOpen }: { q: Quest; day: string; onOpen: (q: Quest) => void }) {
   return <li class={`quest t-${q.tone} ${q.done >= 0.95 ? 'done' : ''}`}><button type="button" class="open" onClick={() => onOpen(q)}><time class="num">{hhmm(q.start)}</time><span class="dot-icon"><Icon name={iconOf(q)} /></span><span class="main"><b>{q.title}</b>{q.sub && <span class="cut">{q.sub}</span>}</span></button>{!q.rest && <Tick q={q} day={day} />}</li>;
 }
+/** What tomorrow looks like, before I sleep. */
+export function Coming({ d }: { d: { lines: Line[]; bed: number | null } }) {
+  return <ul class="quests">{d.lines.map((q) => <li key={q.key} class={`quest t-${q.tone}`}><div class="open"><time class="num">{hhmm(q.start)}</time><span class="dot-icon"><Icon name={iconOf(q)} /></span><span class="main"><b>{q.title}</b>{q.sub && <span class="cut">{q.sub}</span>}</span></div></li>)}{d.bed !== null && <li class="quest bed"><div class="open"><time class="num">{hhmm(d.bed)}</time><span class="dot-icon"><Icon name="moon" /></span><span class="main"><b>Lights out</b></span></div></li>}</ul>;
+}
 function Word({ d }: { d: HomeView }) {
   const { word } = d, run = () => { if (word.to === 'replan') void act({ do: 'replan' }, 'New plan'); else if (word.to) go(word.to); };
   return <Say><div class="word"><p>{word.text}</p>{word.to && <Button kind="primary" tone="zeus" onClick={run}>{word.button}</Button>}</div></Say>;
@@ -43,15 +48,15 @@ export function HomeScreen() {
   return <Ready of={v}>{(d) => {
     const rest = d.quests.filter((q) => q.index !== d.next?.index);
     return <div class="home">
-      <header class="top"><div><p class="small">{d.date}</p><h1>{d.hello}</h1></div>{d.streak.days > 0 && <span class="streak num only-phone" title={`Best: ${d.streak.best}`}><Icon name="flame" size={20} />{d.streak.days}<span class="hide"> days told in a row</span></span>}<span class="only-phone"><Round icon="gear" label="Settings" to="#/settings" /></span></header>
+      <header class="top"><div><p class="small">{d.date}</p><h1>{d.hello}</h1></div>{d.streak.days > 0 && <span class="streak num only-phone" title={`Best: ${d.streak.best}`}><Icon name="flame" size={20} />{d.streak.days}<span class="hide"> {d.streak.days === 1 ? 'day' : 'days'} told in a row</span></span>}<span class="only-phone"><Round icon="gear" label="Settings" to="#/settings" /></span></header>
       <section class="hero" aria-label="Zeus and the four agents"><Mountain />
         <svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{[[14, 15], [86, 15], [14, 66], [86, 66]].map(([x, y], i) => <line key={i} x1="50" y1="41" x2={x} y2={y} />)}</svg>
-        <div class="zeus-at"><ZeusGrade value={d.grade?.value ?? null} label={d.grade?.label ?? ''} state={d.face} size={216} /></div>
+        {d.grade ? <a class="zeus-at" href={d.grade.to} aria-label={`Grade ${d.grade.label}: ${gradeText(d.grade.value)} out of 20. Where the points went`}><ZeusGrade value={d.grade.value} label={d.grade.label} state={d.face} size={216} /></a> : <div class="zeus-at"><ZeusGrade value={null} label="" state={d.face} size={216} /></div>}
         {d.agents.map((a, i) => <a key={a.agent} href={`#/${a.agent}`} class={`who-at at${i} t-${a.agent}`}><Medal who={a.agent} state={a.face} size={78} level={a.rank.level} progress={a.rank.progress} hour={d.minute / 60} /><b>{NAME[a.agent]}</b></a>)}
       </section>
       <div class="now stack rise"><Word d={d} />
         {d.next && <section class={`next card t-${d.next.line.tone}`} aria-label="Next action"><button type="button" class="open" onClick={() => setOpen(d.next!.line)}><span class="when"><Icon name={iconOf(d.next.line)} size={18} />{d.next.when}</span><b class="mid">{d.next.line.title}</b>{d.next.line.sub && <span class="sub">{d.next.line.sub}</span>}</button><Tick q={d.next.line} day={d.day} big /></section>}
-        {rest.length > 0 && <Card title={!d.told && d.next && rest.every((q) => q.start >= d.next!.line.start) ? 'Then' : 'Today'} end={<span class="small num">{d.done} of {d.asked} done</span>}><ul class="quests">{rest.map((q) => <QuestRow key={q.key} q={q} day={d.day} onOpen={setOpen} />)}{d.bed !== null && <li class="quest bed"><div class="open"><time class="num">{hhmm(d.bed)}</time><span class="dot-icon"><Icon name="moon" /></span><span class="main"><b>Lights out</b></span></div></li>}</ul></Card>}
+        {d.after ? <Card title="Tomorrow" end={<Button kind="plain" to={`#/plan/${d.after.day}`}>Open</Button>}><Coming d={d.after} /></Card> : rest.length > 0 && <Card title={!d.told && d.next && rest.every((q) => q.start >= d.next!.line.start) ? 'Then' : 'Today'} end={<span class="small num">{d.done} of {d.asked} done</span>}><ul class="quests">{rest.map((q) => <QuestRow key={q.key} q={q} day={d.day} onOpen={setOpen} />)}{d.bed !== null && <li class="quest bed"><div class="open"><time class="num">{hhmm(d.bed)}</time><span class="dot-icon"><Icon name="moon" /></span><span class="main"><b>Lights out</b>{d.bedWhy && <small>{d.bedWhy}</small>}</span></div></li>}</ul></Card>}
         {d.week.length > 0 && <Card title="Last 7 days" end={<a class="small" href="#/reports/week">See the week</a>}><Bars values height={124} max={20} tones={['zeus']} show={gradeText} bars={d.week.map((b) => ({ label: b.label, values: [b.grade], strong: b.today, to: () => go(`#/reports/day/${b.day}`) }))} /></Card>}
         {!d.quests.length && d.ready && <Card><Empty icon="sun" title="Free day" text="Nothing is planned." /></Card>}
       </div>

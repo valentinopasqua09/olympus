@@ -66,6 +66,15 @@ describe('what Hercules never does', () => {
     const d = new Desk().usual(30); d.told(ago(1), { sick: true }); const w = d.world();
     for (const p of hercules.propose(w, conditionsFor(w), 's')) expect(p.what.rest).toBe(true);
   });
+  it('too many bad habits: the one that comes back most is named, with its number of these 7 days, and one step', () => {
+    const d = new Desk().usual(30); for (let i = 1; i <= 7; i++) d.told(ago(i), { slips: i <= 5 ? { scrolling: 1, ...(i <= 2 ? { 'video-games': 1 } : {}) } : {} }); for (let i = 8; i <= 13; i++) d.told(ago(i), { slips: { 'video-games': 3 } });
+    for (const i of [1, 3, 5]) d.block(ago(i), 'sport', 700, { sport: 'running', minutes: 40, effort: 5 });
+    const first = health(d.world()).first; expect(first).toEqual({ code: 'habits', text: 'Scrolling: 5 times in 7 days. Cut one.' });
+  });
+  it('close to bedtime, Hercules speaks of tomorrow', () => {
+    const d = new Desk(); for (let i = 1; i <= 14; i++) d.told(ago(i)); const said = (minute: number) => health(d.world(minute)).first;
+    expect(said(600)).toEqual({ code: 'training', text: 'No session in 7 days. Move today.' }); expect(said(1385).text).toBe('No session in 7 days. Move tomorrow.');
+  });
   it('a sudden jump of training is cut', () => {
     const d = new Desk().usual(50); for (let i = 1; i <= 6; i++) d.block(ago(i), 'sport', 700, { sport: 'running', minutes: 110, effort: 8 });
     const w = d.world(); expect(bodyOf(w).jump).toBeGreaterThan(1.6); expect(conditionsFor(w).some((x) => x.code === 'load-jump' && x.params.minutes === 40)).toBe(true); expect(['load-jump', 'fatigue']).toContain(health(w).first.code);

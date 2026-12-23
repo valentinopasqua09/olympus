@@ -92,7 +92,7 @@ const BUGS: Bug[] = [
   ['short nights never seen in the evening', 'src/agents/zeus/habits.ts', 'let i = world.sleep(day) === null ? 1 : 0', 'let i = 0', ZEUS],
   ['pain said with a verb is not heard', READ, ' || feels(w.slice(a.j, x.i))', '', PARSER],
   ['late sport after a short night', COND, "(const a of ['job', 'money', 'hercules'] as const)", "(const a of ['job', 'money'] as const)", ZEUS],
-  ['a full day right after the fever', HABITS, 'easing(world, day) ? Math.min(most, PACE.easy) : most', 'most', ZEUS],
+  ['a full day right after the fever', HABITS, 'easing(world, day) ? PACE.easy : Infinity', 'Infinity', ZEUS],
   ['silence after the fever means healthy', HABITS, 'Math.min(3, ill.length) : 4)', 'Math.min(3, ill.length) : 0)', ZEUS],
   ['old healthy weeks hide a month of illness', 'src/agents/zeus/habits.ts', 'const all = lately(world, day), most', 'const all = world.last(90).slice(-28).map(usefulMinutes), most', ZEUS],
   ['ill days without news are forgotten', 'src/agents/zeus/habits.ts', 'i <= 28 && ill > 0', 'i <= 28 && ill > 9', ZEUS],
@@ -138,6 +138,26 @@ const BUGS: Bug[] = [
   ['a ninth thing in the day', REPLAN, 'all.length > THINGS || ', '', ENGINE],
   ['one long night is worth a week', GAME, 'Math.min(FULL, minutes) + Math.max(0, Math.min(MOST, minutes) - FULL) / 3', 'minutes', ENGINE],
   ['revision for an exam that is over', 'src/agents/job/job.ts', 'const nextExam = (world: World, s: Subject) => world.comingExams(s)[0];', 'const nextExam = (world: World, s: Subject) => world.exams.find((e) => e.subject === s);', LIVES],
+  // Found while playing three days by hand.
+  ['Hercules reproaches a past nobody told', 'src/agents/world.ts', 'this.last(7).length >= 5', 'this.last(7).length >= 0', SCREENS],
+  ['the first evening is a wall', 'src/agents/zeus/plan.ts', 'const FIRST = { things: 2, minutes: 60 }', 'const FIRST = { things: 9, minutes: 600 }', SCREENS],
+  ['a day told the next morning is read as today', OLY, 'late: writtenAt >= NEXT_MORNING', 'late: false', ENGINE],
+  ['the plan does not follow what was told this morning', OLY, 'else if (next === today) this.#follow(day, at);', ';', ENGINE],
+  ['the order of the day is the smallest thing', 'src/agents/zeus/report.ts', 'mainOf(', '((_w: World, _d: string, l: any) => l.at(-1))(', ZEUS],
+  ['six hours of business become six hours of study', 'src/agents/zeus/habits.ts', 'Math.min(most, small, ', 'Math.min(most, ', ZEUS],
+  ['a low day is a day like another', 'src/agents/zeus/report.ts', 'm.value <= 2)', 'm.value <= 0)', ZEUS],
+  ['two weeks of low mood, and Life speaks of dreams', 'src/agents/life/life.ts', 'mean(lately) <= 2.4', 'mean(lately) <= 0.4', DREAMS],
+  ['Money praises what it does not put first', 'src/agents/money/money.ts', 'best = whatWorks(world)[0]', 'best = whatWorks(world).at(-1)', BOOKS],
+  ['an empty week on Monday morning', 'src/app/views/reports.ts', '(lately ? addDays(lately, 7 - weekday(lately)) : sunday)', 'sunday', SCREENS],
+  ['no extra hour in the week of an exam', 'src/agents/zeus/habits.ts', '(soon ? PACE.exam : 0)', '0', ZEUS],
+  ['drunk yesterday, and accused today', READ, ' && !against(a.i), when', ', when', PARSER],
+  ['a thin line is drawn over the next one', 'src/ui/kit/lanes.ts', 'lower = Math.max(0, (feet[k] ?? low) + 1 - top)', 'lower = 0', SCREENS],
+  ['two short lines beside a long one take three columns', 'src/ui/kit/lanes.ts', 'ends[k] = Math.max(l.end, l.start + 5)', 'ends[k] = Math.max(l.end, l.start + 25)', SCREENS],
+  ['a thin line answers in place of its neighbour', 'src/ui/kit/lanes.ts', 'up = Math.max(0, Math.floor(above))', 'up = need', SCREENS],
+  ['one number in the verdict, another in the list', 'src/agents/hercules/hercules.ts', 'for (const d of world.last(7)) for (const [h, k]', 'for (const d of world.last(14)) for (const [h, k]', BODY],
+  ['a wrong tap can never be repaired', OLY, 'if (found.answered !== undefined) this.#unanswer', 'if (false) this.#unanswer', ENGINE],
+  ['numbers typed at 23:00 count the cards twice', 'src/ui/told.ts', "l.subject === x.subject", "l.subject !== x.subject", SCREENS],
+  ['an exam about nothing', 'simlab/calendar.ts', 'if (final && mine.some((c) => c.taughtOn < final))', 'if (final)', LIFE],
 ];
 const only = process.argv[2]; // part of a name, to run just that one
 const root = resolve('.');
@@ -146,11 +166,13 @@ const work = mkdtempSync(join(root, '.cache/planted-'));
 const vitest = join(root, 'node_modules/vitest/vitest.mjs');
 const chosen = BUGS.filter(([name, , , , test]) => !only || name.includes(only) || test.includes(only));
 let missed = 0;
+/** One picture of the code, taken at the start: work can go on while the bugs run. */
+const clean = join(work, 'clean'); for (const d of ['src', 'simlab', 'scripts', 'tests', 'package.json', 'vite.config.ts', 'tsconfig.json']) cpSync(join(root, d), join(clean, d), { recursive: true });
 
 function run(bug: Bug, n: number): Promise<void> {
   const [name, file, good, bad, test] = bug;
   const dir = join(work, String(n));
-  for (const d of ['src', 'simlab', 'scripts', 'tests', 'package.json', 'vite.config.ts', 'tsconfig.json']) cpSync(join(root, d), join(dir, d), { recursive: true });
+  cpSync(clean, dir, { recursive: true });
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
   const code = readFileSync(join(dir, file), 'utf8');
   if (process.env.CHECK && code.includes(good)) return Promise.resolve();

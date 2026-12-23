@@ -2,12 +2,13 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { hercules } from '../../src/agents/hercules/hercules.ts';
-import { job, quiet } from '../../src/agents/job/job.ts';
+import { job, quiet, verdict } from '../../src/agents/job/job.ts';
 import { life } from '../../src/agents/life/life.ts';
 import { money } from '../../src/agents/money/money.ts';
 import { valueAt, type Condition, type ConditionKind } from '../../src/agents/types.ts';
 import { minutesOf, type Plan, type World } from '../../src/agents/world.ts';
 import { conditionsFor, settle } from '../../src/agents/zeus/conditions.ts';
+import { together, type Step } from '../../src/agents/zeus/grade.ts';
 import { bedtime, capacity, easing, lately, thingsFor } from '../../src/agents/zeus/habits.ts';
 import { MOST, noticesOf, prepare, useful } from '../../src/agents/zeus/notices.ts';
 import { morningPlan, planDay, replan } from '../../src/agents/zeus/plan.ts';
@@ -124,6 +125,15 @@ describe('a new exam', () => {
     }
   });
 });
+describe('coefficients', () => {
+  const value = (maths: number, physics: number, more: Partial<Record<'maths' | 'physics', number>> = {}) => {
+    const d = new Desk().usual(10); for (const s of ['maths', 'physics'] as const) { d.put('exam', `new-${s}`, { subject: s, title: 'Test', day: addDays(TODAY, 8), start: 600, coefficient: s === 'maths' ? maths : physics }); if (more[s]) d.put('subject', s, { subject: s, target: 14, coefficient: more[s] }); }
+    const w = d.world(), l = job.propose(w, conditionsFor(w, TODAY), 's'), of = (s: string) => l.find((p) => p.id === `job/${s}`)!.value.map(([, v]) => Number(v.toFixed(3))); return { maths: of('maths'), physics: of('physics') };
+  };
+  it('only compare exams with each other: 3 and 2 say the same as 6 and 4', () => { expect(value(6, 4)).toEqual(value(3, 2)); });
+  it('all exams at 3 leave room for a second half hour', () => { const { maths } = value(3, 3), plain = value(1, 1).maths; expect(maths).toEqual(plain); });
+  it('a subject that counts more gets more', () => { expect(value(1, 1, { maths: 3 }).maths[0]!).toBeGreaterThan(value(1, 1).maths[0]!); expect(value(3, 1).maths[0]!).toBeGreaterThan(value(1, 1).maths[0]!); });
+});
 describe('words', () => {
   it('tomorrow is said differently', () => {
     const data = { subject: 'Maths', what: 'Maths', muscles: 'Back', sport: 'Gym', readiness: 80, days: '3 days', left: '4 h', usual: '40 min', business: 'Tutoring', action: 'flyers', chance: '40%', time: '18:00', n: '4 things', points: '2.0', minutes: '1 h', task: 'Sheet', done: '1 h', step: 'Call', idea: 'Lessons', why: 'Cheap', channel: 'flyers', text: 'Stop.', value: '60 kg', title: 'Sea', dream: 'Sea', hours: '3 h', perHour: '€9', forgotten: '30%', grade: '12.0', target: '14.0', wanted: '4 h' };
@@ -133,6 +143,50 @@ describe('words', () => {
     const block = (start: number, subject: 'maths' | 'cs', weight: number) => ({ start, end: start + 60, agent: 'job' as const, title: subject, activity: 'study' as const, subject, sport: null, business: null, part: null, action: '', concepts: [], weight, rest: false }), d = student();
     d.put('plan', ago(1), { day: ago(1), madeAt: 0, blocks: [block(840, 'maths', 95), block(960, 'cs', 5)], advice: [], conditions: [], bed: 1380, light: false }).told(ago(1)).block(ago(1), 'study', 840, { subject: 'maths', minutes: 60 }).block(ago(1), 'study', 1000, { subject: 'chemistry', minutes: 200 });
     const r = dayReport(d.world(), ago(1), null); expect(r.problem).toMatch(/cs/i); expect(r.codes.win).not.toBe('win/all');
+  });
+  it('six days before an exam, the order is the exam, even beside a heavier run; and no business idea that week', () => {
+    const line = (start: number, title: string, weight: number, agent: 'job' | 'hercules', subject: string | null) => ({ start, end: start + 30, title, weight, agent, rest: false, activity: 'study', subject, sport: null, business: null, part: null, action: '' }) as never;
+    const d = new Desk().usual(20).told(ago(1)), order = (x: Desk) => dayReport(x.world(), ago(1), { blocks: [line(930, 'Maths', 10, 'job', 'maths'), line(1035, 'Running', 30, 'hercules', null)], bed: 1380 } as never).order, ideas = (x: Desk) => { const w = x.world(); return money.propose(w, [], 's').filter((p) => p.id === 'money/idea').length; };
+    expect(order(d)).toContain('Running'); expect(ideas(d)).toBe(1);
+    d.put('exam', 'soon', { subject: 'maths', title: 'Test', day: addDays(TODAY, 6), start: 600, coefficient: 1 }); expect(order(d)).toContain('Maths');
+    const young = new Desk().me().put('exam', 'soon', { subject: 'maths', title: 'Test', day: addDays(TODAY, 6), start: 600, coefficient: 1 }).told(ago(1)); expect(ideas(young)).toBe(0);
+  });
+  it('the order of tomorrow is what counts most, not what comes first', () => {
+    const line = (start: number, title: string, weight: number, agent: 'job' | 'money' | 'life') => ({ start, end: start + 30, title, weight, agent, rest: false, activity: 'study', subject: null, sport: null, business: null, part: null, action: '' }) as never;
+    const world = new Desk().usual(10).told(ago(1)).world(), order = (...blocks: never[]) => dayReport(world, ago(1), { blocks, bed: 1380 } as never).order;
+    expect(order(line(915, 'New idea', 6, 'money'), line(930, 'Maths: limits', 30, 'job'), line(1200, 'See a friend', 90, 'life'))).toContain('Maths: limits. 15:30');
+    expect(order(line(915, 'Maths: limits', 30, 'job'), line(930, 'New idea', 6, 'money'))).toContain('Maths: limits. 15:15'); expect(order(line(1200, 'See a friend', 9, 'life'))).toContain('See a friend');
+  });
+  it('a first month: nobody is blamed for the days before the first one, but holes are said', () => {
+    const says = (...days: number[]) => { const d = new Desk().me(); for (const i of days) d.told(ago(i)); return monthReport(d.world(), TODAY, 's').decision; };
+    expect(says(4, 3, 2, 1)).toMatchObject({ code: 'start' }); expect(says(4, 3, 2, 1).text).not.toMatch(/only/i); expect(says(1).text).toContain('1 day told'); expect(says(20, 12, 3)).toMatchObject({ code: 'tell' }); expect(says(29, 28, 27)).toMatchObject({ code: 'tell' });
+  });
+  it('a low day: what I did all the same is said first, and never "win all"', () => {
+    const d = new Desk().usual(10).told(ago(1)); d.put('plan', ago(1), { ...planDay(d.world(480, ago(1)), ago(1), 's').fields }); const b = d.world().plans.get(ago(1))!.blocks.find((x) => x.activity === 'study')!;
+    d.put('block', `${ago(1)}/z`, { day: ago(1), start: b.start, end: b.end, activity: 'study', subject: b.subject, title: 'x' }).put('block', `${ago(1)}/y`, { day: ago(1), start: 1200, end: 1260, activity: 'scrolling', title: 'x' });
+    expect(dayReport(d.world(), ago(1), null).codes.win).toBe('win/task'); d.put('mood', ago(1), { day: ago(1), value: 2 }); expect(dayReport(d.world(), ago(1), null).codes.win).toBe('win/brave');
+  });
+  it('the same lost thing has one number, in the sentence and in the drawing', () => {
+    const steps: Step[] = [{ kind: 'task', label: 'New idea: Exam groups for students', agent: 'money', points: -3.7 }, { kind: 'advice', label: 'New idea: Exam groups for students', agent: 'money', points: -0.6 }, { kind: 'task', label: 'Physics', agent: 'job', points: -3.2 }, { kind: 'habit', label: 'scrolling', agent: null, points: -3.2 }];
+    const l = together(steps); expect(l.map((s) => [s.label, Number(s.points.toFixed(1))])).toEqual([['New idea', -4.3], ['Physics', -3.2], ['scrolling', -3.2]]); expect(steps[0]!.points).toBe(-3.7);
+  });
+  it('Zeus never speaks of a past I did not tell', () => {
+    const words = (d: Desk): string => Object.values(MINDS).flatMap((m) => m.propose(d.world(), [], 's')).map((p) => `${p.reason.code} ${say(p.reason.code, p.reason.data, TODAY)}`).join(' | '), past = /without|silent|waited|nothing|No training/i;
+    const first = new Desk().me().put('mySport', 'gym', { sport: 'gym' }).put('exam', 'm', { subject: 'maths', title: 'Test', day: addDays(TODAY, 9), start: 600 }); expect(words(first)).toContain('hercules/start'); expect(words(first)).toContain('job/start'); expect(words(first)).not.toMatch(past);
+    // Three days told in the week: still not enough to say "7 days without sport".
+    for (const i of [6, 3, 1]) first.told(ago(i)); expect(words(first)).not.toMatch(past);
+    for (const i of [5, 4]) first.told(ago(i)); expect(words(first)).toContain('hercules/none'); expect(words(first)).toContain('job/again');
+    // Known since four days, one gym session: a muscle that never worked is not "28 days without work".
+    const four = new Desk().me().put('mySport', 'gym', { sport: 'gym' }); for (const i of [4, 3, 2, 1]) four.told(ago(i)); four.block(ago(3), 'sport', 1000, { sport: 'gym', details: { session: 'pull' } });
+    const said = hercules.propose(four.world(), [], 's').filter((p) => p.reason.code === 'hercules/muscles').map((p) => Number.parseInt(String(p.reason.data.days))); expect(said.length).toBeGreaterThan(0); for (const n of said) expect(n).toBeLessThanOrEqual(4);
+  });
+  it('Job announces no grade to someone it just met', () => {
+    const d = new Desk().me().put('exam', 'm', { subject: 'maths', title: 'Test', day: addDays(TODAY, 8), start: 600 }), say1 = () => { const w = d.world(); return { v: verdict(w, 's').subjects.find((x) => x.subject === 'maths')!, r: job.assess(w, { from: ago(6), until: TODAY }, 's') }; };
+    let x = say1(); expect(x.v).toMatchObject({ status: 'new', forecast: null, need: 0 }); expect(x.r.advice).toMatch(/Maths exam in 8 days. Give me the lessons/); expect(JSON.stringify(x.r.evidence)).not.toContain('expected');
+    d.put('concept', 'lim', { subject: 'maths', title: 'Limits', importance: 3, difficulty: 3 }); expect(say1().r.advice).toMatch(/Tell me a week/);
+    for (let i = 7; i >= 1; i--) d.told(ago(i)); x = say1(); expect(x.v.forecast).not.toBeNull(); expect(x.v.status).not.toBe('new');
+    // A real grade is enough to know me, even without a week told.
+    const e = new Desk().me().put('exam', 'm', { subject: 'maths', title: 'Test', day: addDays(TODAY, 8), start: 600 }).put('exam', 'old', { subject: 'maths', title: 'Old', day: ago(3), start: 600, grade: 11 }); expect(verdict(e.world(), 's').subjects.find((y) => y.subject === 'maths')!.forecast).not.toBeNull();
   });
   it('a new sentence starts with a capital letter', () => { for (let i = 0; i < 6; i++) expect(say('money/earns', { business: 'logo design', perHour: '€3', action: 'asking friends', chance: '50%' }, addDays(TODAY, i))).not.toMatch(/[.!?] [a-z]/); });
   it('the month never says "change nothing" when the grades are low', () => {
@@ -182,6 +236,12 @@ describe('a month with three illnesses', () => {
   it('the days of illness I did not tell count as nothing done, 4 at most, and old healthy weeks no longer count', () => {
     const l = lately(month(bad, quiet), TODAY); expect(l).toHaveLength(28); expect(l.filter((m) => m === 0)).toHaveLength(17); expect(Math.max(...l)).toBeLessThan(240);
     const lost = lately(month([20], [19, 18, 17, 16, 15, 14, 13]), TODAY); expect(lost.filter((m) => m === 0)).toHaveLength(5); expect(lost).toHaveLength(25);
+  });
+  it('small steps: long days on my own business do not make a wall of study I never touch; the ask grows with what I do of the plan', () => {
+    const life = (study: number, exam?: number) => { const d = new Desk(); if (exam) d.put('exam', 'p', { subject: 'physics', title: 'Test', day: addDays(TODAY, exam), start: 600 }); for (let i = 1; i <= 16; i++) { const day = ago(i); d.told(day).put('plan', day, { day, madeAt: 0, blocks: [{ start: 900, end: 1170, agent: 'job', title: 'Maths', activity: 'study', subject: 'maths', sport: null, business: null, part: null, action: "", concepts: [], weight: 50, rest: false }], advice: [], conditions: [] });
+      d.put('block', `${day}/b`, { day, start: 540, end: 540 + 360 - study, activity: 'business', title: 'x' }); if (study) d.put('block', `${day}/s`, { day, start: 900, end: 900 + study, activity: 'study', subject: 'maths', title: 'x' }); } return capacity(d.world(), TODAY).minutes; };
+    expect(life(0)).toBeLessThanOrEqual(75); expect(life(30)).toBeGreaterThan(life(0) + 40); expect(life(150)).toBeGreaterThan(200);
+    expect(life(0, 3), 'one more hour in the week of an exam').toBe(life(0) + 60); expect(life(0, 12), 'not twelve days before').toBe(life(0));
   });
   it('never close to twice what I really managed: 150 minutes at most', () => { const w = month(bad, quiet); expect(capacity(w, TODAY).minutes).toBeLessThanOrEqual(120); const work = planDay(w, TODAY, 's').fields.blocks.filter((b) => !b.rest && ['study', 'anki', 'sport', 'business'].includes(b.activity)).reduce((s, b) => s + minutesOf(b), 0); expect(work).toBeLessThanOrEqual(150); });
   it('almost no day told lately: what I told before still counts', () => { const l = lately(month([], Array.from({ length: 26 }, (_, i) => i + 1)), TODAY); expect(l).toHaveLength(28); expect(Math.max(...l)).toBeGreaterThanOrEqual(240); });

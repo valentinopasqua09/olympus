@@ -29,7 +29,8 @@ const total = (parts: Partial<Record<Part, number>>): number => { let s = 0, w =
 
 export function hormoneIndex(world: World, until: Day = addDays(world.today, -1)): Index | null {
   const now = week(world, until), value = total(now.parts);
-  if (!Number.isFinite(value)) return null;
+  // Training alone says little: without my sleep or my food, no number.
+  if (!Number.isFinite(value) || (now.parts.sleep === undefined && now.parts.food === undefined)) return null;
   const start = world.days.find((d) => d.told)?.day ?? until, base = [6, 13, 20, 27].map((i) => addDays(start, i)).filter((d) => d < until).map((d) => week(world, d));
   // Only what is known on both sides is compared.
   const both = (Object.keys(now.parts) as Part[]).filter((p) => base.some((b) => b.parts[p] !== undefined)), first = Object.fromEntries(both.map((p) => [p, mean(base.map((b) => b.parts[p]).filter((x) => x !== undefined))]));

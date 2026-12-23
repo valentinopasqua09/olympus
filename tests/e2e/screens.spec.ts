@@ -16,7 +16,7 @@ const button = (from: Page | Locator, name: string | RegExp) => from.getByRole('
 test('a new person: one minute, then the first plan', async ({ page }) => {
   await open(page, 'nobody', '08:10'); await expect(main(page)).toContainText('I am Zeus'); await button(main(page), 'Start').click();
   await expect(page.getByText('Who are you?')).toBeVisible(); await page.getByLabel('Birth date').fill('2006-03-14'); await page.getByLabel(/Height/).fill('178'); await page.getByLabel('I get up at').fill('07:30'); await button(main(page), 'Start').click();
-  await said(page, 'Welcome'); await expect(page.getByRole('heading', { name: 'Good morning' })).toBeVisible(); await expect(page.locator('.next')).toBeVisible();
+  /* Nothing lies over the very first plan, not even a word of welcome. */ await expect(page.getByRole('heading', { name: 'Good morning' })).toBeVisible(); await expect(page.locator('.toast')).toHaveCount(0); await expect(page.locator('.next')).toBeVisible();
   await visit(page, '#/settings/me'); await expect(page.getByLabel('I get up at')).toHaveValue('07:30'); await expect(page.getByLabel('Birth date')).toHaveValue('2006-03-14');
 });
 
@@ -31,7 +31,7 @@ test.describe('home', () => {
     await tick.click(); await expect(button(main(page), name)).toHaveAttribute('aria-pressed', 'true'); await expect(count).not.toHaveText(before); await calm(page); await button(main(page), name).click(); await expect(count).toHaveText(before);
   });
   test('late: one tap moves what is left', async ({ page }) => {
-    await open(page, 'student', '20:10'); const word = page.locator('.word'); await expect(word).toContainText('You are late'); await button(word, 'Replan').click(); await said(page, 'New plan'); await expect(word).not.toContainText('You are late');
+    await open(page, 'student', '20:10'); const word = page.locator('.word'); await expect(word).toContainText('not ticked. I can move'); await button(word, 'Move').click(); await said(page, 'New plan'); await expect(word).not.toContainText('not ticked');
   });
 });
 
@@ -57,7 +57,9 @@ test.describe('tell my day', () => {
   });
   test('at most three questions, one tap each', async ({ page }) => {
     await open(page, 'student', '22:40', '#/tell'); await page.getByLabel('My day').fill('worked, sport, saw people, revised a bit, cleaned'); await button(main(page), 'Send').click(); await expect(page.locator('.ask').first()).toBeVisible(); const n = await page.locator('.ask').count(); expect(n).toBeLessThanOrEqual(3);
-    for (let i = n; i > 0; i--) { await page.locator('.ask').first().locator('.chip').first().click(); await expect(page.locator('.ask')).toHaveCount(i - 1); }
+    const place = async (i: number) => Math.round((await page.locator('.ask').nth(i).boundingBox())!.y + (await page.evaluate(() => scrollY))), last = await place(n - 1);
+    for (let i = 0; i < n; i++) { const chip = page.locator('.ask').nth(i).locator('.chip').first(); await chip.click(); await expect(chip).toHaveAttribute('aria-pressed', 'true'); expect(await page.locator('.ask').count(), 'an answered question stays').toBe(n); if (i < n - 1) expect(Math.abs((await place(n - 1)) - last), 'nothing jumps under the finger').toBeLessThanOrEqual(2); }
+    await expect(main(page)).toContainText('Thank you'); const again = page.locator('.ask').first().locator('.chip').nth(1); await again.click(); await expect(again).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('.ask').first().locator('.chip').first()).toHaveAttribute('aria-pressed', 'false');
   });
   test('a hard moment: no grade, no pressure, a number to call', async ({ page }) => {
     await open(page, 'student', '22:40', '#/tell'); await page.getByLabel('My day').fill('I want to die'); await button(main(page), 'Send').click(); await expect(page.getByRole('link', { name: 'Call 3114' })).toHaveAttribute('href', 'tel:3114'); await expect(page.locator('.reveal, .falls, .ask')).toHaveCount(0); await expect(main(page)).not.toContainText('/20');
@@ -75,7 +77,7 @@ test('timetable: planned and real side by side, one drag repairs, a plan that ch
 test.describe('the agents: verdict and one advice first', () => {
   for (const [who, more] of [['job', 'Next exams'], ['money', 'My businesses'], ['hercules', 'Sessions'], ['life', 'My dreams']] as const) test(who, async ({ page }) => {
     await open(page, 'founder', '16:40', `#/${who}`); await inSight(page, page.locator('.agent-top .advice')); expect((await page.locator('.agent-top .advice').innerText()).length).toBeLessThan(170); await expect(main(page).getByRole('heading', { name: more })).toBeVisible();
-    await main(page).getByText(/^Why .* says this$/).click(); await expect(main(page)).toContainText('Based on facts that are');
+    await main(page).getByText(/^Why .* says this$/).click(); await expect(main(page)).toContainText(/A first guess|Still a rough guess|Solid: it comes from many of your days/);
   });
   test('job: a new exam changes the plan at once, and a lesson comes in by copy and paste', async ({ page }) => {
     await open(page, 'founder', '16:40', '#/job'); await button(main(page), 'Add an exam').click(); const s = sheet(page); await button(s, 'Physics').click(); await s.getByLabel('Name').fill('Waves test'); await s.getByLabel('Day').fill('2027-01-08'); await button(s, 'Add').click();
@@ -86,6 +88,28 @@ test.describe('the agents: verdict and one advice first', () => {
   test('money: a sale moves the total, a liked idea becomes a business', async ({ page }) => {
     await open(page, 'founder', '16:40', '#/money'); const total = page.locator('.huge').first(), before = await total.innerText(); await button(main(page), 'Add').click(); await sheet(page).getByLabel(/How much/).fill('40'); await button(sheet(page), 'Save').click(); await expect(total).not.toHaveText(before);
     const idea = page.locator('.ideas li').first(), name = await idea.locator('b').first().innerText(); await button(idea, 'I like it').click(); const title = main(page).getByRole('heading', { level: 1 }); await expect(title).not.toHaveText('Money'); const mine = await title.innerText(); expect(name.startsWith(mine)).toBe(true); await visit(page, '#/money'); await expect(page.locator('.row').filter({ hasText: mine })).toContainText('Idea');
+  });
+  test('money: three parts with their own steps, a general plan that outlives a business, an archive that gives back', async ({ page }) => {
+    await open(page, 'founder', '16:40', '#/money'); const plan = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'My general plan' }) }); await plan.getByLabel('Next step').fill('Read one book about sales'); await button(plan, /Add/).click(); await expect(plan).toContainText('Read one book about sales');
+    await page.locator('a.row, button.row').filter({ hasText: /Next:/ }).first().click(); const title = main(page).getByRole('heading', { level: 1 }); await expect(title).not.toHaveText('Money'); const name = await title.innerText(), card = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Plan', exact: true }) });
+    for (const [i, part] of ['Start', 'Clients', 'Selling'].entries()) { await card.getByRole('radio').nth(i).click(); await card.getByLabel('Next step').fill(`My ${part} step`); await button(card, /Add/).click(); await expect(card).toContainText(`My ${part} step`); await expect(card).toContainText(/\d+ of \d+ steps done/); }
+    /* "Next:" may name a step of another part, so only the list of this part is read. */ await card.getByRole('radio').nth(0).click(); await expect(card.getByRole('listitem').filter({ hasText: 'My Start step' })).toHaveCount(1); await expect(card.getByRole('listitem').filter({ hasText: 'My Selling step' })).toHaveCount(0);
+    await button(main(page), 'Archive').click(); await said(page, 'Archived'); await expect(plan).toContainText('Read one book about sales'); await main(page).getByText(/^Archived \(/).click(); await button(main(page), 'Bring back').first().click(); await expect(page.locator('.row').filter({ hasText: name }).first()).toContainText('Next:');
+  });
+  test('every small form keeps what I write: cash, a measure, homework, a sport, a target, an idea refused, a dream lived', async ({ page }) => {
+    await open(page, 'founder', '16:40', '#/money'); const kept = async (toast: string | RegExp) => { await said(page, toast); await expect(page.locator('.toast').filter({ hasText: 'Not saved' })).toHaveCount(0); };
+    await main(page).locator('.card').filter({ has: page.getByRole('heading', { name: 'Cash' }) }).getByRole('button').first().click(); await sheet(page).getByLabel(/Cash I have now/).fill('320'); await button(sheet(page), 'Save').click(); await kept('Saved'); await expect(main(page)).toContainText('€320');
+    const refused = await page.locator('.ideas li b').first().innerText(); await button(page.locator('.ideas li').first(), 'Not for me').click(); await expect(page.locator('.ideas li b').filter({ hasText: refused })).toHaveCount(0);
+    await visit(page, '#/hercules'); await button(main(page), 'Add a measure').click(); await sheet(page).getByLabel(/^Value/).fill('71.5'); await button(sheet(page), 'Save').click(); await kept('Saved'); await expect(main(page)).toContainText('71.5');
+    await visit(page, '#/job'); await button(main(page), 'Add homework').click(); await sheet(page).getByLabel('What').fill('Sheet nine'); await button(sheet(page), 'Add').click(); await kept('Added'); /* This person has ten things late since September: the new one comes before them. */ await expect(main(page).locator('.card').filter({ has: page.getByRole('heading', { name: 'Homework' }) })).toContainText('Sheet nine');
+    await visit(page, '#/settings/sports'); const padel = button(main(page), 'Padel'); await padel.click(); await expect(padel).toHaveAttribute('aria-pressed', 'true');
+    await visit(page, '#/settings/subjects'); const target = main(page).locator('li').filter({ hasText: 'Physics' }); const was = await target.innerText(); await target.getByRole('button').nth(1).click(); await expect(target).not.toHaveText(was);
+    await visit(page, '#/life'); await button(main(page), 'Add a dream').click(); await sheet(page).getByRole('textbox').first().fill('Sleep under the stars'); await button(sheet(page), 'Add this dream').click(); await main(page).getByRole('button', { name: /Sleep under the stars/ }).click(); await button(sheet(page), 'I did it').click(); await sheet(page).getByLabel('My memory').fill('So many.'); await button(sheet(page), 'Keep it').click(); await kept('Kept in your memories'); await expect(main(page)).toContainText('So many.');
+    await page.reload(); await expect(main(page)).toContainText('So many.');
+  });
+  test('an agent can forget what it learned, and my days stay', async ({ page }) => {
+    await open(page, 'student', '16:40', '#/life'); const level = await main(page).getByText(/Level \d+/).first().innerText(); await main(page).getByText('What I learned about you').click(); await button(main(page), /again|Forget|zero/i).first().click(); await expect(sheet(page)).toContainText('Your days, grades and points stay'); await button(sheet(page), 'Forget').click(); await said(page, 'starts again');
+    await expect(main(page)).toContainText(level); if (await main(page).getByText(/^Learning again since/).count() === 0) await main(page).getByText('What I learned about you').click(); await expect(main(page)).toContainText('Learning again since');
   });
   test('hercules: a session in five taps, and the index is only an estimate', async ({ page }) => {
     await open(page, 'founder', '16:40', '#/hercules'); await expect(main(page)).toContainText('Estimate, not a blood test.'); await expect(main(page)).not.toContainText('ng/dL'); await button(main(page), /Log/).first().click(); const s = sheet(page); if (await s.getByLabel('Which sport').count() === 0) await button(s, 'Sport').click();
@@ -112,7 +136,7 @@ test('inbox: the red dot comes with a message and goes when it is read', async (
 
 test.describe('settings', () => {
   test('a copy of everything comes back whole on another device', async ({ page, browser }) => {
-    await open(page, 'student', '22:40', '#/tell'); await page.getByLabel('My day').fill('up at 8, maths from 2pm to 4pm'); await button(main(page), 'Send').click(); await button(main(page), /Grade me$/).click(); await calm(page); const grade = await page.locator('.reveal .g b').innerText();
+    await open(page, 'student', '22:40', '#/tell'); await page.getByLabel('My day').fill('up at 8, maths from 2pm to 4pm'); await button(main(page), 'Send').click(); await button(main(page), /Grade me$/).click(); await calm(page, 1500); const grade = await page.locator('.reveal .g b').innerText();
     await visit(page, '#/settings/copy'); const [file] = await Promise.all([page.waitForEvent('download'), button(main(page), 'Save a copy').click()]); expect(file.suggestedFilename()).toMatch(/^olympus-\d{4}-\d\d-\d\d\.json$/); await expect(main(page)).toContainText('Last copy: today');
     const other = await browser.newContext({ timezoneId: 'Europe/Paris', locale: 'en-GB' }), two = await other.newPage(); await two.clock.install({ time: new Date(await page.evaluate(() => Date.now())) }); await two.goto('http://localhost:4173/olympus/#/settings/copy'); await two.locator('input[type=file]').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: readFileSync(await file.path()) }); await expect(two.getByText(/things are back/)).toBeVisible({ timeout: 15_000 }); await calm(two); await visit(two, '#/tell'); await expect(two.locator('.reveal .g b')).toHaveText(grade); await other.close();
   });
@@ -123,6 +147,12 @@ test.describe('settings', () => {
   test('my own habit is seen in my text, with the weight I chose', async ({ page }) => {
     await open(page, 'student', '22:40', '#/settings/habits'); await button(main(page), 'Add a habit').click(); await sheet(page).getByLabel('Name').fill('Smoking'); await sheet(page).getByLabel('Words I use for it').fill('smoked, clope'); await sheet(page).getByText('Ruins the day').click(); await button(sheet(page), 'Add').click(); await expect(main(page)).toContainText('Smoking');
     await visit(page, '#/tell'); await page.getByLabel('My day').fill('maths 2pm to 4pm, smoked with friends'); await button(main(page), 'Send').click(); await expect(page.locator('.slip')).toContainText('Smoking');
+  });
+  test('a class and an appointment can be changed, not only thrown away', async ({ page }) => {
+    await open(page, 'student', '16:40', '#/settings/week'); await button(main(page), 'Add a class').click(); await sheet(page).getByLabel('Name').fill('Greek'); await button(sheet(page), 'Add').click(); await said(page, 'Added');
+    await main(page).getByRole('button', { name: /^Greek/ }).click(); await expect(sheet(page).getByLabel('Name')).toHaveValue('Greek'); await sheet(page).getByLabel('Name').fill('Latin'); await button(sheet(page), 'Save').click(); await said(page, 'Saved'); await expect(main(page)).toContainText('Latin'); await expect(main(page)).not.toContainText('Greek');
+    await button(main(page), 'Add an appointment').click(); await sheet(page).getByLabel('What').fill('Dentist'); await button(sheet(page), 'Add').click(); await expect(main(page)).toContainText('Dentist');
+    await main(page).getByRole('button', { name: /^Dentist/ }).click(); await sheet(page).getByLabel('What').fill('Doctor'); await button(sheet(page), 'Save').click(); await expect(main(page)).toContainText('Doctor'); await expect(main(page)).not.toContainText('Dentist'); await page.reload(); await expect(main(page)).toContainText('Doctor'); await expect(main(page)).toContainText('Latin');
   });
   test('weights, look, classes: each change stays', async ({ page }) => {
     await open(page, 'student', '16:40', '#/settings/weights'); await page.getByLabel('Money, share of the grade').fill('60'); await button(main(page), 'Save').click(); await said(page, 'Saved'); await page.reload(); await expect(page.locator('.t-money output').last()).toHaveText('43%');

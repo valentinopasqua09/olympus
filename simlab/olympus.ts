@@ -3,7 +3,8 @@ import type { World } from '../src/agents/world.ts';
 import type { DayPlan } from '../src/agents/zeus/plan.ts';
 import { Olympus as App, type Reading } from '../src/app/olympus.ts';
 import type { LogState } from '../src/core/log/state.ts';
-import { row } from '../src/core/model/read.ts';
+import type { FieldsOf } from '../src/core/model/kinds.ts';
+import { row, rows, type Change } from '../src/core/model/read.ts';
 import type { Question } from '../src/parser/types.ts';
 import type { Guidance, GuidanceItem } from './life.ts';
 import type { AppUnderTest, Line, Message } from './window.ts';
@@ -30,17 +31,24 @@ export class Olympus implements AppUnderTest {
   protected make(): App { return new App(); }
   get state(): LogState { return this.app.state; }
   receive(m: Message): void {
-    const at = { now: m.now, tz: m.tz };
+    // Nobody types in an app that is closed: opening comes first, so the plan and the forecast of the morning are made before the news.
+    const at = { now: m.now, tz: m.tz }; this.app.open(at);
     // The same doors as on the screens: a form, or a quick tap of the evening.
-    const taps = m.text === null ? [] : m.changes.filter((c) => c.kind in TAP), forms = m.changes.filter((c) => !taps.includes(c));
+    const taps = m.text === null ? [] : m.changes.filter((c) => c.kind in TAP), cards = m.changes.filter((c) => c.kind === 'anki'), forms = m.changes.filter((c) => !taps.includes(c) && !cards.includes(c));
     if (forms.length) this.app.form(forms, at);
     for (const c of taps) for (const tap of TAP[c.kind as keyof typeof TAP](c.fields as Record<string, never>)) this.app.quick(String((c.fields as { day?: string }).day ?? m.day), tap, at);
     if (m.text !== null) { this.app.tell(m.day, m.text, at, true); this.read.set(m.day, { reading: this.app.reading(m.day, at), questions: this.app.questions(m.day, at) }); }
+    for (const c of cards) this.#cards(c, at);
     const shown = this.read.get(m.day); if (!shown || (m.text === null && !m.fixes.length && !m.answers.length)) return;
     for (const { line, ...right } of m.fixes) { const anchor = shown.reading.anchors[line]!, block = this.app.world(at).all('block').find((b) => b.anchor === anchor); if (block) this.app.editBlock(block.key, { right }, at); }
     for (const a of m.answers) this.app.answer(m.day, shown.questions[a.question]!.key, a.value, at);
     // Nothing more to correct: the person agrees with what is on the screen.
     if (m.text === null) this.app.seal(m.day, at);
+  }
+  /** The form of the flash cards: its numbers, and the session itself, at the hour already told or after the last line of the day. */
+  #cards(c: Change, at: { now: number; tz: string }): void {
+    const x = c.fields as FieldsOf<'anki'>, day = rows(this.state, 'block').filter((b) => b.day === x.day).sort((a, b) => a.start - b.start), same = day.filter((b) => b.activity === 'anki' && b.subject === x.subject), told = same.some((b) => !b.anchor) ? undefined : same.at(-1), start = Math.min(1700, told?.start ?? day.at(-1)?.end ?? 840);
+    this.app.add(x.day, { activity: 'anki', subject: x.subject, start, end: start + x.minutes }, at, [c]);
   }
   /** Every morning the person opens the app and reads the plan. After a late log, a second time. */
   guide(now: number, tz: string, day: string): Guidance { this.started.add(day); const at = { now, tz }; this.app.open(at); this.app.take(); return asked(this.world(now, tz, day).plans.get(day)!); }

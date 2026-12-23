@@ -27,6 +27,10 @@ type Row = RowOf<'block'>;
 const HABITS = new Set<string>(['scrolling', 'video-games', 'alcohol', 'masturbation']);
 /** Told less than this long before my bedtime: the day is over, Zeus can grade it. */
 const EVENING = 240;
+/** 4:00 in the morning, in minutes of the day told: what I write after that is written the day after. */
+const NEXT_MORNING = 28 * 60;
+/** Why today's plan is new when yesterday is told this morning. */
+const FOLLOWS = 'it follows what you did yesterday';
 /** Questions about one day, at most. */
 const QUESTIONS = 3;
 const FUN = new Set<string>(['hobby', 'social', 'family']);
@@ -99,7 +103,7 @@ export class Olympus {
   /** What Zeus reads, before my corrections. */
   raw(day: Day, at: At): Reading {
     const texts = rows(this.state, 'dayText').filter((t) => t.day === day).sort((a, b) => a.order - b.order || (a.key < b.key ? -1 : 1));
-    const u = understand(texts.map((t) => ({ text: t.text, writtenAt: Math.round((t.order - dayStart(day, at.tz)) / 60_000) + 240 })), contextOf(this.state, day)), seen = new Map<string, number>();
+    const u = understand(texts.map((t) => { const writtenAt = Math.round((t.order - dayStart(day, at.tz)) / 60_000) + 240; return { text: t.text, writtenAt, late: writtenAt >= NEXT_MORNING }; }), contextOf(this.state, day)), seen = new Map<string, number>();
     const anchors = u.blocks.map((b) => { const s = b.spans[0]!, place = `${texts[s.text]!.key}:${s.from}`, n = seen.get(place) ?? 0; seen.set(place, n + 1); return `${place}:${n}`; });
     return { u, anchors, texts };
   }
@@ -183,7 +187,7 @@ export class Olympus {
     });
   }
   answer(day: Day, key: string, value: number | string | boolean, at: At): void {
-    const found = this.questions(day, at).find((x) => x.key === key); if (!found) return;
+    const found = this.questions(day, at).find((x) => x.key === key); if (!found) return; if (found.answered !== undefined) this.#unanswer(day, key, found.q, at);
     const { q } = found, { u, anchors } = this.reading(day, at), after = answer(u, q, value), out: Change[] = [change('question', key, { answer: JSON.stringify(value) }) as Change];
     if ('block' in q && q.block !== null && after.blocks[q.block] !== u.blocks[q.block]) {
       const b = after.blocks[q.block]!, o = u.blocks[q.block]!, same = b.activity === o.activity && b.subject === o.subject && b.sport === o.sport;
@@ -193,6 +197,15 @@ export class Olympus {
     else if (q.ask === 'slip' || q.ask === 'habit') { const n = after.slips[q.habit] ?? 0; out.push(this.#fix(day, { counts: { ...row(this.state, 'dayFix', day)?.counts, [q.habit]: n } })); }
     else if (q.ask === 'wake' || q.ask === 'bed') out.push(this.#fix(day, { [q.ask]: value }));
     this.save(out, at); this.#again(day, at);
+  }
+
+  /** I tapped the wrong answer: what it changed goes back first, so the last answer counts as if it was the only one. */
+  #unanswer(day: Day, key: string, q: Question, at: At): void {
+    const out: Change[] = [], anchor = row(this.state, 'question', key)?.anchor ?? '', counts = { ...row(this.state, 'dayFix', day)?.counts };
+    if (anchor && row(this.state, 'dayEdit', `${day}/${anchor}`)) out.push(this.#edit(day, anchor, q.ask === 'minutes' ? { start: null, end: null } : { relabel: false, activity: null, subject: null, sport: null }));
+    if (q.ask === 'done' && row(this.state, 'block', `${day}/a${q.start}`)) out.push(remove('block', `${day}/a${q.start}`));
+    if ((q.ask === 'slip' || q.ask === 'habit') && q.habit in counts) { delete counts[q.habit]; out.push(this.#fix(day, { counts })); }
+    if (out.length) this.save(out, at);
   }
 
   // --- my corrections ---
@@ -312,8 +325,14 @@ export class Olympus {
   /** The day is told: Zeus gives tomorrow at once. If tomorrow has already begun, today's plan follows what I just told. */
   #next(day: Day, at: At): Partial<Record<Player, number>> {
     const next = addDays(day, 1), today = this.world(at).today;
-    if (next > today) this.save(this.#changed([change('plan', next, this.planFor(next, at).fields as never) as Change]), at); else if (next === today) this.adapt(at);
+    if (next > today) this.save(this.#changed([change('plan', next, this.planFor(next, at).fields as never) as Change]), at); else if (next === today) this.#follow(day, at);
     return row(this.state, 'dayFacts', day)?.confirmed ? this.#award(day, at) : {};
+  }
+  /** Yesterday told only now: today was planned without knowing it. Nothing is done yet, so the plan is made again. */
+  #follow(day: Day, at: At): void {
+    const world = this.world(at), given = world.plans.get(world.today), first = Math.min(...rows(this.state, 'dayText').filter((t) => t.day === day).map((t) => t.order)), now = world.day(world.today);
+    if (!given || now?.told || now?.blocks.length || !Number.isFinite(first) || (first <= given.madeAt && given.changed !== FOLLOWS)) { this.adapt(at); return; }
+    this.#replace(world, given, planDay(world, world.today, SEED, { from: Math.max(world.minute + 5, world.me.wake) }), at, FOLLOWS);
   }
   /** The plan of a day to come, seen from its own morning. */
   planFor(day: Day, at: At): DayPlan { const morning = momentOf(day, 300, at.tz); return planDay(new World(this.state, morning, at.tz, day), day, SEED, { now: at.now }); }
@@ -338,7 +357,8 @@ export class Olympus {
     if (before && weekday(day) === 1) add(`${day}/week`, { at: minute(world.me.wake), title: 'Your week is ready', body: 'Seven days, one page. Look at it before you start.', read: false, code: 'week' });
     if (before && day.endsWith('-01')) add(`${day}/month`, { at: minute(world.me.wake), title: 'Your month is ready', body: 'Trends, records, and one decision to take.', read: false, code: 'month' });
     if (plan) for (const n of noticesOf(world, day, plan)) {
-      if (n.at > at.now) continue;
+      // Not yet, or about a plan that did not exist at that hour: opened for the first time at 18:30, nothing was said at 7:15.
+      if (n.at > at.now || n.at < plan.madeAt) continue;
       // Hours late, or already done: it is kept, without the red dot.
       const then = new World(this.state, n.at - 1, at.tz, day), stale = at.now - n.at > 3 * 3_600_000 || !useful(then, n);
       add(`${day}/${n.code}/${n.minute}`, { at: n.at, title: n.title, body: n.body, read: stale, code: n.code });

@@ -16,7 +16,7 @@ export interface ReadingContext {
   habits: { key: string; words: string[] }[];
   learned: { word: string; activity: Activity; subject: Subject | null; sport: string | null }[];
 }
-export interface DayText { text: string; /** Minutes of my day. More than 28 h = written the next morning. */ writtenAt: number }
+export interface DayText { text: string; /** Minutes of my day. More than 28 h = written the next morning. */ writtenAt: number; /** Written on the day after: "yesterday" is the day I tell. */ late?: boolean }
 
 export interface ReadBlock {
   activity: Activity; title: string; subject: Subject | null; concepts: string[]; sport: string | null;

@@ -6,10 +6,12 @@ import { Luck } from '../../core/luck.ts';
 
 export const SKILLS = { t: 'teaching', c: 'coding', d: 'design', m: 'handwork', w: 'writing', l: 'languages', v: 'photo and video', p: 'physical work', o: 'organising', a: 'animals', u: 'music', s: 'selling' } as const;
 export type Skill = keyof typeof SKILLS;
-export const CUSTOMERS = { S: 'students', P: 'parents', E: 'older people', N: 'neighbours', B: 'small shops', R: 'restaurants', A: 'associations', C: 'sports clubs', D: 'pet owners', T: 'tourists', K: 'content creators', W: 'tradespeople' } as const;
+export const CUSTOMERS = { S: 'students', P: 'families', E: 'older people', N: 'neighbours', B: 'small shops', R: 'restaurants', A: 'associations', C: 'sports clubs', D: 'pet owners', T: 'tourists', K: 'content creators', W: 'tradespeople' } as const;
 export type Customer = keyof typeof CUSTOMERS;
 /** How to find clients. The first word is what the timetable stores. */
 export const CHANNELS = ['asking friends', 'cold messages', 'marketplace ad', 'social post', 'flyers', 'visiting shops'] as const;
+/** "Simple website for a shop" already says for whom, and lessons are for the child even when the parents pay. */
+const called = (p: Pattern, customer: Customer): string => (/ (for|with|of|to) /.test(p.title) || (customer === 'P' && p.skills.includes('t')) ? p.title : `${p.title} for ${CUSTOMERS[customer]}`);
 export interface Pattern { id: string; title: string; type: 'service' | 'product'; /** Euros to start. */ start: number; /** Days before the first money. */ wait: number; /** Euros per hour once it runs. */ rate: number; skills: Skill[]; customers: Customer[] }
 
 // title | s(ervice) or p(roduct) | euros to start | days before the first money | euros per hour | skills | customers. All numbers are rough first guesses.
@@ -215,7 +217,7 @@ export function ideas(world: World, count: number, seed: string, liked: { type: 
       const parts = { rate: clamp(p.rate / 28), fast: clamp(1 - p.wait / Math.max(10, 1.5 * c.wait)), cheap: 1 - p.start / Math.max(1, c.budget / 100), skill: c.skills.length ? skill : 0.5, learned: (learned + 1.5) / 3, customer: ((liked.customer[customer] ?? 0) + 1) / 2, channel: channel[ch] ?? 0.35 };
       const score = 100 * (0.22 * parts.rate + 0.16 * parts.fast + 0.1 * parts.cheap + 0.22 * parts.skill + 0.14 * parts.learned + 0.06 * parts.customer + 0.1 * parts.channel) + 6 * luck.next();
       const why: Idea['why'] = learned > 0.3 ? { code: 'worked-before', text: 'Close to what already worked for you.' } : c.skills.length && skill >= 0.5 ? { code: 'your-skill', text: `Uses your ${SKILLS[p.skills.find((s) => c.skills.includes(s))!]}.` } : p.start === 0 ? { code: 'cheap', text: 'Costs nothing to start.' } : p.wait <= 10 ? { code: 'fast', text: `First money possible in ${p.wait} days.` } : { code: 'well-paid', text: `Around €${p.rate} an hour once it runs. First guess.` };
-      out.push({ id: `${p.id}/${customer}/${ch}`, pattern: p, customer, channel: ch, title: `${p.title} for ${CUSTOMERS[customer]}`, score, why });
+      out.push({ id: `${p.id}/${customer}/${ch}`, pattern: p, customer, channel: ch, title: called(p, customer), score, why });
     }
   }
   // One idea per pattern: three different things, not three times the same.

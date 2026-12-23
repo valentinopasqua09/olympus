@@ -1,5 +1,6 @@
 // The names of things, and small ways to write numbers. Short: one idea per line.
 import type { Activity, Agent, Subject } from '../core/model/kinds.ts';
+import type { World } from './world.ts';
 export const SUBJECT_NAME: Record<Subject, string> = { maths: 'Maths', physics: 'Physics', chemistry: 'Chemistry', cs: 'CS' };
 export const AGENT_NAME: Record<Agent, string> = { money: 'Money', job: 'Job', hercules: 'Hercules', life: 'Life' };
 export const ACTIVITY_NAME: Record<Activity, string> = { study: 'Study', anki: 'Flash cards', class: 'Class', exam: 'Exam', sport: 'Sport', business: 'Business', meal: 'Meal', social: 'Friends', family: 'Family', hobby: 'Free time', chores: 'Chores', transport: 'Transport', rest: 'Rest', nap: 'Nap', scrolling: 'Scrolling', 'video-games': 'Video games', alcohol: 'Alcohol', masturbation: 'Masturbation', other: 'Other' };
@@ -15,3 +16,6 @@ export const euros = (cents: number): string => { const abs = Math.abs(cents), w
 export const days = (n: number): string => (n <= 0 ? 'today' : n === 1 ? '1 day' : `${n} days`);
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 export const grade = (g: number): string => String(Math.round(g * 2) / 2);
+/** The same name on every screen and in every sentence. */
+export const HABIT_NAME: Record<string, string> = { alcohol: 'Alcohol', scrolling: 'Scrolling', masturbation: 'Masturbation', 'video-games': 'Video games', 'late-wake': 'Late wake-up', 'late-bed': 'Late bedtime' };
+export const habitName = (world: World, key: string): string => HABIT_NAME[key] ?? (world.all('habit').find((h) => h.key === key)?.title || key);

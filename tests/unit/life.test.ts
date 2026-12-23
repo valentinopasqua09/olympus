@@ -26,6 +26,10 @@ describe('dreams', () => {
     const d = new Desk().me({ birthDate: '2007-03-01' }).put('cash', 'c', { day: ago(1), cents: 1000 }).put('dream', 'licence', { title: 'Driving licence', deadlineAge: 21, importance: 4, cost: 150_000 }).put('dream', 'trip', { title: 'Road trip', deadlineAge: 22, importance: 4, cost: 0, prerequisites: ['licence'] }).put('dream', 'mine', { title: 'Marathon', deadlineAge: 24, importance: 4, cost: 0, step: 'Run 10 km' }), w = d.world(), of = (k: string) => dreams(w).find((r) => r.dream.key === k)!;
     expect(of('trip').blockedBy).toBe('before'); expect(nextStep(w, of('trip'))).toBe('First: Driving licence'); expect(of('licence').blockedBy).toBe('money'); expect(nextStep(w, of('licence'))).toMatch(/1\D?500/); expect(nextStep(w, of('mine'))).toBe('Run 10 km');
   });
+  it('two weeks of low mood come before dreams and hours of fun; a normal mood does not', () => {
+    const says = (value: number) => { const d = new Desk().usual(20); for (let i = 1; i <= 14; i++) d.put('mood', ago(i), { day: ago(i), value }); return life.assess(d.world(), { from: ago(7), until: ago(1) }, 's').advice; };
+    expect(says(2)).toMatch(/someone|one person/); expect(says(3)).not.toMatch(/someone|one person|low/i);
+  });
   it('a birthday on 29 February', () => { expect(birthday('2008-02-29', 18)).toBe('2026-02-28'); expect(birthday('2008-02-29', 20)).toBe('2028-02-29'); });
   it('a done dream becomes a memory card', () => { const d = new Desk().me().put('dream', 'x', { title: 'Sea', deadlineAge: 25, importance: 3, doneOn: ago(4), memory: 'Cold and beautiful.' }).put('mood', ago(4), { day: ago(4), value: 5 }); expect(memories(d.world())).toEqual([{ title: 'Sea', day: ago(4), mood: 5, sentence: 'Cold and beautiful.' }]); });
 });

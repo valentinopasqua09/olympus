@@ -6,8 +6,10 @@ import type { At } from '../../src/app/olympus.ts';
 import { Olympus } from '../../src/app/olympus.ts';
 import { VIEWS, type ViewName, type ViewOf } from '../../src/app/views/index.ts';
 import { addDays, momentOf } from '../../src/core/day.ts';
-import { change, type Change } from '../../src/core/model/read.ts';
+import { change, rows, type Change } from '../../src/core/model/read.ts';
 import { PEOPLE } from '../../simlab/people.ts';
+import { toldBefore } from '../../src/ui/told.ts';
+import { lanes, LEAST, PX, reach } from '../../src/ui/kit/lanes.ts';
 
 const at = (day: string, minute: number): At => ({ now: momentOf(day, minute, TZ), tz: TZ });
 const show = <N extends ViewName>(app: Olympus, n: N, a: At, args?: unknown): ViewOf<N> => (VIEWS[n] as (app: Olympus, at: At, args?: unknown) => ViewOf<N>)(app, a, args);
@@ -16,6 +18,49 @@ const broken = (x: unknown, path = ''): string[] => (typeof x === 'number' && !N
 const SCREENS: ViewName[] = ['home', 'day', 'job', 'money', 'hercules', 'life', 'week', 'month', 'days', 'inbox', 'settings'];
 
 describe('every screen', () => {
+  it('the first evening: the way to a better plan, no invented past, and a reason for an earlier night', () => {
+    const app = new Olympus(), a = at('2026-11-12', 1120); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change], a); app.open(a);
+    const h = show(app, 'home', a); expect(h.word).toMatchObject({ to: '#/job', button: 'Add' }); expect(h.quests.map((q) => q.why).join(' ')).not.toMatch(/without|silent|waited|nothing/i);
+    expect(h.quests.length, 'a first evening is a small win, not a wall').toBeGreaterThan(0); expect(h.quests.length).toBeLessThanOrEqual(2); expect(h.quests.reduce((s, q) => s + q.end - q.start, 0)).toBeLessThanOrEqual(90); expect(h.quests.some((q) => q.tone === 'life')).toBe(false);
+    expect(show(app, 'inbox', a).items.filter((x) => x.at < a.now), 'no message from an hour when nothing was planned').toEqual([]);
+    expect(h.bed).toBeLessThan(1410); expect(h.bedWhy).toMatch(/8 hours/);
+    app.form([change('exam', 'm', { subject: 'maths', title: 'Test', day: '2026-11-20', start: 600 }) as Change], a); expect(show(app, 'home', a).word.button).not.toBe('Add');
+    app.form([change('profile', 'me', { bed: 1350 }) as Change], a); expect(show(app, 'home', a).bedWhy).toBe('');
+  });
+  it('Money names as best what its own list puts first', () => {
+    const { app, today } = demo('founder', 60), v = show(app.app, 'money', at(today, 480)), best = /works best for you: (.+) \(/.exec(v.head.report.advice)?.[1];
+    expect(v.works.length).toBeGreaterThan(0); expect(v.works.every((w) => w.tried >= 2)).toBe(true); if (best) expect(best).toBe(v.works[0]!.action);
+    const chances = v.works.map((w) => w.chance); expect(chances).toEqual([...chances].sort((a, b) => b - a));
+  });
+  it('on a Monday morning the week is the one that just ended; on the first of a month, the month too', () => {
+    const app = new Olympus(); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change], at('2026-11-25', 480));
+    for (const day of ['2026-11-26', '2026-11-29']) { app.tell(day, 'studied maths 1h at 17:00', at(day, 1350)); app.close(day, at(day, 1360)); }
+    const week = (d: string) => show(app, 'week', at(d, 480)); expect(week('2026-11-30')).toMatchObject({ from: '2026-11-23', until: '2026-11-29', empty: false, running: false, hasNext: true }); expect(show(app, 'week', at('2026-11-30', 480), { until: '2026-12-06' }).empty).toBe(true);
+    expect(show(app, 'month', at('2026-12-01', 480))).toMatchObject({ from: '2026-11-01', empty: false, hasNext: true }); expect(show(new Olympus(), 'week', at('2026-11-30', 480)).until).toBe('2026-12-06');
+  });
+  it('Home never reminds me of something done, nor of a bedtime that is over; at the end of the day only one thing counts', () => {
+    const app = new Olympus(), day = '2026-11-12', a = (m: number) => at(day, m); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('exam', 'm', { subject: 'maths', title: 'Test', day: '2026-11-20', start: 600 }) as Change], a(480)); app.open(a(485));
+    const q = show(app, 'home', a(490)).quests.find((x) => !x.rest && x.why)!, note = (code: string, minute: number, title: string) => app.save([change('notice', `${code}/${minute}`, { at: a(minute).now, title, body: 'Now.', read: false, code }) as Change], a(minute));
+    for (const x of show(app, 'home', a(490)).quests) if (!x.rest && x.end <= q.start) app.tick(day, x.index, 1, a(490));
+    note('task', q.start - 5, q.title); expect(show(app, 'home', a(q.start + 1)).word.text).toContain(q.title);
+    app.tick(day, q.index, 1, a(q.start + 2)); expect(show(app, 'home', a(q.start + 3)).word.text).not.toContain(`${q.title}. Now.`);
+    const bed = show(app, 'home', a(1200)).bed!; note('bed', bed - 30, 'Bed soon'); expect(show(app, 'home', a(bed - 20)).word.text).toMatch(/closing/); const late = show(app, 'home', a(bed + 25)); expect(late.word).toMatchObject({ to: '#/tell', button: 'Tell my day' }); expect(late.next).toBeNull();
+  });
+  it('Home: a new plan is news for two hours; work whose hour is over can move, and asking twice is useless', () => {
+    const app = new Olympus(), day = '2026-11-12', a = (m: number) => at(day, m); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('exam', 'm', { subject: 'maths', title: 'Test', day: '2026-11-20', start: 600 }) as Change], a(430)); app.open(a(440));
+    app.form([change('exam', 'c', { subject: 'chemistry', title: 'Test', day: '2026-11-13', start: 600 }) as Change, change('dayFacts', '2026-11-10', { day: '2026-11-10', told: true }) as Change], a(500));
+    const plan = () => app.world(a(1300)).plans.get(day)!; app.save([change('plan', day, { changed: 'a new exam', madeAt: a(500).now }) as Change], a(500)); expect(show(app, 'home', a(510)).word.text).toBe('New plan: a new exam.'); expect(show(app, 'home', a(700)).word.text).not.toMatch(/New plan/);
+    const over = plan().blocks.filter((b) => !b.rest && b.agent !== 'life'), end = Math.max(...over.map((b) => b.end)); expect(over.length).toBeGreaterThan(0);
+    const late = show(app, 'home', a(Math.min(1200, end + 20))).word; expect(late.to).toBe('replan'); expect(late.text).toMatch(/not ticked/);
+    const then = a(Math.min(1200, end + 20)); app.replan(then); expect(show(app, 'home', then).word.text).not.toMatch(/not ticked|New plan/);
+  });
+  it('once graded, Home shows tomorrow, and the grade leads to where the points went', () => {
+    const app = new Olympus(), day = '2026-11-12', a = (m: number) => at(day, m); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('exam', 'm', { subject: 'maths', title: 'Test', day: '2026-11-20', start: 600 }) as Change], a(480)); app.open(a(485));
+    const q = show(app, 'home', a(490)).quests.find((x) => x.activity === 'study')!; app.tell(day, `up at 7, ${q.title} for ${Math.ceil((q.end - q.start) * 0.85)} min`, a(1380));
+    const before = show(app, 'home', a(1381)); expect(before.after).toBeNull(); expect(before.quests[q.index]!.done, 'four fifths of a task is a task done').toBe(1);
+    app.seal(day, a(1382)); const h = show(app, 'home', a(1383)); expect(h.after!.day).toBe('2026-11-13'); expect(h.after!.lines.length).toBeGreaterThan(0); expect(h.grade!.to).toBe('#/tell'); expect(h.word.to).toBe('#/tell');
+    expect(show(app, 'home', at('2026-11-13', 480))).toMatchObject({ after: null, grade: { label: 'yesterday', to: `#/reports/day/${day}` } });
+  });
   it('a subject I never touched stays, with its usual target', () => { const app = new Olympus(); app.save([change('profile', 'me', { wake: 450, bed: 1380 }) as Change, change('subject', 'maths', { subject: 'maths', target: 17, coefficient: 1 }) as Change], at('2026-11-12', 600)); expect(show(app, 'job', at('2026-11-12', 601))).toMatchObject({ subjects: [{ name: 'Maths', target: 17 }, { name: 'Physics', target: 14 }, { name: 'Chemistry', target: 14 }, { name: 'CS', target: 14 }] }); });
   it('has something to show on an empty app', () => { const app = new Olympus(); for (const s of SCREENS) expect(broken(show(app, s, at('2026-11-12', 600))), s).toEqual([]); expect(show(app, 'home', at('2026-11-12', 600)).ready).toBe(false); });
   it.each(PEOPLE.map((p) => p.id))('is complete on the life of %s, at any hour', (who) => {
@@ -24,4 +69,32 @@ describe('every screen', () => {
     for (let i = 1; i <= 20; i++) { const d = addDays(today, -i), v = show(app, 'day', at(today, 480), { day: d }), g = gradeDay(app.world(at(today, 480)), d).grade; expect(broken(v), d).toEqual([]); expect(v.grade?.value ?? null, d).toBe(g?.shown ?? null); if (v.grade) expect(20 + v.grade.falls.reduce((s, f) => s + f.points, 0), `the points lost explain the grade of ${d}`).toBeCloseTo(v.grade.value, 0); }
   });
 });
-
+describe('the lines of a day', () => {
+  const at = (...l: [number, number][]) => lanes(l.map(([start, end], i) => ({ key: String(i), start, end })));
+  it('a quarter of an hour never pushes the next line into half a column: it is drawn just below', () => {
+    const l = at([990, 1005], [1005, 1060]); expect(l.get('0')).toEqual([0, 1, 0]); const [lane, of, lower] = l.get('1')!; expect([lane, of]).toEqual([0, 1]); expect(lower).toBeGreaterThan(0); expect(1005 * PX + lower).toBeGreaterThanOrEqual(990 * PX + LEAST); expect(lower).toBeLessThan(12);
+  });
+  it('two things at the same time share the width, and the next one has it all again', () => {
+    const l = at([600, 700], [630, 690], [700, 760]); expect(l.get('0')!.slice(0, 2)).toEqual([0, 2]); expect(l.get('1')!.slice(0, 2)).toEqual([1, 2]); expect(l.get('2')!.slice(0, 2)).toEqual([0, 1]);
+    const beside = at([600, 720], [610, 625], [625, 640]); expect(beside.get('1')!.slice(0, 2)).toEqual([1, 2]); expect(beside.get('2')!.slice(0, 2), 'under the first short line, not in a third column').toEqual([1, 2]);
+  });
+  it('a thin line answers to the finger in the free room around it, never on its neighbour', () => {
+    const l = reach([{ key: 'thin', start: 990, end: 1005 }, { key: 'next', start: 1005, end: 1060 }, { key: 'long', start: 1100, end: 1200 }]); expect(l.get('thin')).toEqual([20, 0]); expect(l.get('long')).toEqual([0, 0]); const [up, down] = l.get('next')!; expect(up).toBe(0); expect(down).toBeGreaterThan(0);
+    const packed = reach([600, 615, 630].map((start, i) => ({ key: String(i), start, end: start + 15 }))); expect(packed.get('1')).toEqual([0, 0]);
+  });
+  it('lines with room between them stay at their exact hour', () => { for (const x of at([600, 660], [690, 700], [800, 900]).values()) expect(x).toEqual([0, 1, 0]); });
+});
+describe('a form that completes my text', () => {
+  const line = (x: object) => ({ key: 'k', start: 1050, end: 1065, activity: 'anki', subject: 'chemistry', sport: null, from: 'text', ...x }) as never;
+  it('takes the hour I already told: the same cards or the same sport, once', () => {
+    const real = [line({}), line({ subject: 'maths', start: 900 }), line({ activity: 'sport', subject: null, sport: 'gym', start: 1100, end: 1190 })];
+    expect(toldBefore(real, { activity: 'anki', subject: 'chemistry', sport: null })?.start).toBe(1050); expect(toldBefore(real, { activity: 'sport', subject: null, sport: 'gym' })?.end).toBe(1190);
+    for (const x of [{ activity: 'anki', subject: null, sport: null }, { activity: 'anki', subject: 'cs', sport: null }, { activity: 'sport', subject: null, sport: 'running' }, { activity: 'study', subject: 'chemistry', sport: null }] as const) expect(toldBefore(real, x)).toBeNull();
+    expect(toldBefore([...real, line({ from: 'form' })], { activity: 'anki', subject: 'chemistry', sport: null }), 'a second session is a new one').toBeNull();
+  });
+  it('told at 17:30, numbers typed at 23:00: one session, not two', () => {
+    const app = new Olympus(), day = '2026-11-12', a = at(day, 1380); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change], a); app.tell(day, 'anki chemistry from 17:30 to 17:45', a);
+    const told = toldBefore(show(app, 'day', a, { day }).real, { activity: 'anki', subject: 'chemistry', sport: null })!; app.add(day, { activity: 'anki', subject: 'chemistry', start: told.start, end: told.end }, a);
+    expect(rows(app.state, 'block').filter((b) => b.day === day && b.activity === 'anki').map((b) => [b.start, b.end])).toEqual([[1050, 1065]]);
+  });
+});

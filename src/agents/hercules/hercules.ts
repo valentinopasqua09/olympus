@@ -1,10 +1,10 @@
 // Hercules: muscle, heart, performance and health. Hard work, but never without recovery.
-import { addDays } from '../../core/day.ts';
+import { addDays, daysBetween } from '../../core/day.ts';
 import type { World } from '../world.ts';
 import { clamp, mean, median } from '../stats.ts';
 import { nothing, obey, type AgentMind, type AgentReport, type Condition, type Knowledge, type Learned, type Period, type Proposal, type Trend } from '../types.ts';
 import { concave } from '../job/job.ts';
-import { plural } from '../words.ts';
+import { habitName, plural } from '../words.ts';
 import { bodyOf, performances, progress, quality } from './body.ts';
 import { hormoneIndex } from './index.ts';
 import { MUSCLES, PAIN, SESSIONS, SPORTS, type Map12, type Muscle } from './sports.ts';
@@ -44,6 +44,8 @@ const tooSoon = (o: Option, fresh: Map12): boolean => MUSCLES.some((m) => (o.mus
 
 function propose(world: World, conditions: readonly Condition[], _seed: string): Proposal[] {
   const body = bodyOf(world), out: Proposal[] = [], told = world.last(28).length, known: Knowledge = told >= 20 ? 3 : told >= 7 ? 2 : 1;
+  // Never "28 days without work" when I only know the last four.
+  const met = world.days.find((d) => d.told)?.day, span = met ? Math.min(28, daysBetween(met, world.today)) : 0;
   // Pain: the condition forbids muscles; a sport that works them a lot carries their tags.
   const tagsOf = (o: Option) => ['sport', o.sport, ...MUSCLES.filter((m) => (o.muscles[m] ?? 0) >= 0.3).map((m) => `muscle:${m}`), ...(o.effort * o.usual >= 300 ? ['hard'] : [])];
   // This week should not explode compared with a usual one.
@@ -57,7 +59,7 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
     out.push({
       id: `hercules/${o.sport}${o.session ? `/${o.session}` : ''}`, agent: 'hercules', title: o.name, tags: tagsOf(o), minutes: { min: least, ideal, max: Math.round(Math.max(ideal, most) / 5) * 5 },
       value: concave([[least, top * HERCULES.short], [ideal, top], [Math.max(ideal + 5, most), top * HERCULES.long]]), energy: o.effort >= 6 ? 'high' : 'medium', confidence: known / 3,
-      reason: { code: body.count7 === 0 ? 'hercules/none' : o.targets.length && !o.heart ? 'hercules/muscles' : 'hercules/heart', data: { sport: o.name, muscles: o.targets.join(', ') || 'heart', days: plural(Math.min(28, Math.max(1, ...o.targets.map((m) => (body.since[m] === 99 ? 28 : body.since[m])))), 'day'), sessions: body.count7, readiness: body.readiness } },
+      reason: { code: body.count7 === 0 ? (world.knowsWeek ? 'hercules/none' : 'hercules/start') : o.targets.length && !o.heart ? 'hercules/muscles' : 'hercules/heart', data: { sport: o.name, muscles: o.targets.join(', ') || 'heart', days: plural(Math.max(1, Math.min(span, Math.max(...o.targets.map((m) => body.since[m])))), 'day'), sessions: body.count7, readiness: body.readiness } },
       what: { ...nothing, activity: 'sport', sport: o.sport, action: o.session ?? '' },
     });
   }
@@ -74,13 +76,18 @@ export function bodyMap(world: World): Record<Muscle, 'tired' | 'trained' | 'low
   const b = bodyOf(world);
   return Object.fromEntries(MUSCLES.map((m) => [m, b.fresh[m] < 0.55 ? 'tired' : b.week[m] >= 0.5 * HERCULES.muscleWeek ? 'trained' : b.since[m] > 14 ? 'neglected' : 'low'])) as never;
 }
+/** The habit that came back most, with the number the week report shows under it. */
+function often(world: World): string {
+  const n = new Map<string, number>(); for (const d of world.last(7)) for (const [h, k] of Object.entries(d.slips)) if (!world.habitOff(h) && k > 0) n.set(h, (n.get(h) ?? 0) + k);
+  const [top] = [...n].sort((a, b) => b[1] - a[1]); return top && top[1] >= 2 ? `${habitName(world, top[0])}: ${top[1]} times in 7 days. Cut one.` : 'Small bad habits add up. Cut one.';
+}
 export interface Health { sleep: number | null; fitness: number; fatigue: number; readiness: number; strength: number | null; jump: number; slipsPerWeek: number; /** What to fix first. */ first: { code: 'sleep' | 'load-jump' | 'fatigue' | 'training' | 'habits' | 'nothing'; text: string } }
 export function health(world: World): Health {
   const b = bodyOf(world), nights = Array.from({ length: 7 }, (_, i) => world.sleep(addDays(world.today, -i))).filter((h) => h !== null), sleep = nights.length >= 2 ? mean(nights) : null, last = world.last(14);
   const slips = last.length ? (7 * last.reduce((s, d) => s + Object.entries(d.slips).filter(([h]) => !world.habitOff(h)).reduce((a, [, n]) => a + n, 0), 0)) / last.length : 0;
   const rates = [...performances(world)].filter(([k]) => !k.endsWith('speed')).map(([, p]) => progress(p, world.today)).filter((r) => r !== null), strength = rates.length ? median(rates) : null;
   const first: Health['first'] = sleep !== null && sleep < 7 ? { code: 'sleep', text: `Sleep first: ${sleep.toFixed(1)} h a night. You need 8.` } : b.jump > 1.5 && b.weekLoad > 900 ? { code: 'load-jump', text: `Too much, too fast: ${b.jump.toFixed(1)} times your usual week. Slow down.` }
-    : b.readiness < 35 ? { code: 'fatigue', text: 'You are tired. Two easy days.' } : last.length >= 7 && b.count7 < 2 ? { code: 'training', text: `${b.count7 === 0 ? 'No session' : 'Only 1 session'} in 7 days. Move today.` } : slips >= 5 ? { code: 'habits', text: `${Math.round(slips)} bad habits a week. Cut one.` } : { code: 'nothing', text: 'All good. Keep going.' };
+    : b.readiness < 35 ? { code: 'fatigue', text: 'You are tired. Two easy days.' } : last.length >= 7 && world.knowsWeek && b.count7 < 2 ? { code: 'training', text: `${b.count7 === 0 ? 'No session' : 'Only 1 session'} in 7 days. Move ${world.winding ? 'tomorrow' : 'today'}.` } : slips >= 5 && world.knowsWeek ? { code: 'habits', text: often(world) } : { code: 'nothing', text: world.knowsWeek ? 'All good. Keep going.' : 'Give me a week. Then I will know your body.' };
   return { sleep, fitness: Math.round(b.fitness), fatigue: Math.round(b.fatigue), readiness: b.readiness, strength, jump: b.jump, slipsPerWeek: slips, first };
 }
 /** Muscles and pain words that must rest now, from the last 7 days. */
@@ -109,7 +116,7 @@ function learn(world: World): Learned[] {
 }
 /** What to lift next time: a little more than last time, never a jump. */
 export function nextLift(world: World, exercise: string): { kg: number; reps: number; sets: number; last: string } | null {
-  const l = bodyOf(world).sessions.filter((s) => s.lift?.exercise === exercise && s.lift.max).at(-1)?.lift;
+  const l = bodyOf(world).sessions.flatMap((s) => s.lifts).filter((x) => x.exercise === exercise && x.max).at(-1);
   if (!l) return null;
   const more = l.reps >= 10, kg = more ? Math.min(l.kg * 1.05, l.kg + 2.5) : l.kg;
   return { kg: Math.round(kg / 1.25) * 1.25, reps: more ? 6 : l.reps + 1, sets: Math.max(3, l.sets), last: `${l.sets}x${l.reps} at ${l.kg} kg` };

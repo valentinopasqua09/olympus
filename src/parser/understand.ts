@@ -1,5 +1,6 @@
 // The door of the parser: my texts of one day in, a timetable with its doubts out.
 import type { Activity, FieldsOf, Part, Subject } from '../core/model/kinds.ts';
+import { joinLifts, writeLifts } from '../core/model/lifts.ts';
 import { DICTIONARY, match, type Sense, type Tag } from './lexicon.ts';
 import { place, type Draft } from './place.ts';
 import { read, SLIP_ACTS, type Group, type Reading } from './read.ts';
@@ -89,8 +90,9 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
 
   function sportOf(a: Act) {
     const details: Record<string, string> = {};
-    for (const f of g.facts) { if (f.f === 'sets') { details.sets = String(f.sets); details.reps = String(f.reps); if (f.kg !== undefined) details.kg = String(f.kg); } else if (f.f === 'km') details.km = String(f.km); else if (f.f === 'kg') details.kg = String(f.kg); }
-    if (lifts.length) details.exercise = lifts[0]!;
+    // A weight without an exercise belongs to the exercise said just before.
+    g.lifts.forEach((l, i) => { l.exercise ||= g.lifts[i - 1]?.exercise ?? ''; }); Object.assign(details, writeLifts(g.lifts));
+    for (const f of g.facts) if (f.f === 'km') details.km = String(f.km);
     if (muscles.length) details.muscles = muscles.join(' ');
     const session = g.senses.find((s): s is Act => s.k === 'act' && s.session !== undefined)?.session;
     if (session) details.session = session;
@@ -132,8 +134,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
   const doubts: { habit: string; quote: string }[] = [];
   let alcohol = false, drinks = 0;
 
-  texts.forEach(({ text, writtenAt }, n) => {
-    const reading = read(text, context), quote = (a: number, b: number) => text.slice(a, b).trim();
+  texts.forEach(({ text, writtenAt, late }, n) => {
+    const reading = read(text, context, late), quote = (a: number, b: number) => text.slice(a, b).trim();
     out.distress ||= reading.distress;
     const doubt = (habit: string, g: Group) => { doubts.push({ habit, quote: context_(text, g) }); };
     const correction = n > 0 && reading.tokens.slice(0, 3).some((t) => /^(actually|no|non|wait|sorry|pardon|enfin|correction|fait|oops|forgot|not)$/.test(t.w));
@@ -243,11 +245,13 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       const twin = items.findLastIndex((x) => same(x as never, wish) && x.activity !== 'wake' && (x.text < n ? correction || !x.times.length || !item.times.length || sameHours(x.times, item.times) : x === items.at(-1) && ((x.activity === 'sport' && (!x.times.length !== !item.times.length || (g.link === 'comma' && x.times.length === 1 && item.times.length === 1 && complete(x.times[0]!, item.times[0]!)))) || (x.activity === 'rest' && !(x.times.length && item.times.length)))
         // "off to school, we had classes until 3"; "worked on stickers: 2 designs and 10 messages, it took me 2h"
         || (x.text === n && x === items.at(-1) && !x.times.some((t) => t.from || t.to || t.minutes !== undefined) && ((x.activity === 'class' && item.times.length > 0) || (x.activity === 'business' && !g.senses.some((s) => s.k === 'business'))))
+        // "physics from 4:30 to 5:30, did the exercises on waves": the exercises are what I did in that hour.
+        || (x.text === n && x === items.at(-1) && x.activity === 'study' && x.times.some((t) => t.minutes !== undefined || (t.from && t.to)) && !item.times.length && ['comma', 'none', 'verb'].includes(g.link) && g.i - x.group.j <= 8 && !g.tags.has('again') && !g.words.includes('more'))
         // "worked on logo design from 10 to 12, did the orders": what I did in those two hours, not two more hours.
         || (x.text === n && x === items.at(-1) && x.activity === 'business' && !item.times.length && ['comma', 'and', 'none', 'verb'].includes(g.link) && g.i - x.group.j <= 18 && !g.senses.some((s) => s.k === 'business'))));
       if (twin >= 0) {
         const old = items[twin]!;
-        items[twin] = { ...old, ...(item.subject ? { subject: item.subject } : {}), ...(item.sport ? { sport: item.sport, title: item.title } : {}), concepts: [...new Set([...old.concepts, ...item.concepts])], details: { ...old.details, ...item.details }, part: old.part ?? item.part, action: [...new Set([old.action, item.action].filter(Boolean))].join(', '), times: item.times.length && old.times.length && complete(old.times[0]!, item.times[0]!) ? [...old.times, ...item.times] : item.times.length ? item.times : old.times, sure: Math.max(old.sure, item.sure), group: { ...old.group, to: old.text === n ? g.to : old.group.to } };
+        items[twin] = { ...old, ...(item.subject ? { subject: item.subject } : {}), ...(item.sport ? { sport: item.sport, title: item.title } : {}), concepts: [...new Set([...old.concepts, ...item.concepts])], details: old.activity === 'sport' ? joinLifts(old.details, item.details) : { ...old.details, ...item.details }, part: old.part ?? item.part, action: [...new Set([old.action, item.action].filter(Boolean))].join(', '), times: item.times.length && old.times.length && complete(old.times[0]!, item.times[0]!) ? [...old.times, ...item.times] : item.times.length ? item.times : old.times, sure: Math.max(old.sure, item.sure), group: { ...old.group, to: old.text === n ? g.to : old.group.to } };
         return;
       }
       // "physics test tomorrow so I revised from 5 to 8": the subject was said just before.

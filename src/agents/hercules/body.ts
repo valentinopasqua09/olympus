@@ -2,6 +2,7 @@
 import { addDays, daysBetween, type Day } from '../../core/day.ts';
 import { minutesOf, type Block, type World } from '../world.ts';
 import { clamp, median, slope } from '../stats.ts';
+import { readLifts } from '../../core/model/lifts.ts';
 import { EXERCISES, MUSCLES, SESSIONS, SPORTS, type Map12, type Muscle, type Quality } from './sports.ts';
 
 /** Estimated best single lift. Only honest up to 12 repetitions. */
@@ -9,12 +10,13 @@ export const oneRepMax = (kg: number, reps: number): number | null => (reps >= 1
 /** Time I should need on another distance. */
 export const raceTime = (time: number, distance: number, wanted: number): number => time * (wanted / distance) ** 1.06;
 
-export interface Session { day: Day; block: Block; sport: string; minutes: number; effort: number; load: number; muscles: Map12; qualities: Partial<Record<Quality, number>>; lift: { exercise: string; kg: number; reps: number; sets: number; max: number | null } | null; km: number | null }
+export interface Done { exercise: string; kg: number; reps: number; sets: number; max: number | null }
+export interface Session { day: Day; block: Block; sport: string; minutes: number; effort: number; load: number; muscles: Map12; qualities: Partial<Record<Quality, number>>; /** The main exercise. */ lift: Done | null; /** Every exercise with a weight, the main one first. */ lifts: Done[]; km: number | null }
 const num = (x: string | undefined): number | null => { if (x === undefined) return null; const n = Number(x.replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };
 /** Which muscles a session really worked: the exercise, or the kind of session, or the sport. */
 export function musclesOf(sport: string | null, details: Record<string, string> = {}): Map12 {
   const base = SPORTS[sport ?? '']?.muscles, zero = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Map12;
-  const named = [EXERCISES[details.exercise ?? ''], SESSIONS[details.session ?? '']].filter((x) => x !== undefined);
+  const named = [...readLifts(details).map((l) => EXERCISES[l.exercise]), SESSIONS[details.session ?? '']].filter((x) => x !== undefined);
   const said = (details.muscles ?? details.muscle ?? '').split(/,\s*/).filter((m): m is Muscle => (MUSCLES as readonly string[]).includes(m));
   if (!named.length && !said.length) return base ? { ...base } : zero;
   for (const n of named) for (const [m, v] of Object.entries(n)) zero[m as Muscle] = Math.max(zero[m as Muscle], v);
@@ -24,8 +26,8 @@ export function musclesOf(sport: string | null, details: Record<string, string> 
 export function sessionOf(b: Block): Session | null {
   if (b.activity !== 'sport') return null;
   const s = SPORTS[b.sport ?? ''], minutes = minutesOf(b), effort = b.effort ?? s?.effort ?? 6, d = b.details;
-  const kg = num(d.kg), reps = num(d.reps);
-  return { day: b.day, block: b, sport: b.sport ?? 'sport', minutes, effort, load: effort * minutes, muscles: musclesOf(b.sport, d), qualities: s?.qualities ?? {}, lift: kg && reps ? { exercise: d.exercise ?? 'lift', kg, reps, sets: num(d.sets) ?? 1, max: oneRepMax(kg, reps) } : null, km: num(d.km) };
+  const lifts = readLifts(d).flatMap((l): Done[] => (l.kg && l.reps ? [{ exercise: l.exercise || 'lift', kg: l.kg, reps: l.reps, sets: l.sets ?? 1, max: oneRepMax(l.kg, l.reps) }] : []));
+  return { day: b.day, block: b, sport: b.sport ?? 'sport', minutes, effort, load: effort * minutes, muscles: musclesOf(b.sport, d), qualities: s?.qualities ?? {}, lift: lifts[0] ?? null, lifts, km: num(d.km) };
 }
 
 export interface BodyState {
@@ -57,7 +59,7 @@ export function bodyOf(world: World): BodyState {
       for (const m of MUSCLES) {
         const w = s.muscles[m];
         fresh[m] += w * dose * Math.exp((-Math.max(0.5, ago) * 24) / RECOVERY_HOURS);
-        if (ago <= 7) { week[m] += w * dose; if (s.lift) sets[m] += w >= 0.6 ? s.lift.sets : w >= 0.3 ? s.lift.sets / 2 : 0; }
+        if (ago <= 7) { week[m] += w * dose; for (const l of s.lifts) { const x = s.lifts.length > 1 ? EXERCISES[l.exercise]?.[m] ?? 0 : w; sets[m] += x >= 0.6 ? l.sets : x >= 0.3 ? l.sets / 2 : 0; } }
         if (w * dose >= 0.25) since[m] = Math.min(since[m], ago);
       }
     }
@@ -71,7 +73,7 @@ export function bodyOf(world: World): BodyState {
 export function performances(world: World): Map<string, { day: Day; value: number }[]> {
   const out = new Map<string, { day: Day; value: number }[]>(), add = (k: string, day: Day, value: number) => { const l = out.get(k); if (l) l.push({ day, value }); else out.set(k, [{ day, value }]); };
   for (const s of bodyOf(world).sessions) {
-    if (s.lift?.max) add(s.lift.exercise, s.day, s.lift.max);
+    for (const l of s.lifts) if (l.max) add(l.exercise, s.day, l.max);
     if (s.km && s.minutes >= 8 && ['running', 'cycling', 'swimming', 'rowing', 'trail'].includes(s.sport)) add(`${s.sport} speed`, s.day, 5 / (raceTime(s.minutes, s.km, 5) / 60));
   }
   return out;
@@ -87,7 +89,7 @@ export function progress(points: readonly { day: Day; value: number }[], until: 
 export function quality(world: World, s: Session): number {
   const same = bodyOf(world).sessions.filter((x) => x.sport === s.sport && x.day < s.day), usual = same.length >= 3 ? median(same.slice(-8).map((x) => x.minutes)) : SPORTS[s.sport]?.minutes ?? 45;
   const tired = Math.max(0, ...bodyOf(world).sessions.filter((x) => x.day < s.day && daysBetween(x.day, s.day) <= 2).map((x) => MUSCLES.reduce((a, m) => a + Math.min(x.muscles[m], s.muscles[m]), 0) / Math.max(0.5, MUSCLES.reduce((a, m) => a + s.muscles[m], 0)) * (daysBetween(x.day, s.day) === 1 ? 1 : 0.4)));
-  const best = s.lift?.max ? same.filter((x) => x.lift?.exercise === s.lift!.exercise && daysBetween(x.day, s.day) <= 42).map((x) => x.lift!.max ?? 0) : [];
+  const best = s.lift?.max ? same.filter((x) => daysBetween(x.day, s.day) <= 42).flatMap((x) => x.lifts.filter((l) => l.exercise === s.lift!.exercise).map((l) => l.max ?? 0)) : [];
   const form = best.length && s.lift?.max ? clamp((s.lift.max / Math.max(...best) - 0.8) / 0.22) : 0.7, night = world.sleep(s.day) ?? 7.5;
   return Math.round(100 * (0.3 * clamp(s.minutes / usual) + 0.2 * clamp(1 - Math.abs(s.effort - 7) / 7) + 0.25 * (1 - 0.8 * clamp(tired)) + 0.15 * form + 0.1 * clamp((night - 4) / 4)));
 }

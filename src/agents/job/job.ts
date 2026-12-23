@@ -6,7 +6,7 @@ import { clamp, robustMean, slope } from '../stats.ts';
 import { duration, grade, plural, SUBJECT_NAME, workHours, days as inDays } from '../words.ts';
 import { nothing, obey, type AgentMind, type AgentReport, type Condition, type Knowledge, type Learned, type Period, type Proposal, type Trend } from '../types.ts';
 import { curve } from './memory.ts';
-import { accuracy, studyOf, type Forecast } from './study.ts';
+import { accuracy, acquainted, studyOf, type Forecast } from './study.ts';
 import { speedOf, taskMinutes } from './work.ts';
 
 /** Tuned on training lives only: how points become a value out of 100, and how much a far exam counts today. */
@@ -42,7 +42,7 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
     if (first > 0 && !busy) out.push({
       id: `job/${s}`, agent: 'job', title: focus.length && !focus[0]!.id.startsWith('all/') ? `${name}: ${focus.map((t) => t.title).join(', ')}` : name, tags: ['study', s, exam ? 'exam' : 'programme'], minutes: { min: eve && days === 1 ? 45 : 25, ideal: eve && days !== 1 ? 30 : clamp(ideal, 45 * Number(eve && days === 1), 90), max: eve && days !== 1 ? 30 : 120 },
       value, energy: HARD[s], confidence: known / 3, ...(exam ? { deadline: exam.day } : {}),
-      reason: exam && f ? { code: (study.usual[s] ?? 0) < 4 ? 'job/exam-start' : 'job/exam', data: { subject: name, left: workHours(f.left), days: inDays(days), usual: duration(study.usual[s] ?? 0), grade: grade(f.grade), target: grade(world.target(s).target) } } : { code: (study.usual[s] ?? 0) < 4 ? 'job/again' : 'job/programme', data: { subject: name, usual: duration(study.usual[s] ?? 0) } },
+      reason: exam && f ? { code: !acquainted(world, s) ? 'job/exam-new' : (study.usual[s] ?? 0) < 4 ? 'job/exam-start' : 'job/exam', data: { subject: name, left: workHours(f.left), days: inDays(days), usual: duration(study.usual[s] ?? 0), grade: grade(f.grade), target: grade(world.target(s).target) } } : { code: (study.usual[s] ?? 0) < 4 ? (world.knowsWeek ? 'job/again' : 'job/start') : 'job/programme', data: { subject: name, usual: duration(study.usual[s] ?? 0) } },
       what: { ...nothing, activity: 'study', subject: s, concepts: focus.map((t) => t.id).filter((id) => !id.startsWith('all/')) },
     });
     const task = tasks.find((t) => t.subject === s && t.due && t.due > world.today), dueIn = task?.due ? daysBetween(world.today, task.due) : 99;
@@ -74,7 +74,7 @@ export function concave(points: [number, number][]): [number, number][] {
   return out;
 }
 
-export interface Verdict { subject: Subject; status: 'on-track' | 'work-more' | 'switch' | 'no-exam'; /** Minutes a day to reach my target. */ need: number; usual: number; forecast: Forecast | null; days: number | null; /** Where the next hour gains more. */ to: Subject | null; points: number }
+export interface Verdict { subject: Subject; status: 'on-track' | 'work-more' | 'switch' | 'no-exam' | 'new'; /** Lessons I know in this subject. */ lessons: number; /** Minutes a day to reach my target. */ need: number; usual: number; forecast: Forecast | null; days: number | null; /** Where the next hour gains more. */ to: Subject | null; points: number }
 export interface JobVerdict { subjects: Verdict[]; /** Where the next hour gains the most points. */ next: Subject | null; /** Not enough time for everything: the order that saves the most points. */ triage: Subject[] | null; needPerDay: number; usualPerDay: number }
 /** No exam in sight: is what I do enough? My last grades tell, never the minutes alone. */
 export function quiet(world: World, usual: number | null): string {
@@ -88,13 +88,14 @@ export function verdict(world: World, seed: string): JobVerdict {
   const study = studyOf(world), gain = (s: Subject) => study.gain(s, 60);
   const withExam = world.subjects.filter((s) => nextExam(world, s)), next = [...withExam].sort((a, b) => gain(b) - gain(a))[0] ?? null;
   const subjects = world.subjects.map((s): Verdict => {
-    const exam = nextExam(world, s), usual = Math.round(study.usual[s] ?? 0);
-    if (!exam) return { subject: s, status: 'no-exam', need: 0, usual, forecast: null, days: null, to: null, points: gain(s) };
-    const forecast = study.forecast(exam, seed), days = daysBetween(world.today, exam.day);
+    const exam = nextExam(world, s), usual = Math.round(study.usual[s] ?? 0), lessons = [...world.concepts.values()].filter((c) => c.subject === s).length;
+    if (!exam) return { subject: s, lessons, status: 'no-exam', need: 0, usual, forecast: null, days: null, to: null, points: gain(s) };
+    const days = daysBetween(world.today, exam.day); if (!acquainted(world, s)) return { subject: s, lessons, status: 'new', need: 0, usual, forecast: null, days, to: null, points: gain(s) };
+    const forecast = study.forecast(exam, seed);
     let need = 0;
     if (forecast.chance < 0.5) { let low = 0, high = 300; while (high - low > 5) { const mid = (low + high) / 2; if (study.forecast(exam, seed, mid).chance >= 0.5) high = mid; else low = mid; } need = Math.round(high / 5) * 5; }
     const better = next && next !== s && gain(next) > 1.35 * gain(s) ? next : null;
-    return { subject: s, status: forecast.chance >= 0.5 ? (better && forecast.chance >= 0.75 ? 'switch' : 'on-track') : better ? 'switch' : 'work-more', need, usual, forecast, days, to: better, points: gain(s) };
+    return { subject: s, lessons, status: forecast.chance >= 0.5 ? (better && forecast.chance >= 0.75 ? 'switch' : 'on-track') : better ? 'switch' : 'work-more', need, usual, forecast, days, to: better, points: gain(s) };
   });
   const needPerDay = subjects.reduce((s, v) => s + Math.max(v.need, 0), 0), usualPerDay = subjects.reduce((s, v) => s + v.usual, 0);
   const short = needPerDay > Math.max(240, 1.5 * usualPerDay + 60);
@@ -103,6 +104,7 @@ export function verdict(world: World, seed: string): JobVerdict {
 /** The verdict in one line. */
 export function sayVerdict(v: Verdict): string {
   const name = SUBJECT_NAME[v.subject];
+  if (v.status === 'new') return v.lessons ? `${name} exam ${v.days === 1 ? 'tomorrow' : `in ${v.days} days`}. Tell me a week, and I can say what grade to expect.` : `${name} exam ${v.days === 1 ? 'tomorrow' : `in ${v.days} days`}. Give me the lessons, and I will say what to work on.`;
   if (v.status === 'no-exam' || !v.forecast) return `${name}: no exam in sight.`;
   const range = `${grade(v.forecast.low)}-${grade(v.forecast.high)}`;
   if (v.status === 'on-track') return `${name}: on track. Expected ${grade(v.forecast.grade)} (${range}).`;
@@ -119,7 +121,7 @@ export function lesson(world: World, exam: RowOf<'exam'>): { predicted: number; 
 }
 
 function assess(world: World, period: Period, seed: string): AgentReport {
-  const v = verdict(world, seed), rated = v.subjects.filter((s) => s.forecast), inside = world.days.filter((d) => d.told && d.day >= period.from && d.day <= period.until);
+  const v = verdict(world, seed), rated = v.subjects.filter((s) => s.forecast), fresh = v.subjects.filter((s) => s.status === 'new').sort((a, b) => a.days! - b.days!)[0], inside = world.days.filter((d) => d.told && d.day >= period.from && d.day <= period.until);
   const minutes = inside.map((d) => d.blocks.filter((b) => b.activity === 'study' || b.activity === 'anki').reduce((s, b) => s + minutesOf(b), 0));
   const grades = world.exams.filter((e) => e.grade !== null && e.day >= addDays(period.until, -90) && e.day <= period.until), rate = slope(grades.map((e) => [daysBetween(period.from, e.day), e.grade!]));
   const trend: Trend = grades.length < 4 ? 'unknown' : rate > 0.02 ? 'up' : rate < -0.02 ? 'down' : 'flat';
@@ -132,7 +134,7 @@ function assess(world: World, period: Period, seed: string): AgentReport {
       ...rated.map((x) => ({ label: `${SUBJECT_NAME[x.subject]} expected`, value: Math.round(x.forecast!.grade * 10) / 10, unit: '/20' })),
       ...(a.count ? [{ label: 'Usual prediction error', value: Math.round(a.error * 10) / 10, unit: 'points' }] : []),
     ],
-    advice: v.triage ? `Not enough time for everything. First ${v.triage.slice(0, 3).map((s) => SUBJECT_NAME[s]).join(', then ')}.` : most ? sayVerdict(most) : world.exams.length ? quiet(world, inside.length ? robustMean(minutes) : null) : 'Add your exams, and I will tell you where to work.',
+    advice: v.triage ? `Not enough time for everything. First ${v.triage.slice(0, 3).map((s) => SUBJECT_NAME[s]).join(', then ')}.` : most ? sayVerdict(most) : fresh ? sayVerdict(fresh) : world.exams.length ? quiet(world, inside.length ? robustMean(minutes) : null) : 'Add your exams, and I will tell you where to work.',
   };
 }
 function learn(world: World): Learned[] {

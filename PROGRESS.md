@@ -11,7 +11,7 @@
 
 ## Step 4, done (D47-D82)
 - The four agents (`src/agents/job|hercules|money|life`), planner, conditions, grade, questions, voice, reports, notifications (`src/agents/zeus`)
-- SimLab: exact judge (tested against a slow calculation), 3 rivals, dice instead of Hercules, critic with 58 rules, work-time check
+- SimLab: exact judge (tested against a slow calculation), 3 rivals, dice instead of Hercules, critic with 60 rules, work-time check
 - Job's engine (`src/agents/job/versions.ts`): 60 possible versions of me, corrected by my grades and cards (D67-D75)
 
 ## Right subject: about 65%. Neither 80% nor 90% is reached
@@ -19,16 +19,16 @@
 - Ceiling of a perfect agent: about 73% with what I tell, 84% with every minute and chapter told, about 95% with the true weight and hours too (D77)
 - A perfect choice would add only +0.09 exam point (-0.02 to 0.19), D78. No new question kept: none helped (D71)
 
-## Step 5, running (D83-D103)
-- Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac
-- Tests of every screen, Mac + iPhone sizes, light + dark: 110 pass (`look`, `screens`, `shell`). Three years of data: opens in 0.84 s, tap 62 ms, plan 34 ms (`speed`)
-- Real-app lane (`tests/e2e/real.spec.ts`): four people, nine days, Mac + iPhone: the same life as in SimLab, at most one line apart
+## Step 5, running (D83-D133)
+- Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac. Three full days played by hand: every "no" fixed (D104-D133)
+- Tests of every screen, Mac + iPhone sizes, light + dark: 118 (`look`, `screens`, `shell`). Three years of data: opens in 0.84 s, tap 64 ms, plan 37 ms (`speed`)
+- Real-app lane (`tests/e2e/real.spec.ts`): the student opens the app every morning and tells every evening: the same lines, plans and grades as in SimLab (D127, D131)
+- Training lives, 48 x 250 days: gain 0.386, right subject 63.4%, exams inside the range 83% (D125)
 - Publishing is paused (`vars.PUBLISH`), because the old test page is still online: turn it on in step 7
 
 ## Exact next action
-1. Play 3 full days by hand in the real app, like a tired student at 23:00; fix every "no"
-2. Gate 5: every test, all planted bugs, training lives again on the final code, then new locked groups (versions 7 and 8 in `simlab/seeds.ts`), real Safari (`iphone.yml`), GitHub green
-3. Update REQUIREMENTS.md and SIM_REPORT.md, push, tell the owner. Step 6 only on their "go"
+1. Gate 5: every test, all planted bugs, training lives on the final code, then new locked groups (versions 7 and 8 in `simlab/seeds.ts`), real Safari (`iphone.yml`), GitHub green
+2. Update REQUIREMENTS.md and SIM_REPORT.md, push, tell the owner. Step 6 only on their "go"
 
 ## Known bugs / risks
 - False bad habits in ordinary texts: 3 in group v5, exactly the most allowed. Look for the cause on training lives in step 8
@@ -37,6 +37,7 @@
 - "then my phone for an hour" is not understood: shown as unknown words
 - Supabase pause: should be prevented by the night job; confirm after 29 December 2026
 - The owner's iPhone keeps 1 test space on the server (cap 5): the real app must delete it and reuse the place
+- An evening skipped and no opening the next morning: that day has no plan, so no grade. Step 7 must prepare two days in advance (D126)
 - `skipWaiting` in `src/sw.ts` is for the test page only: replace by an asked update in step 7
 - Mac browser storage is shared with the owner's other app: see D09
 

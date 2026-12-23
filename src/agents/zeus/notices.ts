@@ -4,7 +4,7 @@ import { addDays, daysBetween, momentOf, type Day } from '../../core/day.ts';
 import type { FieldsOf } from '../../core/model/kinds.ts';
 import { minutesOf, World, type Block } from '../world.ts';
 import { plural, clock, duration, SUBJECT_NAME } from '../words.ts';
-import { busyOf, planDay, type Busy } from './plan.ts';
+import { busyOf, mainOf, planDay, type Busy } from './plan.ts';
 import { say } from './voice.ts';
 
 export const MOST = 4, AHEAD = 7;
@@ -20,7 +20,8 @@ export function noticesOf(world: World, day: Day, plan: FieldsOf<'plan'>, busy: 
   const exam = world.exams.find((e) => e.day === addDays(day, 1)), first = plan.blocks.find((b) => !b.rest);
   add(bed - 30, 'bed', `Bed at ${clock(bed)}`, `${duration(30)} to slow down. ${exam ? say('bed/exam', { subject: SUBJECT_NAME[exam.subject], time: clock(bed) }, day) : 'A full night makes tomorrow easier.'}`);
   const main = plan.blocks.filter((b) => !b.rest && minutesOf(b) >= 15).map((b) => ({ b, advice: plan.advice.find((a) => a.title === b.title) })).filter((x) => x.advice).sort((a, b) => b.advice!.priority - a.advice!.priority || a.b.start - b.b.start);
-  if (first) add(Math.min(wake + 15, early - 20, first.start - APART), 'morning', 'Your day is ready', `${say('morning', { n: plural(plan.blocks.filter((b) => !b.rest).length, 'thing'), what: first.title.split(':')[0]!, time: clock(first.start) }, day)} ${duration(plan.blocks.reduce((s, b) => s + (b.rest ? 0 : minutesOf(b)), 0))} in total.`);
+  const top = mainOf(world, day, plan.blocks);
+  if (first && top) add(Math.min(wake + 15, early - 20, first.start - APART), 'morning', 'Your day is ready', `${say('morning', { n: plural(plan.blocks.filter((b) => !b.rest).length, 'thing'), what: top.title.split(':')[0]!, time: clock(top.start) }, day)} ${duration(plan.blocks.reduce((s, b) => s + (b.rest ? 0 : minutesOf(b)), 0))} in total.`);
   for (const { b, advice } of main) add(b.start - 5, 'task', `${b.title}, ${duration(minutesOf(b))}`, say(advice!.code, advice!.data, day), { activity: b.activity, subject: b.subject, sport: b.sport ?? null, minutes: minutesOf(b) });
   return out.sort((a, b) => a.minute - b.minute);
 }

@@ -14,7 +14,7 @@ for (const colorScheme of ['light', 'dark'] as const) test.describe(colorScheme,
     expect(faults.join('\n')).toBe('');
   });
   for (const p of ['', 'plan', 'job', 'job/maths', 'money', 'hercules', 'life', 'settings/week', 'settings/habits']) test(`every sheet of #/${p}`, async ({ page }, info) => {
-    page.setDefaultTimeout(4000); const faults = watch(page), finger = info.project.name === 'iphone' ? 44 : 24, seen = new Set<string>(), buttons = page.locator('main button:visible:not(.hide *)'); await open(page, 'founder', '16:40', `#/${p}`); await page.waitForTimeout(250);
+    page.setDefaultTimeout(process.env.CI ? 20_000 : 4000); const faults = watch(page), finger = info.project.name === 'iphone' ? 44 : 24, seen = new Set<string>(), buttons = page.locator('main button:visible:not(.hide *)'); await open(page, 'founder', '16:40', `#/${p}`); await page.waitForTimeout(250);
     const names = await buttons.evaluateAll((l) => l.map((b) => (b as HTMLButtonElement).disabled || b.hasAttribute('aria-pressed') ? '' : (b.getAttribute('aria-label') ?? (b as HTMLElement).innerText).replace(/\s+/g, ' ')));
     for (const [i, what] of names.entries()) {
       // Three of a kind are enough: rows of the same list open the same sheet.

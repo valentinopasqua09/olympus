@@ -2,7 +2,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { doubts, forecast, overview, totals } from '../../src/agents/money/books.ts';
-import { PRINCIPLES, bestAction, money, newIdeas, stopSignal } from '../../src/agents/money/money.ts';
+import { PRINCIPLES, bestAction, money, newIdeas, stopSignal, whatWorks } from '../../src/agents/money/money.ts';
 import { ago, Desk } from './world.ts';
 
 describe('books', () => {
@@ -80,5 +80,13 @@ describe('advice about money', () => {
   it('same log, same seed, same action', async () => {
     const w = () => new Desk().usual(20).put('business', 'a', { title: 'Tutoring', type: 'service', status: 'active' }).world();
     await fc.assert(fc.property(fc.string({ maxLength: 8 }), (s) => { expect(bestAction(w(), s, 'a').action).toBe(bestAction(w(), s, 'a').action); }), { numRuns: 15 });
+  });
+});
+describe('what works', () => {
+  it('the verdict names the way that brought money, not the one that brought none', () => {
+    const d = new Desk().me().put('business', 'a', { title: 'Tutoring', type: 'service', status: 'active', budget: 100_000 });
+    for (let i = 0; i < 6; i++) { d.block(ago(40 + i * 15), 'business', 600, { business: 'a', action: 'flyers', minutes: 60 }); d.block(ago(24 - 4 * i), 'business', 600, { business: 'a', action: 'social post', minutes: 60 }); d.put('moneyEntry', `e${i}`, { type: 'revenue', business: 'a', cents: 1500 + i * 120, day: ago(23 - 4 * i), note: '' }); }
+    const w = d.world(), list = whatWorks(w); expect(list.map((x) => x.action)).toEqual(['social post', 'flyers']);
+    expect(money.assess(w, { from: ago(6), until: ago(0) }, 's').advice).toMatch(/works best for you: social post/);
   });
 });

@@ -96,19 +96,28 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
     let start: number, end: number, sure = n.vague ? 0.8 : 1;
     const before = (() => { for (let k = i - 1; k >= 0; k--) if (drafts[k]!.activity !== 'wake' && drafts[k]!.activity !== 'bed') return out[k]!.end; return morning + 30; })();
     const after = (from: number) => { for (let k = i + 1; k < drafts.length; k++) if (best[k] && needs[k]!.from && drafts[k]!.activity !== 'wake' && drafts[k]!.activity !== 'bed') return best[k]![0] > from ? best[k]![0] : Math.max(from + 30, Math.min(d.writtenAt, night)); return Math.max(from + 30, Math.min(d.writtenAt, night)); };
-    if (said.start !== null) { start = said.start; end = said.end ?? (d.known && start < d.known.end ? d.known.end : start + usual); if (said.end === null) { const stop = busy.filter(([a]) => a > start).map(([a]) => a).sort((x, y) => x - y)[0]; if (stop !== undefined && stop < end && stop - start >= 10) end = stop; sure *= 0.75; } }
-    else if (d.known && !n.time) { start = d.known.start; end = said.end ?? (said.minutes !== null ? start + said.minutes : d.known.end); sure *= 0.8; }
+    if (said.start !== null) { start = said.start; end = said.end ?? (d.known && start < d.known.end ? d.known.end : start + usual); if (said.end === null) { const stop = busy.filter(([a]) => a > start).map(([a]) => a).sort((x, y) => x - y)[0]; if (stop !== undefined && stop < end && stop - start >= 10) end = stop; if (d.writtenAt - start >= 10) end = Math.min(end, Math.ceil(d.writtenAt / 5) * 5); sure *= 0.75; } }
+    // "Chem class this morning": my timetable knows the hours.
+    else if (d.known && (!n.time || (n.time.part !== undefined && !n.time.until && !n.time.before && !n.time.after && Math.min(d.known.end, window(n.time.part)[1]) - Math.max(d.known.start, window(n.time.part)[0]) >= 45))) { start = d.known.start; end = said.end ?? (said.minutes !== null ? start + said.minutes : d.known.end); sure *= 0.8; }
     else if (said.end !== null) { end = said.end; const from = before < end - 10 ? before : end - usual; start = Math.max(from, end - 2.5 * usual); sure *= 0.6; }
     else {
       const x = n.time, want = n.minutes ?? usual;
       sure *= n.minutes !== undefined ? 0.6 : 0.4;
       if (x?.until) { end = moment(x.until)[0]; const from = x.after ? moment(x.after)[1] : before < end - 10 ? before : end - usual; start = n.minutes !== undefined ? end - n.minutes : Math.max(from, end - 2.5 * usual); }
-      else if (x?.part && x.full) { [start, end] = window(x.part); if (n.minutes !== undefined) end = start + n.minutes; }
+      else if (x?.part && x.full) {
+        [start, end] = window(x.part);
+        // "Class all day" ends when schools close, and "all day" ends where the next hour I gave begins.
+        if (d.activity === 'class' || d.activity === 'exam') { start = Math.max(start, Math.min(480, end - 60)); end = Math.min(end, Math.max(start + 60, 1050)); }
+        const stop = busy.filter(([a]) => a >= start + 60 && a < end).map(([a]) => a).sort((p, q) => p - q)[0]; if (stop !== undefined) end = stop;
+        if (n.minutes !== undefined) end = start + n.minutes;
+      }
       else if (x?.before) { end = moment(x.before)[0]; start = end - want; }
       else {
         let lo = x?.after ? moment(x.after)[1] : x?.during ? moment(x.during)[0] : before, hi = after(lo);
         if (x?.part) { const [a, b2] = window(x.part); lo = lo >= a && lo < b2 - 15 ? lo : a; hi = Math.max(lo + 20, Math.min(b2, hi > lo ? Math.max(hi, lo + 20) : b2)); }
         if (d.activity === 'meal' && d.title !== 'meal' && !x) lo = moment(d.title === 'dinner' ? 'dinner' : d.title === 'breakfast' ? 'breakfast' : 'lunch')[0], hi = lo + 120;
+        // "Ate a pizza", said last and without an hour: dinner time, not midnight.
+        if (d.activity === 'meal' && d.title === 'meal' && !x && lo > context.lunch + 120 && Math.abs(lo - context.dinner) > 120 && d.writtenAt > context.dinner && !saidMeal('dinner')) { lo = context.dinner; hi = Math.max(lo + 60, Math.min(lo + 150, d.writtenAt)); }
         [start, end] = n.minutes !== undefined && hi - lo < want ? [lo, lo + want] : hole(lo, hi, want);
       }
     }
@@ -117,5 +126,12 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
     out.push({ start, end, said, sure });
     if (said.start === null) busy.push([start, end]);
   });
+  // Nothing I tell can end after the moment I tell it. What has no hour of its own slides back, the last one first.
+  let limit = Infinity;
+  for (let i = drafts.length - 1; i >= 0; i--) {
+    const d = drafts[i]!, p = out[i]!; if (d.activity === 'wake' || d.activity === 'bed' || p.said.start !== null || p.said.end !== null || d.known) continue;
+    const most = Math.min(limit, Math.ceil(d.writtenAt / 5) * 5), over = p.end - most; if (over <= 0 || most <= morning) continue;
+    const long = p.end - p.start, start = Math.max(Math.min(p.start, morning), p.start - over); out[i] = { ...p, start, end: Math.max(start + 5, Math.min(most, start + long)), sure: p.sure * 0.8 }; limit = start;
+  }
   return { placed: out, wake, bed };
 }

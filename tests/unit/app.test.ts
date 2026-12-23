@@ -60,6 +60,17 @@ describe('telling my day', () => {
     const app = student(); app.tell(TODAY, 'got up at 9, maths 14 to 15', at(1290)); app.quick(TODAY, { wake: 480, mood: 4 }, at(1291)); expect(day(app).wake).toBe(480); expect(day(app).mood).toBe(4);
     app.tell(TODAY, 'gym 18 to 19', at(1292)); expect(day(app).wake).toBe(480); app.tell(TODAY, 'no wait, I got up at 8:30', at(1293)); expect(day(app).wake).toBe(510);
   });
+  it('a wrong tap is repaired by a second one: the last answer counts as if it was the only one', () => {
+    const kinds = new Set<string>(); let pairs = 0;
+    for (const text of ['did stuff at 15:00, saw people', 'worked on physics, some sport', 'studied from 14:00 to 15:00 then blorped at 16:00', 'gym, then a beer maybe, revised a bit', 'nothing much', 'phone at 21:00, cleaned']) {
+      const start = () => { const app = student(); app.tell(TODAY, text, at(1290)); return app; }, seen = (app: Olympus) => JSON.stringify([lines(app), day(app).slips, day(app).wake, day(app).bed, gradeDay(app.world(at(1300)), TODAY).grade?.value]);
+      for (const { key, q } of start().questions(TODAY, at(1290))) {
+        const values: (number | string | boolean)[] = q.ask === 'slip' ? [true, false] : q.ask === 'done' ? [1, 0.5, 0] : q.ask === 'subject' ? ['maths', 'physics', 'cs'] : [...q.options]; kinds.add(q.ask);
+        for (const [i, b] of values.entries()) for (const a of new Set([values[(i + 1) % values.length]!, values.at(-1)!])) if (a !== b) { const once = start(), twice = start(); once.answer(TODAY, key, b, at(1295)); twice.answer(TODAY, key, a, at(1294)); twice.answer(TODAY, key, b, at(1295)); expect(seen(twice), `${text}: ${q.ask}, ${a} then ${b}`).toBe(seen(once)); pairs++; }
+      }
+    }
+    expect(pairs).toBeGreaterThan(30); expect(kinds.size, [...kinds].join()).toBeGreaterThanOrEqual(5);
+  });
   it('at most 3 questions about one day, whatever I write', () => {
     const app = student(); for (const [i, t] of ['did stuff', 'worked on physics', 'some sport', 'blorped a bit', 'saw people', 'studied'].entries()) { app.tell(TODAY, t, at(1250 + i)); const q = app.questions(TODAY, at(1250 + i)); expect(q.length).toBeLessThanOrEqual(3); const open = q.find((x) => x.answered === undefined); if (open) app.answer(TODAY, open.key, open.q.ask === 'activity' ? 'hobby' : open.q.ask === 'subject' ? 'maths' : open.q.ask === 'slip' ? false : 30, at(1250 + i)); }
     expect(app.questions(TODAY, at(1300)).length).toBeLessThanOrEqual(3);
@@ -123,6 +134,19 @@ describe('a plan that changes during the day', () => {
     expect(plan().blocks.filter((b) => b.activity === 'study').every((b) => /Derivatives|Lesson/.test(b.title))).toBe(true); expect(plan().changed).toBe('');
     put('classBlock', 'k', { weekday: 4, start: 840, end: 960, title: 'English' }, 605); expect(plan().blocks.every((b) => b.end <= 840 || b.start >= 960)).toBe(true); put('mySport', 'tennis', { sport: 'tennis' }, 606); expect(plan().blocks.filter((b) => b.sport).every((b) => b.sport === 'tennis')).toBe(true);
     const old = student(), before = JSON.stringify(old.world(at(620)).plans.get(TODAY)!.blocks); old.form([change('mySport', 'tennis', { sport: 'tennis' }) as Change], at(620)); expect(JSON.stringify(old.world(at(621)).plans.get(TODAY)!.blocks)).toBe(before);
+  });
+  it('"yesterday" written this morning is the day I tell; written in the evening, it is not', () => {
+    const app = student(); app.tell(TODAY, "hier maths de 14h à 15h", at(450, NEXT)); expect(lines(app)).toEqual(['840-900 study maths']);
+    const evening = student(); evening.tell(TODAY, "hier maths de 14h à 15h", at(1300)); expect(lines(evening)).toEqual([]);
+  });
+  it('yesterday told only this morning: today follows it, once, and never after I started', () => {
+    const next = (minute: number) => at(minute, NEXT), read = (app: Olympus, minute = 700) => app.world(next(minute)).plans.get(NEXT)!, text = 'gym from 18 to 19:30, bench 5x8 at 70 kilos, squats 5x8 at 90, deadlift 4x6 at 100';
+    const app = student(); app.open(next(440)); const blind = read(app); app.tell(TODAY, text, next(450)); app.seal(TODAY, next(452)); const known = read(app);
+    expect(known.changed).toBe('it follows what you did yesterday'); expect(known.madeAt).toBeGreaterThan(blind.madeAt); expect(known.blocks.some((b) => /full body|legs|push/.test(b.title))).toBe(false); expect(known.blocks.length).toBeGreaterThan(0);
+    // Told the evening before: the word of the evening is kept, whatever I correct in the morning.
+    const kept = student(); kept.tell(TODAY, text, at(1300)); kept.seal(TODAY, at(1301)); kept.open(next(440)); const word = JSON.stringify(read(kept).blocks); kept.quick(TODAY, { mood: 2 }, next(450)); expect(JSON.stringify(read(kept).blocks)).toBe(word);
+    // Something is already done today: nothing moves.
+    const begun = student(); begun.open(next(440)); begun.tick(NEXT, 0, 1, next(600)); const now = JSON.stringify(read(begun).blocks); begun.tell(TODAY, text, next(605)); begun.seal(TODAY, next(606)); expect(JSON.stringify(read(begun).blocks)).toBe(now);
   });
   it('an exam of today, added today, has its forecast', () => { const app = student(); app.form([change('exam', 'now', { subject: 'maths', day: TODAY, start: 840, title: 'Surprise', coefficient: 1 }) as Change], at(620)); expect(rows(app.state, 'exam').find((e) => e.key === 'now')!.predicted).toBeGreaterThan(0); });
   it('a new exam tomorrow changes today, a finished homework does not', () => {

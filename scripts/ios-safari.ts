@@ -30,8 +30,9 @@ const server = spawn('node', ['node_modules/vite/bin/vite.js', 'preview', '--por
 const driver = spawn('safaridriver', ['-p', '4799'], { stdio: 'inherit' });
 let session = '';
 try {
-  await until('server started', async () => (await fetch(APP)).ok, 20);
-  await until('driver started', async () => (await fetch(`${DRIVER}/status`)).ok, 20);
+  // While the simulator starts, GitHub's machine needs half a minute for the smallest program.
+  await until('server started', async () => (await fetch(APP)).ok, 120);
+  await until('driver started', async () => (await fetch(`${DRIVER}/status`)).ok, 120);
   // A freshly started simulator needs time before Safari answers, so the session is asked for several times.
   const udid = process.env.IOS_UDID;
   type Created = { sessionId: string; capabilities: Record<string, unknown> };

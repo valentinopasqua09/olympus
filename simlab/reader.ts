@@ -18,7 +18,7 @@ export class Reader implements AppUnderTest {
     if (m.text === null) return;
     const writtenAt = Math.round((m.now - dayStart(m.day, m.tz)) / 60_000) + 240;
     const start = performance.now();
-    this.read.set(m.day, understand([{ text: m.text, writtenAt }], contextOf(this.state, m.day)));
+    this.read.set(m.day, understand([{ text: m.text, writtenAt, late: writtenAt >= 28 * 60 }], contextOf(this.state, m.day)));
     this.milliseconds += performance.now() - start;
   }
   guide(): { items: [] } { return { items: [] }; }

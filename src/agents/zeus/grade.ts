@@ -14,7 +14,7 @@ export interface Advised extends Omit<Wanted, 'minutes'> { agent: Agent; title: 
 export interface DoneThing { activity: Activity; subject: Subject | null; sport: string | null; minutes: number }
 export interface GradeInput { lines: Line[]; advice: Advised[]; done: DoneThing[]; slips: Record<string, number>; severities: Record<string, Severity>; weights: Record<Agent, number> }
 /** One step of the waterfall: from 20 down to the grade. */
-export interface Step { kind: 'task' | 'advice' | 'bonus' | 'habit'; label: string; agent: Agent | null; points: number }
+export interface Step { kind: 'task' | 'advice' | 'bonus' | 'habit'; label: string; agent: Agent | null; points: number; /** Part of a task that is done, 0-1. */ done?: number }
 export interface Grade { value: number; /** With one decimal, as shown. */ shown: number; objectives: number; advice: number | null; result: number; areas: Partial<Record<Agent, number>>; slips: { habit: string; times: number; factor: number }[]; steps: Step[] }
 
 const AREA: Partial<Record<Activity, Agent>> = { study: 'job', anki: 'job', business: 'money', sport: 'hercules', hobby: 'life', social: 'life', family: 'life' };
@@ -61,7 +61,7 @@ export function gradeOf({ lines, advice, done, slips, severities, weights }: Gra
     const base = mine.reduce((s, { l, c }) => s + l.weight * c, 0) / value;
     const bonus = Math.min(1 - base, BONUS * Math.min(1, (extra[a] ?? 0) / FULL_BONUS_MINUTES));
     areas[a] = base + bonus; objectives += share * (base + bonus);
-    for (const { l, c } of mine) if (c < 1) steps.push({ kind: 'task', label: l.title, agent: a, points: -20 * o * share * (l.weight / value) * (1 - c) });
+    for (const { l, c } of mine) if (c < 1) steps.push({ kind: 'task', label: l.title, agent: a, points: -20 * o * share * (l.weight / value) * (1 - c), done: c });
     if (bonus > 0) steps.push({ kind: 'bonus', label: 'More useful work', agent: a, points: 20 * o * share * bonus });
   }
   let followed: number | null = null;
@@ -77,6 +77,12 @@ export function gradeOf({ lines, advice, done, slips, severities, weights }: Gra
   return { value, shown: Math.round(value * 10 + 1e-6) / 10, objectives, advice: followed, result, areas, slips: costs, steps };
 }
 
+/** The same task can cost twice, as a task and as advice: for me it is one thing, with one number. */
+export function together(steps: readonly Step[]): Step[] {
+  const map = new Map<string, Step>();
+  for (const s of steps) { const label = s.kind === 'habit' ? s.label : s.label.split(':')[0]!, k = `${s.kind === 'habit'}/${label}`, old = map.get(k); if (old) old.points += s.points; else map.set(k, { ...s, label, kind: s.kind === 'advice' ? 'task' : s.kind }); }
+  return [...map.values()];
+}
 /** The same thing told twice at the same hour counts once. */
 export function doneOf(blocks: readonly { activity: Activity; subject: Subject | null; sport: string | null; start: number; end: number }[]): DoneThing[] {
   const out: DoneThing[] = [], until = new Map<string, number>();

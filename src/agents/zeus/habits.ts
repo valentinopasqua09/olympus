@@ -6,19 +6,21 @@ import { clamp, mean, median, quantile } from '../stats.ts';
 import { doneOf } from './grade.ts';
 
 /** Tuned on training lives only. */
-export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6, most: 1.45, /** Minutes at most while I have told fewer than 5 days. */ unknown: 180, /** Minutes at most on the first days after being ill. */ easy: 120, /** A list nobody follows gets shorter: this many things, and this many more when all is done. */ few: 2, more: 6 };
+export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6, most: 1.45, /** Minutes at most while I have told fewer than 5 days. */ unknown: 180, /** Minutes at most on the first days after being ill. */ easy: 120, /** Small steps: whoever leaves the plan aside gets this many minutes, plus this many for each minute of the plan they really did in a day. */ small: 60, ramp: 3, /** In the week before an exam, this much more. */ exam: 60, /** A list nobody follows gets shorter: this many things, and this many more when all is done. */ few: 2, more: 6 };
 export const USEFUL: readonly Activity[] = ['study', 'anki', 'sport', 'business'];
 export const usefulMinutes = (d: DayRecord): number => doneOf(d.blocks).filter((b) => USEFUL.includes(b.activity)).reduce((s, b) => s + b.minutes, 0);
 
 /** Share of the plan I really did that day (0-1), by minutes. null: no plan, or I did not tell. */
-export function completion(world: World, day: Day): number | null {
+/** Minutes asked by the plan of a told day, and how many of them I did. */
+export function kept(world: World, day: Day): { done: number; asked: number } | null {
   const d = world.day(day), plan = world.plans.get(day); if (!d?.told || !plan) return null;
   const asked = plan.blocks.filter((b) => !b.rest), total = asked.reduce((s, b) => s + minutesOf(b), 0); if (!total) return null;
   const pool = new Map<string, number>(), name = (b: { activity: Activity; subject: string | null; sport?: string | null }) => `${b.activity}/${b.subject ?? b.sport ?? ''}`;
   for (const b of doneOf(d.blocks)) pool.set(name(b), (pool.get(name(b)) ?? 0) + b.minutes);
   let done = 0; for (const b of asked) { const m = Math.min(minutesOf(b), pool.get(name(b)) ?? 0); done += m; pool.set(name(b), (pool.get(name(b)) ?? 0) - m); }
-  return done / total;
+  return { done, asked: total };
 }
+export const completion = (world: World, day: Day): number | null => { const k = kept(world, day); return k && k.done / k.asked; };
 /** I was ill: days since the last ill day, while I should still go gently. One easy day per ill day, 3 at most. No news since then: probably still ill, 4 days at most. */
 export function easing(world: World, day: Day): { since: number; heard: boolean } | null {
   const ill: Day[] = []; for (let i = 10; i >= 1; i--) { const d = addDays(day, -i), f = world.day(d); if ((f?.told && f.sick) || world.period(d, 'sick')) ill.push(d); }
@@ -43,7 +45,9 @@ export function capacity(world: World, day: Day): { minutes: number; usual: numb
   // Doing almost everything: a bit more. Doing half: ask for less, but never give up.
   const trust = done === null ? 1 : clamp(0.72 + 0.42 * done, 0.8, 1.12);
   // Whatever the day, never close to twice what I usually manage.
-  const all = lately(world, day), most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown, top = easing(world, day) ? Math.min(most, PACE.easy) : most; // the planner may go 30 minutes over
+  // Six hours of my own business say nothing about the studies I leave aside every day: the ask starts small, and grows with what I do of it.
+  const lines = world.last(14).map((d) => kept(world, d.day)).filter((k) => k !== null), soon = world.exams.some((e) => e.grade === null && e.day > day && e.day <= addDays(day, 7)), small = lines.length >= 6 ? PACE.small + PACE.ramp * mean(lines.map((k) => k.done)) + (soon ? PACE.exam : 0) : Infinity;
+  const all = lately(world, day), most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown, top = Math.min(most, small, easing(world, day) ? PACE.easy : Infinity); // the planner may go 30 minutes over
   return { minutes: clamp(usual * PACE.challenge * trust, 45, top), usual, days: like.length, done };
 }
 /** How many things in a day, from the share of my lists that I really do. */

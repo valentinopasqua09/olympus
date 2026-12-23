@@ -1,5 +1,5 @@
 // What Job concludes from the many possible versions of me (versions.ts): the best subject now, what to work on, the grades to expect.
-import { daysBetween } from '../../core/day.ts';
+import { daysBetween, type Day } from '../../core/day.ts';
 import type { RowOf, Subject } from '../../core/model/kinds.ts';
 import type { World } from '../world.ts';
 import { minutesOf } from '../world.ts';
@@ -59,6 +59,8 @@ export function studyOf(world: World): Study {
     const offset = Object.fromEntries(world.subjects.map((s) => { const n = known.filter((k) => k.s === s).length; return [s, { value: common + (own[s] ?? 0), sd: Math.sqrt(1 / (1 / GRADES.offset ** 2 + n / noise ** 2) + 1 / (1 / GRADES.common ** 2 + known.length / noise ** 2)) }]; }));
 
     const coming = (s: Subject) => world.exams.filter((e) => e.subject === s && at(e.day) > today && at(e.day) - today <= HORIZON && e.grade === null);
+    // Coefficients only compare my exams with each other: 3 and 2 must say the same as 6 and 4. Measured against my usual one.
+    const counts = (e: Exam) => e.coefficient * world.target(e.subject).coefficient, typical = median(world.exams.map(counts).filter((c) => c > 0)) || 1;
     const unseen = (e: Exam) => v.usualWeight(e.subject) * e.concepts.filter((id) => !v.topics.has(id)).length;
     /** Runs `act` on version k of a topic, then puts everything back. */
     const whatIf = <T>(t: Topic, k: number, act: () => T): T => { const a = t.known[k]!, b = t.strength[k]!, c = t.last[k]!, out = act(); t.known[k] = a; t.strength[k] = b; t.last[k] = c; return out; };
@@ -75,7 +77,7 @@ export function studyOf(world: World): Study {
         let best: Topic | null = null, most = -1;
         for (const t of list) {
           if (!ready(t)) continue; const old = done.get(t) ?? 0; let g = 0;
-          if (exams.length) { const a = value(t, old), b = value(t, old + STEP); groups.forEach((x, i) => { if (!x.has.has(t)) return; let sum = 0; for (let k = 0; k < N; k++) sum += toGrade((x.sum[k]! + b[i]![k]! - a[i]![k]!) / x.weight[k]!) - toGrade(x.sum[k]! / x.weight[k]!); g += (x.e.coefficient * sum) / N; }); }
+          if (exams.length) { const a = value(t, old), b = value(t, old + STEP); groups.forEach((x, i) => { if (!x.has.has(t)) return; let sum = 0; for (let k = 0; k < N; k++) sum += toGrade((x.sum[k]! + b[i]![k]! - a[i]![k]!) / x.weight[k]!) - toGrade(x.sum[k]! / x.weight[k]!); g += ((counts(x.e) / typical) * sum) / N; }); }
           else { const l = topics.get(t.id)!; g = (0.15 * l.importance * (1 - l.known) * Math.exp(-old / 60 / l.need)) / l.need; }
           if (g > most) { most = g; best = t; }
         }
@@ -125,8 +127,10 @@ export function studyOf(world: World): Study {
     };
   });
 }
+/** May I speak of a grade in this subject? Only after a week told, or a first real grade. Before that my numbers would describe a stranger, and "expected: 2" on the first evening is a lie. */
+export const acquainted = (world: World, s: Subject, day: Day = world.today): boolean => world.exams.some((e) => e.subject === s && e.grade !== null && e.day < day) || world.days.filter((d) => d.told && d.day < day).length >= 7;
 /** How wrong the predictions were, once the real grades are known. */
 export function accuracy(world: World): { count: number; error: number; inside: number } {
-  const list = world.exams.filter((e) => e.grade !== null && e.predicted !== null);
+  const list = world.exams.filter((e) => e.grade !== null && e.predicted !== null && acquainted(world, e.subject, e.day));
   return { count: list.length, error: list.length ? median(list.map((e) => Math.abs(e.grade! - e.predicted!))) : NaN, inside: list.length ? list.filter((e) => e.grade! >= e.predictedLow! && e.grade! <= e.predictedHigh!).length / list.length : NaN };
 }

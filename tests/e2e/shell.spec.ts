@@ -11,7 +11,8 @@ test('installs completely, then reopens with the network off, with my life insid
   // Playwright's WebKit cannot reload a service-worker page while "offline": real Safari covers it in the iPhone job.
   if (browserName !== 'webkit') {
     await context.setOffline(true); const t0 = Date.now(); await page.reload(); await ready(page); expect(Date.now() - t0, 'opens in less than 2 seconds').toBeLessThan(2000); await calm(page);
-    await expect(page.locator('.next')).toBeVisible();
+    // At 22:40 one thing counts, telling the day; and my last days are there.
+    await expect(page.locator('main')).toContainText('Last 7 days'); await expect(page.locator('main').getByText('Tell my day', { exact: true })).toBeVisible();
     for (const to of ['#/plan', '#/job', '#/money', '#/hercules', '#/life', '#/reports', '#/settings']) await visit(page, to);
     // A whole evening without network, then the app closed and opened again.
     await visit(page, '#/tell'); await page.getByLabel('My day').fill('up at 8, maths from 4 to 5'); await page.getByRole('button', { name: 'Send', exact: true }).click(); await page.getByRole('button', { name: /Grade me$/ }).click(); await calm(page); const grade = await page.locator('.reveal .g b').innerText();

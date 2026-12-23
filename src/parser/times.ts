@@ -97,6 +97,11 @@ function clock(t: readonly Token[], i: number, strong: boolean): Read | null {
       if (c) return { clock: c, j: half?.j ?? h.j };
     }
   }
+  // "At half 4": half past four, as the English say it.
+  if (eq(t[i], 'half') && eq(t[i - 1], 'at', 'around', 'about', 'by', 'til', 'till', 'until', 'from', 'to', 'since', 'before', 'after')) {
+    const h = number(t, i + 1), half = h && dayHalf(t, h.j);
+    if (h && Number.isInteger(h.n) && h.n >= 1 && h.n <= 12 && !NOT_CLOCK.has(t[h.j]?.w ?? '') && !HOUR.has(t[h.j]?.w ?? '')) { const c = clockOf(h.n, 30, half?.half ?? 'free'); if (c) return { clock: c, j: half?.j ?? h.j }; }
+  }
   const h = number(t, i);
   if (!h || h.n > 24) return null;
   const raw = t[i]!.kind === 'number' ? t[i]!.w : null;

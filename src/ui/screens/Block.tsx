@@ -4,6 +4,7 @@ import { EXERCISES, MUSCLES, SESSIONS, SPORTS } from '../../agents/hercules/spor
 import type { Line } from '../../app/views/day.ts';
 import { PARTS, type Activity, type Part, type Subject } from '../../core/model/kinds.ts';
 import { act, useView } from '../hooks.ts';
+import { toldBefore } from '../told.ts';
 import { activityName, BAD, GOOD, make, newKey, PLAIN, SPORT_LIST, SUBJECT_LIST } from '../forms.ts';
 import { toneOf } from '../../app/tone.ts';
 import { Button, Chip, Field, Icon, More, NumberField, Scale, Segmented, SelectField, Sheet, TextField, TimeField } from '../kit/index.tsx';
@@ -17,8 +18,10 @@ const WORDS = new Set(['position', 'match or training', 'surface', 'opponent', '
 
 function Kind({ list, v, set, title }: { list: Activity[]; v: Activity | null; set: (a: Activity) => void; title: string }) { return <div role="group" aria-label={title} class="acts">{list.map((a) => <button type="button" key={a} class={`t-${toneOf(a)}`} aria-pressed={v === a} onClick={() => set(a)}><Icon name={iconOf({ activity: a })} />{activityName(a)}</button>)}</div>; }
 export function BlockSheet({ draft, onClose }: { draft: Draft | null; onClose: () => void }) {
-  const [b, set] = useState<Draft | null>(draft), money = useView('money').data; useEffect(() => { if (draft) set(draft); }, [draft]);
+  const [b, set] = useState<Draft | null>(draft), money = useView('money').data, day = useView('day', draft ? { day: draft.day } : {}).data, [mine, setMine] = useState(false); useEffect(() => { if (draft) { set(draft); setMine(false); } }, [draft]);
   const put = (x: Partial<Draft>) => set((o) => (o ? { ...o, ...x } : o)), detail = (k: string, v: string) => set((o) => (o ? { ...o, details: Object.fromEntries(Object.entries({ ...o.details, [k]: v }).filter(([, z]) => z !== '')) } : o));
+  /** I told "cards at 17:30", and now I add its numbers: the line keeps its hour, and is never counted twice. An hour I typed myself stays. */
+  const pick = (x: Partial<Draft>) => set((o) => { if (!o) return o; const n = { ...o, ...x }, told = n.key === null && !mine && day?.day === n.day ? toldBefore(day.real, n) : null; return told ? { ...n, start: told.start, end: told.end } : n; });
   if (!b) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
   const isNew = b.key === null, sport = SPORTS[b.sport ?? ''], ok = b.activity !== null && b.end > b.start && (b.activity !== 'sport' || b.sport !== null), tone = b.activity ? toneOf(b.activity) : 'plain';
   const save = async () => {
@@ -30,12 +33,12 @@ export function BlockSheet({ draft, onClose }: { draft: Draft | null; onClose: (
     if (done) onClose();
   };
   return <Sheet open={draft !== null} onClose={onClose} title={isNew ? 'Add to my day' : 'Repair this line'}><div class="stack">
-    <div class="pair"><TimeField label="From" value={b.start} onInput={(v) => v !== null && put({ start: v, end: v + b.end - b.start })} /><TimeField label="To" value={b.end} onInput={(v) => v !== null && put({ end: v })} /></div>
+    <div class="pair"><TimeField label="From" value={b.start} onInput={(v) => { if (v !== null) { setMine(true); put({ start: v, end: v + b.end - b.start }); } }} /><TimeField label="To" value={b.end} onInput={(v) => { if (v !== null) { setMine(true); put({ end: v }); } }} /></div>
     {b.end <= b.start && <p class="small" role="alert">The end must come after the start.</p>}
-    <Kind title="Work and life" list={GOOD} v={b.activity} set={(activity) => put({ activity })} />
-    {(b.activity === 'study' || b.activity === 'anki') && <div class="chips" role="group" aria-label="Subject">{SUBJECT_LIST.map(([s, n]) => <Chip key={s} tone="job" on={b.subject === s} onClick={() => put({ subject: s })}>{n}</Chip>)}</div>}
+    <Kind title="Work and life" list={GOOD} v={b.activity} set={(activity) => pick({ activity })} />
+    {(b.activity === 'study' || b.activity === 'anki') && <div class="chips" role="group" aria-label="Subject">{SUBJECT_LIST.map(([s, n]) => <Chip key={s} tone="job" on={b.subject === s} onClick={() => pick({ subject: s })}>{n}</Chip>)}</div>}
     {b.activity === 'anki' && isNew && <div class="three"><NumberField label="Reviewed" whole value={b.details.reviewed ? Number(b.details.reviewed) : null} onInput={(v) => detail('reviewed', v === null ? '' : String(v))} /><NumberField label="New" whole value={b.details.fresh ? Number(b.details.fresh) : null} onInput={(v) => detail('fresh', v === null ? '' : String(v))} /><NumberField label="Correct" unit="%" whole max={100} value={b.details.correct ? Number(b.details.correct) : null} onInput={(v) => detail('correct', v === null ? '' : String(v))} /></div>}
-    {b.activity === 'sport' && <SelectField label="Which sport" value={b.sport ?? ''} options={[['', 'Choose'], ...SPORT_LIST]} onInput={(v) => put({ sport: v || null, details: {} })} />}
+    {b.activity === 'sport' && <SelectField label="Which sport" value={b.sport ?? ''} options={[['', 'Choose'], ...SPORT_LIST]} onInput={(v) => pick({ sport: v || null, details: {} })} />}
     {b.activity === 'sport' && isNew && sport && <>
       <Field label="How hard was it?" hint="1 is a walk, 10 is everything I had">{() => <Scale label="How hard, 1 to 10" tone="hercules" to={10} value={b.effort} onInput={(effort) => put({ effort })} />}</Field>
       {b.sport === 'gym' && <><div class="chips" role="group" aria-label="Session">{Object.keys(SESSIONS).map((s) => <Chip key={s} tone="hercules" on={b.details.session === s} onClick={() => detail('session', b.details.session === s ? '' : s)}>{s}</Chip>)}</div><SelectField label="Main exercise" value={b.details.exercise ?? ''} options={[['', 'None'], ...Object.keys(EXERCISES).map((e): [string, string] => [e, e])]} onInput={(v) => detail('exercise', v)} /></>}

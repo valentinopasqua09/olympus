@@ -1,4 +1,5 @@
 // Gate 3, part one: Zeus reads what I write.
+import { readLifts } from '../../src/core/model/lifts.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -173,6 +174,19 @@ describe('serious distress', () => {
   it.each(['this exam is killing me', 'je suis mort de fatigue', 'dead tired', 'mort de rire', 'I could kill for a pizza'])('not: %s', (text) => { expect(tell(text).distress).toBe(false); });
 });
 
+describe('hours I did not give', () => {
+  const at = (text: string, writtenAt = 1385) => understand([{ text, writtenAt }], EMPTY_CONTEXT), of = (u: Understood, activity: string) => u.blocks.find((b) => b.activity === activity)!;
+  it('"class all day" ends when schools close, not when I write', () => {
+    for (const text of ['class all day', 'cours toute la journée, puis bossé les maths 40 min', 'up at 7:30, school all day, then maths for 40 min']) { const b = of(at(text), 'class'); expect(b.start, text).toBeGreaterThanOrEqual(480); expect(b.end, text).toBeLessThanOrEqual(1050); expect(b.end - b.start, text).toBeGreaterThan(300); }
+  });
+  it('"all day" stops where the next hour I gave begins', () => { const u = at('maths all day, gym from 5pm to 6pm'); expect(of(u, 'study').end).toBeLessThanOrEqual(of(u, 'sport').start); });
+  it('nothing ends after the moment I tell it', () => {
+    for (const text of ['cours toute la journée, bossé les maths à 21h30, après physique 20 min, tiktok une heure, mangé une pizza', 'maths, physics, chemistry, gym at 8pm, tiktok, played fifa, cooked, cleaned my room', 'gym at 10:50pm']) for (const b of at(text).blocks) expect(b.end, `${text}: ${b.title}`).toBeLessThanOrEqual(1385);
+  });
+  it('a pizza told last is a dinner, not a midnight meal', () => { const b = of(at('school all day, maths 40 min at 18:45, then scrolled for an hour. ate a pizza'), 'meal'); expect(b.start).toBeGreaterThan(1080); expect(b.start).toBeLessThan(1320); });
+  it('it rained all day: the length of the rain, not of my dinner', () => { for (const text of ['it rained all day. then ate dinner', 'il a plu toute la journée, puis lecture', 'took the bus, it snowed all day, then maths']) for (const b of at(text).blocks) expect(b.end - b.start, `${text}: ${b.title}`).toBeLessThan(150); });
+});
+
 describe('any text at all', () => {
   const words = load('stories11').concat(load('stories5'), load('traps')).flatMap((c) => c.text.split(' '));
   const soup = fc.array(fc.oneof({ weight: 6, arbitrary: fc.constantFrom(...words) }, { weight: 1, arbitrary: fc.nat(99).map(String) }, { weight: 1, arbitrary: fc.string({ maxLength: 8 }) }), { maxLength: 80 }).map((x) => x.join(' '));
@@ -188,5 +202,67 @@ describe('any text at all', () => {
   it('an impossible hour never makes the app refuse a whole day', () => {
     const u = tell('maths from 2pm to 3pm'), state = new LogState(), save = (start: number, end: number) => confirm(state, '2026-11-12', { ...u, blocks: [{ ...u.blocks[0]!, start, end }] }).filter((c) => c.kind === 'block').map((c) => { expect(checkFields(c.kind, c.fields as Record<string, Json>, true, c.key)).toEqual([]); return [(c.fields as { start: number }).start, (c.fields as { end: number }).end]; })[0];
     expect(save(1650, 2190)).toEqual([1650, 2160]); expect(save(-30, 60)).toEqual([0, 60]); expect(save(300, 2000)).toEqual([300, 360]); expect(save(840, 900)).toEqual([840, 900]); expect(save(900, 800)).toEqual([900, 900]);
+  });
+});
+
+describe('told the next morning', () => {
+  const late = (text: string) => understand([{ text, writtenAt: 1870, late: true }], EMPTY_CONTEXT);
+  it.each(['yesterday i drank too much but today nothing. maths from 5 to 6pm', "hier j'ai trop bu mais aujourd'hui rien", "today I didn't drink but yesterday I drank too much", "family lunch. and yesterday i got drunk but today no alcohol", 'then yesterday i drank too much but today nothing, and then saw some friends about 18:30, not great today'])('two days set against each other never accuse the wrong one: "%s"', (text) => { expect(late(text).slips).toEqual({}); });
+  it('but a bad habit of the day I tell is still seen', () => { expect(late('yesterday i drank too much and i studied maths from 5 to 6pm').slips).toMatchObject({ alcohol: 1 }); expect(late("hier j'ai bu 4 bieres, aujourd'hui je vais dormir").slips).toMatchObject({ alcohol: 1 }); });
+  it('"yesterday" is the day I am telling, in both languages', () => {
+    for (const text of ['yesterday maths 2h, gym at 6', 'hier maths 2h, salle à 18h', 'maths 2h yesterday then gym at 6pm']) { const u = late(text); expect(u.blocks.map((b) => b.activity).sort(), text).toEqual(['sport', 'study']); }
+    expect(late('hier soir j ai scrollé 1h').slips).toMatchObject({ scrolling: expect.anything() });
+  });
+  it('"today", after "yesterday", is the day that starts now: nothing is done yet', () => {
+    const u = late("yesterday classes from 8 to 12 and maths 1h. today i have to work on physics"); expect(u.blocks.some((b) => b.subject === 'physics')).toBe(false); expect(u.blocks.some((b) => b.subject === 'maths')).toBe(true);
+  });
+  it('the day before yesterday stays out, and in the evening "yesterday" stays out too', () => {
+    expect(late("avant hier j'ai fait du sport, hier maths 1h").blocks.map((b) => b.activity)).toEqual(['study']);
+    expect(understand([{ text: 'yesterday maths 2h, gym at 6pm today', writtenAt: 1385 }], EMPTY_CONTEXT).blocks.map((b) => b.activity)).toEqual(['sport']);
+  });
+});
+describe('one thing, told once', () => {
+  const at = (text: string, context = EMPTY_CONTEXT) => understand([{ text, writtenAt: 1385 }], context).blocks;
+  it('what I did inside an hour of physics is not a second hour', () => {
+    const c = { ...EMPTY_CONTEXT, concepts: [{ id: 'w', subject: 'physics' as const, title: 'Waves' }] };
+    for (const text of ['physics from 4 30 to 5 30 did the exercises on waves', 'physics 16h30-17h30, exercices sur waves', 'physics 1h, did the waves exercises']) { const l = at(text, c); expect(l, text).toHaveLength(1); expect(l[0]!.end - l[0]!.start, text).toBe(60); expect(l[0]!.concepts, text).toEqual(['w']); }
+    expect(at('physics from 2 to 3 then maths homework')).toHaveLength(2); expect(at('physics 2pm to 3pm, more physics at 6pm')).toHaveLength(2);
+  });
+  it('"chem class this morning" takes the hours of my timetable', () => {
+    const c = { ...EMPTY_CONTEXT, classes: [{ start: 480, end: 720, subject: 'chemistry' as const }, { start: 840, end: 960, subject: 'maths' as const }] };
+    expect(at('chem class this morning, maths class this afternoon', c)).toMatchObject([{ start: 480, end: 720 }, { start: 840, end: 960 }]); expect(at('chem class this afternoon', c)[0]!.start).toBeGreaterThan(720);
+  });
+});
+describe('how I feel', () => {
+  const mood = (text: string) => understand([{ text, writtenAt: 1385 }], EMPTY_CONTEXT).mood;
+  it('is read from everyday words, in both languages', () => {
+    for (const t of ["crevé, j'ai pas trop le moral", 'pas la forme', 'moral dans les chaussettes', 'feeling low', 'not in a great mood', 'de mauvaise humeur']) expect(mood(t), t).toBe(2);
+    for (const t of ["j'ai le moral", "j'ai la pêche", 'good mood']) expect(mood(t), t).toBe(4); for (const t of ['mangé une pêche', 'la patate douce au four', 'low battery']) expect(mood(t), t).toBeNull();
+  });
+});
+describe('other people', () => {
+  const at = (text: string) => understand([{ text, writtenAt: 1385 }], EMPTY_CONTEXT).blocks.map((b) => b.activity);
+  it('someone I saw for a while is time with a friend, once', () => {
+    for (const text of ['gym with Leo 1h, saw him after for a burger', 'gym 1h, saw Leo after for a burger', "salle à 18h avec Leo, je l'ai vu après pour un burger"]) expect(at(text), text).toEqual(['sport', 'social']);
+  });
+  it('what I saw others do is not mine', () => { for (const text of ['I saw him scrolling', 'saw them play football', 'caught my flatmate scrolling again']) expect(at(text), text).toEqual([]); });
+  it('a film is not a friend', () => { for (const text of ['saw Dune at 8', "je l'ai vu hier au cinéma"]) expect(at(text), text).not.toContain('social'); });
+});
+describe('half 4, and lifts', () => {
+  it('"salle à 18h" is the gym, a room is not', () => {
+    for (const text of ['salle à 18h', 'maths 1h, salle 1h puis douche', 'cours jusqu à 12h puis salle']) expect(at(text).blocks.some((b) => b.sport === 'gym'), text).toBe(true);
+    for (const text of ['cours en salle 204 de 8h à 10h', 'rangé la salle de bain', 'mangé dans la salle à manger']) expect(at(text).blocks.some((b) => b.activity === 'sport'), text).toBe(false);
+  });
+  const at = (text: string) => understand([{ text, writtenAt: 1385 }], EMPTY_CONTEXT);
+  it('"at half 4" is half past four, "half an hour" stays a length', () => {
+    expect(at('maths 30 min at half 4').blocks[0]).toMatchObject({ start: 990, end: 1020 });
+    expect(at('gym until half 7').blocks[0]!.end).toBe(1170); const half = at('worked on maths for half an hour').blocks[0]!; expect(half.end - half.start).toBe(30);
+  });
+  it('each exercise keeps its own weight', () => {
+    const d = at('gym from 5 to 6 bench 4x8 at 60 kilos and squats 3x10 at 80').blocks[0]!.details;
+    expect(readLifts(d)).toEqual([{ exercise: 'bench press', sets: 4, reps: 8, kg: 60 }, { exercise: 'squat', sets: 3, reps: 10, kg: 80 }]);
+    expect(readLifts(at('gym from 5 to 6: 3x8 bench at 62.5, deadlift 1x5 100kg').blocks[0]!.details)).toEqual(expect.arrayContaining([{ exercise: 'bench press', sets: 3, reps: 8, kg: 62.5 }, { exercise: 'deadlift', sets: 1, reps: 5, kg: 100 }]));
+    expect(readLifts(at('gym 1h, bench 4x8 at 60 then squats 3x10 at 80, then maths 1h').blocks[0]!.details)).toHaveLength(2);
+    expect(readLifts(at('squat 5x5 at 100 kg').blocks[0]!.details)).toEqual([{ exercise: 'squat', sets: 5, reps: 5, kg: 100 }]);
   });
 });

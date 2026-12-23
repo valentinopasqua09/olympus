@@ -84,6 +84,9 @@ export class Critic {
       c(37, !/\{|\}|NaN|undefined|null|Infinity|\[object/.test(s.text) && s.text.trim().length > 3, () => `${s.code}: "${s.text}"`); c(57, !CLUMSY.test(s.text), () => s.text); c(38, s.text.length <= 160, () => s.text); c(52, !/(^|\s)-\d/.test(s.text) && !/\b0 (h|days)\b(?! \d)/.test(s.text), () => s.text);
       if (s.code === 'life/none' || s.code === 'life/week') { const fun = rows(state, 'block').filter((b) => FUN.has(b.activity) && b.day < day && b.day >= addDays(day, -7)).reduce((x, b) => x + b.end - b.start, 0); c(45, fun < 3 * Math.max(60, profile.minFunMinutesWeek), () => `${s.text} (${fun} min in 7 days)`); }
     }
+    // "Nothing for days" may only be said when I told these days. "28 days without work" never reaches further than the first day I told.
+    for (const s of said.filter((x) => x.code === 'hercules/none' || x.code === 'job/again')) c(59, told(7).length >= 5, () => `${s.text} (${told(7).length} days told)`);
+    for (const s of said.filter((x) => x.code === 'hercules/muscles')) { const n = Number(/(\d+) days? without/.exec(s.text)?.[1] ?? 0), first = rows(state, 'dayFacts').filter((d) => d.told).map((d) => d.day).sort()[0]; c(60, n <= 1 || (first !== undefined && first <= addDays(day, -n)), () => s.text); }
     if (blocks.some((b) => b.activity === 'anki')) c(46, rows(state, 'concept').some((k) => k.since === null || k.since < day), () => 'cards on the first day');
     let run = 0, end = -1; for (const b of work) { run = b.start - end < 5 ? run + b.end - b.start : b.end - b.start; end = b.end; if (b.activity !== 'sport') c(47, run <= 120 || b.end - b.start > 60, () => `${run} min until ${at(end)}`); }
     c(48, !(sports.length && sports[0]!.end - sports[0]!.start >= 35 && [1, 2, 3, 4, 5, 6].every((i) => hard(addDays(day, -i)).length)), () => 'seven in a row');

@@ -64,6 +64,10 @@ export class World {
     return h >= 1 && h <= 16 ? h : null;
   }
   /** The last `n` days before today, only those I told. */
+  /** Do I know this week well enough to say "nothing for 7 days"? A day I never told is not an empty day. */
+  /** The hour and a half before bed: nothing hard is asked any more, only for tomorrow. */
+  get winding(): boolean { return this.minute >= this.me.bed - 90; }
+  get knowsWeek(): boolean { return this.last(7).length >= 5; }
   last(n: number): DayRecord[] { const from = addDays(this.today, -n); return this.days.filter((d) => d.day >= from && d.day < this.today && d.told); }
   get plans(): Map<Day, Plan> { return this.once('plans', () => new Map(this.all('plan').map((p) => [p.day, p]))); }
   get severities(): Record<string, Severity> { return this.once('severities', () => ({ ...FIRST_SEVERITY, ...Object.fromEntries(this.all('habit').filter((h) => h.active).map((h) => [h.key, h.severity])) })); }

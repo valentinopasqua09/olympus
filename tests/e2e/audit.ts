@@ -17,8 +17,9 @@ export async function audit(page: Page, where: string, { inside = 'body', finger
     for (const e of root.querySelectorAll('button, a[href], input:not([type=file]), select, textarea, summary')) {
       if (!shown(e) || e.closest('.hide')) continue; const target = e.matches('input[type=checkbox], input[type=radio]') ? e.closest('label') ?? e : e; target.scrollIntoView({ block: 'center', inline: 'nearest' }); const r = target.getBoundingClientRect(); if (r.width < 1) continue;
       // The place that answers can be larger than what is drawn.
-      const x = r.left + r.width / 2, y = r.top + r.height / 2, half = finger / 2 - 1, answers = (dx: number, dy: number) => { const hit = document.elementFromPoint(Math.min(innerWidth - 2, Math.max(1, x + dx)), y + dy); return hit !== null && (target.contains(hit) || hit.closest('label') === target || hit.contains(target)); };
-      const wide = r.width >= finger - 1 || (answers(-half, 0) && answers(half, 0)), tall = r.height >= finger - 1 || (answers(0, -half) && answers(0, half)); if (!wide || !tall) out.push(`too small to touch, ${Math.round(r.width)} x ${Math.round(r.height)}: ${name(e)}`);
+      const x = r.left + r.width / 2, y = r.top + r.height / 2, answers = (dx: number, dy: number) => { const hit = document.elementFromPoint(Math.min(innerWidth - 2, Math.max(1, x + dx)), y + dy); return hit !== null && (target.contains(hit) || hit.closest('label') === target || hit.contains(target)); };
+      // Counted in pixels that really answer, from the middle outwards: it may reach further on the side that is free.
+      const far = (dx: number, dy: number) => { let n = 0; while (n < finger && answers(dx * (n + 1), dy * (n + 1))) n++; return n; }, wide = r.width >= finger - 1 || far(-1, 0) + far(1, 0) + 1 >= finger - 1, tall = r.height >= finger - 1 || far(0, -1) + far(0, 1) + 1 >= finger - 1; if (!wide || !tall) out.push(`too small to touch, ${Math.round(r.width)} x ${Math.round(r.height)}: ${name(e)}`);
     }
     for (const e of root.querySelectorAll('*')) { if (!(e instanceof HTMLElement) || !shown(e) || e.closest('.cut, textarea, input, .tb, .sheet > *') || !e.textContent?.trim()) continue; const s = getComputedStyle(e); if ((s.overflowX === 'hidden' || s.overflowX === 'clip') && e.scrollWidth > e.clientWidth + 2) out.push(`text is cut: ${name(e)}`); }
     scrollTo(0, 0); return out;

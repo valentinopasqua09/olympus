@@ -39,7 +39,7 @@ b, strong { font-weight: 650; } svg { display: block; flex: none; } [hidden] { d
 /* --- the sky behind everything --- */
 .sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(var(--sky1), var(--sky2) 42%, var(--sky3)); }
 .sky .stars { position: absolute; inset: 0; width: 100%; height: 100%; fill: #dfe6ff; }
-.sky .clouds { position: absolute; inset: 0; width: 100%; height: 100%; } .cloud { fill: light-dark(#fff, #3a3f8f); }
+.sky .clouds { position: absolute; inset: 0; width: 100%; height: 100%; } .cloud { fill: light-dark(#fff, #3a3f8f); } /* Only behind Zeus: a cloud under a page of text looks like a stain. */ body:has(main:not(.p-home)) .sky .clouds { display: none; }
 .sky .glow { position: absolute; width: 80vmax; height: 80vmax; left: 50%; top: -46vmax; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, light-dark(rgb(255 255 255 / .85), rgb(110 84 255 / .34)), transparent); }
 @media (prefers-color-scheme: dark) { :root:not([data-look='light']) .sky .stars { opacity: 1; } :root:not([data-look='light']) .cloud { opacity: .1; } } @media (prefers-color-scheme: light) { :root:not([data-look='dark']) .sky .stars { opacity: 0; } :root:not([data-look='dark']) .cloud { opacity: .75; } }
 :root[data-look='light'] .sky .stars { opacity: 0; } :root[data-look='dark'] .sky .stars { opacity: 1; } :root[data-look='light'] .cloud { opacity: .75; } :root[data-look='dark'] .cloud { opacity: .1; }
