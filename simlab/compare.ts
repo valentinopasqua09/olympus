@@ -84,7 +84,7 @@ export interface Score {
   /** Work time after 20 logs in the subject: median error (0.25 = 25%), share inside the range. */ work: { error: number; inside: number; count: number; early: number };
   /** Rank correlation between the fitness Hercules believes in and the hidden body. */ fitness: number;
   versus: Partial<Record<Name, Versus>>; fair: number; fairPerLife: number; days: number;
-  exams: { error: number; inside: number; count: number; within: number }; right: { same: number; near: number; share: number; count: number; /** Exam points lost on average by a wrong choice. */ lost: number }; plan: { ms: number; most: number }; average: number;
+  exams: { error: number; inside: number; count: number; within: number }; right: { same: number; /** The same people make all these choices, so the luck is counted by life, not by choice: same ± wide, 95%. */ wide: number; near: number; share: number; count: number; /** Exam points lost on average by a wrong choice. */ lost: number }; plan: { ms: number; most: number }; average: number;
   faults: (Fault & { person: string })[]; checks: number; broken: string[]; orders: number;
   /** People who sleep less or feel worse than in the same life without the app, on average over the seeds. */ harmed: { person: string; mood: number; sleep: number }[];
 }
@@ -104,7 +104,7 @@ export function score(all: readonly LifeResult[]): Score {
   return {
     versus, work: workOf(z.flatMap((x) => x.tasks)), fitness: rankCorrelation(z.flatMap((x) => x.fitness)), fair: rankCorrelation(pairs), fairPerLife: avg(z.map((x) => (x.grades.length >= 20 ? rankCorrelation(x.grades) : NaN)).filter(Number.isFinite)), days: pairs.length,
     exams: { error: pred[pred.length >> 1]?.[0] ?? NaN, inside: avg(pred.map((p) => p[1])), count: pred.length, within: [...pred].sort((a, b) => a[2] - b[2])[Math.floor(0.8 * pred.length)]?.[2] ?? NaN },
-    right: { same: tot(0) / tot(1), near: tot(2) / tot(1), share: tot(3) / tot(1), count: tot(1), lost: tot(4) / Math.max(1, tot(1) - tot(0)) }, plan: { ms: avg(z.map((x) => x.plan.ms)), most: Math.max(...z.map((x) => x.plan.most)) }, average: avg(pairs.map((p) => p[0])),
+    right: { same: tot(0) / tot(1), wide: (1.96 * Math.sqrt(z.reduce((s, x) => s + (x.right[0] - (tot(0) / tot(1)) * x.right[1]) ** 2, 0))) / tot(1), near: tot(2) / tot(1), share: tot(3) / tot(1), count: tot(1), lost: tot(4) / Math.max(1, tot(1) - tot(0)) }, plan: { ms: avg(z.map((x) => x.plan.ms)), most: Math.max(...z.map((x) => x.plan.most)) }, average: avg(pairs.map((p) => p[0])),
     faults: z.flatMap((x) => x.faults.map((f) => ({ ...f, person: x.person }))), checks: z.reduce((s, x) => s + x.checks, 0), broken: z.flatMap((x) => x.broken.map((b) => `${x.person} ${b}`)), orders: z.reduce((s, x) => s + x.orders, 0), harmed,
   };
 }

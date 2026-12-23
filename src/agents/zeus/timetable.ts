@@ -27,8 +27,6 @@ export function settle(u: Understood, planned: readonly { activity: string; subj
   });
   return { ...u, blocks };
 }
-/** Usual length of a study session I forgot to tell. Assumption: the forgotten ones are the short ones. */
-const MORE = 40;
 /** I answered one quick question. */
 export function answer(u: Understood, q: Question, value: number | string | boolean): Understood {
   const at = (block: number, change: Partial<Understood['blocks'][number]>): Understood => ({ ...u, blocks: u.blocks.map((b, i) => (i === block ? { ...b, ...change, confidence: 1 } : b)) });
@@ -42,11 +40,6 @@ export function answer(u: Understood, q: Question, value: number | string | bool
       const part = Number(value); if (!(part > 0)) return { ...u, notDone: [...u.notDone, { activity: q.activity, subject: q.subject, sport: q.sport, why: 'denied' }] };
       const minutes = Math.round((q.minutes * Math.min(1, part)) / 5) * 5;
       return { ...u, blocks: [...u.blocks, { activity: q.activity, title: q.title, subject: q.subject, concepts: [], sport: q.sport, business: null, part: null, action: '', details: {}, start: q.start, end: q.start + minutes, said: { start: null, end: null, minutes, vague: true }, confidence: 0.8, spans: [], words: '' }] };
-    }
-    case 'more': {
-      if (typeof value !== 'string') return u;
-      const end = Math.max(...u.blocks.map((b) => b.end), 1080), start = Math.min(end, 1380);
-      return { ...u, blocks: [...u.blocks, { activity: 'study', title: value, subject: value as Right['subject'], concepts: [], sport: null, business: null, part: null, action: '', details: {}, start, end: start + MORE, said: { start: null, end: null, minutes: null, vague: true }, confidence: 0.8, spans: [], words: '' }] };
     }
     case 'wake': return typeof value === 'number' ? { ...u, wake: value } : u;
     case 'bed': return typeof value === 'number' ? { ...u, bed: value } : u;

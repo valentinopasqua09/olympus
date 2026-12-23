@@ -15,7 +15,6 @@ import { dayReport, monthReport, weekReport } from '../../src/agents/zeus/report
 import { CALM, LINES, say } from '../../src/agents/zeus/voice.ts';
 import { addDays } from '../../src/core/day.ts';
 import { questionsFor } from '../../src/agents/zeus/ask.ts';
-import { answer, confirm } from '../../src/agents/zeus/timetable.ts';
 import { AGENTS } from '../../src/core/model/kinds.ts';
 import { change } from '../../src/core/model/read.ts';
 import { EMPTY_CONTEXT } from '../../src/parser/context.ts';
@@ -164,16 +163,9 @@ describe('notifications', () => {
     const b = p.blocks.find((x) => x.start === n.minute + 5)!; d.told(TODAY, { bed: null }).block(TODAY, b.activity, 460, { minutes: minutesOf(b), subject: b.subject, sport: b.sport }); expect(useful(d.world(400), n)).toBe(false);
   });
 });
-describe('"Did you study anything else today?"', () => {
-  const evening = (two = true) => { const d = student(); if (two) d.put('exam', 'p', { subject: 'physics', title: 'Test', day: addDays(TODAY, 12), start: 600 }); d.save([change('plan', TODAY, planDay(d.world(), TODAY, 's').fields as never) as never]); return d; };
-  const told = (text: string) => understand([{ text, writtenAt: 1380 }], EMPTY_CONTEXT);
-  it('one tap adds the session I forgot, with a guessed length. No changes nothing', () => {
-    const u = told('maths from 5 to 6'), q = { ask: 'more', options: ['maths', 'physics'] } as const, more = answer(u, { ...q, options: [...q.options] }, 'physics');
-    expect(answer(u, { ...q, options: [...q.options] }, false)).toEqual(u); expect(more.blocks).toHaveLength(u.blocks.length + 1);
-    const d = evening(); d.save(confirm(d.state, TODAY, more)); const b = d.world(1400).day(TODAY)!.blocks.filter((x) => x.subject === 'physics'); expect(b).toHaveLength(1); expect(b[0]!.guessed).toBe(true); expect(minutesOf(b[0]!)).toBeGreaterThanOrEqual(20);
-  });
-  it('never more than 3 questions, and this one only when there is a choice between two exams', () => {
+describe('questions', () => {
+  it('never more than 3 in one evening', () => {
     const texts = ['slept badly', 'maths from 5 to 6', 'gym 6 to 7, maths 1h', 'did nothing', 'physics 2h, chilled'];
-    for (const t of texts) for (const two of [true, false]) { const d = evening(two), q = questionsFor(d.world(1400), TODAY, told(t)); expect(q.length).toBeLessThanOrEqual(3); expect(q.filter((x) => x.ask === 'more').length).toBeLessThanOrEqual(two ? 1 : 0); }
+    for (const t of texts) for (const two of [true, false]) { const d = student(); if (two) d.put('exam', 'p', { subject: 'physics', title: 'Test', day: addDays(TODAY, 12), start: 600 }); d.save([change('plan', TODAY, planDay(d.world(), TODAY, 's').fields as never) as never]); expect(questionsFor(d.world(1400), TODAY, understand([{ text: t, writtenAt: 1380 }], EMPTY_CONTEXT)).length).toBeLessThanOrEqual(3); }
   });
 });

@@ -18,10 +18,10 @@ function run({ person, seed, days, file }: Job): void {
   simulate(PEOPLE.find((p) => p.id === person)!, seed, '2026-09-07', days, app, (life: Life) => { const i = life.history.length; if (i >= 40 && i % 4 === 0) out.mornings.push({ day: life.today, known: out.events.length, truth: trueGains(life) as Record<string, number> }); });
   writeFileSync(file, JSON.stringify(out));
 }
-if (isMainThread) {
+if (isMainThread && process.argv[1]?.endsWith('record-lives.ts')) {
   // Training lives only: settings are never tuned on the others.
   const [numbers = '20,21,22,23,24,25,26', days = '300'] = process.argv.slice(2), list = numbers.split(',').map(Number), all = seeds('training', Math.max(...list)); mkdirSync(FOLDER, { recursive: true });
   const jobs = list.flatMap((n) => PEOPLE.map((p): Job => ({ person: p.id, seed: all[n - 1]!, days: Number(days), file: `${FOLDER}/${all[n - 1]!}-${p.id}.json` }))).filter((j) => process.env.AGAIN || !existsSync(j.file)); let next = 0; const t = Date.now();
   await Promise.all(Array.from({ length: Math.min(jobs.length, Number(process.env.WORKERS ?? 8)) }, () => new Promise<void>((done, fail) => { const w = new Worker(new URL(import.meta.url)), give = () => { if (next >= jobs.length) { void w.terminate(); done(); } else w.postMessage(jobs[next++]); }; w.on('message', give); w.on('error', fail); give(); })));
   console.log(`${jobs.length} lives recorded in ${Math.round((Date.now() - t) / 1000)} s`);
-} else parentPort?.on('message', (j: Job) => { run(j); parentPort!.postMessage('ok'); });
+} else if (!isMainThread && process.argv[1]?.endsWith('record-lives.ts')) parentPort?.on('message', (j: Job) => { run(j); parentPort!.postMessage('ok'); });

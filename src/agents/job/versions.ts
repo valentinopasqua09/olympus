@@ -133,8 +133,8 @@ function replay(world: World): Versions {
       mine.forEach((b, i) => { const m = minutesOf(b), p = asked.find((a) => a.left >= 10); if (p) p.left -= m; study(d, d + b.start / 1440, row(() => clamp(m * Math.exp(luck.normal(0, b.guessed ? DOUBT.guessed : DOUBT.told)), 5, 240)), b.concepts.length ? b.concepts : placed.get(`${d}/${i}`) ?? null, p?.ids ?? [], DOUBT.follow); });
       for (const x of unsaid.get(d) ?? []) study(d, d + EVENING, many(x.minutes), x.ids, [], 0);
       const days2 = usual[school(d) ? 0 : 1]!, normal = days2.length ? days2.reduce((a, b) => a + b, 0) / days2.length : 0;
-      // I was asked "anything else today?": far less is left out.
-      if (f?.told) { const chance = 1 - Math.exp((-DOUBT.omitted * (f.blocks.some((b) => b.details.asked) ? 0.3 : 1) * normal) / 45); if (chance > 0.01) study(d, d + EVENING, row(() => (luck.next() < chance ? clamp(35 * Math.exp(luck.normal(0, 0.55)), 10, 120) : 0)), null, asked[0]?.ids ?? [], DOUBT.follow); }
+      // Something is often left out, even on a day I told.
+      if (f?.told) { const chance = 1 - Math.exp((-DOUBT.omitted * normal) / 45); if (chance > 0.01) study(d, d + EVENING, row(() => (luck.next() < chance ? clamp(35 * Math.exp(luck.normal(0, 0.55)), 10, 120) : 0)), null, asked[0]?.ids ?? [], DOUBT.follow); }
       // A day I did not tell is not a day without work.
       else if (told.length >= 5 && days2.length) study(d, d + EVENING, row(() => DOUBT.silent * luck.pick(days2)), null, asked[0]?.ids ?? [], DOUBT.follow * 0.7);
       const typed = cards.get(d) ?? []; for (const a of typed) review(d, d + EVENING, a.minutes || a.reviewed / 5, a.correct);
