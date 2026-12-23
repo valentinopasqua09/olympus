@@ -9,14 +9,15 @@ export type Player = Agent | 'zeus';
 const AREA: Partial<Record<Activity, Agent>> = { study: 'job', anki: 'job', sport: 'hercules', business: 'money', hobby: 'life', social: 'life', family: 'life' };
 /** Points per minute. Free time counts too, but nobody becomes a legend by only resting. */
 export const RATE: Record<Agent, number> = { job: 1, money: 1.2, hercules: 1.6, life: 0.5 };
-const MOST_MINUTES = 300;
+/** The first hour and a half of a day counts fully, the rest for a third, up to five hours: a balanced week brings me further than one long night. */
+const FULL = 90, MOST = 300, counted = (minutes: number): number => Math.min(FULL, minutes) + Math.max(0, Math.min(MOST, minutes) - FULL) / 3;
 
 /** What a told day is worth. The time given to each part of my life, and for Zeus the grade itself. */
 export function earned(world: World, day: Day): Partial<Record<Player, number>> {
   const d = world.day(day), out: Partial<Record<Player, number>> = {}; if (!d?.told) return out;
   const minutes: Partial<Record<Agent, number>> = {};
   for (const x of doneOf(d.blocks)) { const a = AREA[x.activity]; if (a) minutes[a] = (minutes[a] ?? 0) + x.minutes; }
-  for (const a of AGENTS) { const p = Math.round(Math.min(MOST_MINUTES, minutes[a] ?? 0) * RATE[a]); if (p > 0) out[a] = p; }
+  for (const a of AGENTS) { const p = Math.round(counted(minutes[a] ?? 0) * RATE[a]); if (p > 0) out[a] = p; }
   const g = gradeDay(world, day).grade;
   // Telling the day is already worth something: a bad day told honestly is a good habit.
   out.zeus = 20 + (g ? Math.round(g.shown * 6) : 0);
@@ -31,8 +32,8 @@ export function points(world: World): Record<Player, number> {
     return out;
   });
 }
-/** Points needed to reach a level: 1 costs nothing, 2 costs one good day, and each one a little more. */
-export const threshold = (level: number): number => Math.round(120 * (level - 1) ** 1.45);
+/** Points needed to reach a level: 1 costs nothing, 2 costs one good day, and each one a little more. The last rank takes about two years. */
+export const threshold = (level: number): number => Math.round(120 * (level - 1) ** 1.7);
 export interface Level { level: number; points: number; /** Inside the level: from 0 to 1. */ progress: number; next: number }
 export function levelOf(p: number): Level {
   let level = 1; while (threshold(level + 1) <= p) level++;

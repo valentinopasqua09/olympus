@@ -1,33 +1,34 @@
-import { expect, test } from '@playwright/test';
+// The app as a thing on the phone: complete without network, closed to every other server, asked to keep its data.
+import { expect, test, type Page } from '@playwright/test';
+import { calm, open, ready, visit, watch } from './help.ts';
 
-// These tests never touch the real server.
-test.beforeEach(({ context }) => context.route(/supabase\.co/, (r) => r.fulfill({ json: null, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })));
+test.use({ timezoneId: 'Europe/Paris', locale: 'en-GB', contextOptions: { reducedMotion: 'reduce' } });
+const cacheOf = (page: Page) => page.evaluate(async () => { const names = await caches.keys(); return { names, count: names.length ? (await (await caches.open(names[0]!)).keys()).length : 0 }; });
 
-test('installs completely, then reopens with the network off', async ({ page, context, browserName }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('');
-  await expect(page.locator('.row', { hasText: 'Works offline' })).toHaveAttribute('data-state', 'ok');
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  const cached = await page.evaluate(async () => {
-    const names = await caches.keys();
-    return { names, count: (await (await caches.open(names[0]!)).keys()).length };
-  });
-  expect(cached.names.every((n) => n.startsWith('olympus-'))).toBe(true);
-  expect(cached.count).toBeGreaterThan(5);
-  // Playwright's WebKit cannot reload a service-worker page while "offline": real Safari covers it in CI.
+test('installs completely, then reopens with the network off, with my life inside', async ({ page, context, browserName }) => {
+  const faults = watch(page); await open(page, 'student', '22:40'); await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const cached = await cacheOf(page); expect(cached.names.every((n) => n.startsWith('olympus-app-'))).toBe(true); expect(cached.count).toBeGreaterThan(5);
+  // Playwright's WebKit cannot reload a service-worker page while "offline": real Safari covers it in the iPhone job.
   if (browserName !== 'webkit') {
-    await context.setOffline(true);
-    await page.reload();
-    await expect(page.getByRole('heading', { name: 'Olympus' })).toBeVisible();
+    await context.setOffline(true); const t0 = Date.now(); await page.reload(); await ready(page); expect(Date.now() - t0, 'opens in less than 2 seconds').toBeLessThan(2000); await calm(page);
+    await expect(page.locator('.next')).toBeVisible();
+    for (const to of ['#/plan', '#/job', '#/money', '#/hercules', '#/life', '#/reports', '#/settings']) await visit(page, to);
+    // A whole evening without network, then the app closed and opened again.
+    await visit(page, '#/tell'); await page.getByLabel('My day').fill('up at 8, maths from 4 to 5'); await page.getByRole('button', { name: 'Send', exact: true }).click(); await page.getByRole('button', { name: /Grade me$/ }).click(); await calm(page); const grade = await page.locator('.reveal .g b').innerText();
+    await page.reload(); await ready(page); await calm(page); await expect(page.locator('.reveal .g b')).toHaveText(grade);
   }
-  expect(errors).toEqual([]);
+  expect(faults).toEqual([]);
 });
-
 test('the security policy blocks every other server', async ({ page }) => {
-  await page.goto('');
-  const blocked = await page.evaluate(() => fetch('https://example.com/').then(() => false, () => true));
-  expect(blocked).toBe(true);
+  await page.goto(''); expect(await page.evaluate(() => fetch('https://example.com/').then(() => false, () => true))).toBe(true);
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', /default-src 'none'/);
+});
+test('nothing leaves the device: not one request to another server, on any screen', async ({ page }) => {
+  const away: string[] = []; page.on('request', (r) => { const u = new URL(r.url()); if (u.protocol.startsWith('http') && u.host !== 'localhost:4173') away.push(r.url()); });
+  await open(page, 'student', '22:40'); for (const to of ['#/tell', '#/plan', '#/job', '#/money', '#/hercules', '#/life', '#/reports', '#/inbox', '#/settings']) await visit(page, to); expect(away).toEqual([]);
+});
+test('once my life is inside, the browser is asked never to clean it', async ({ page }) => {
+  await page.addInitScript(() => { const w = window as unknown as { asked: number }; w.asked = 0; Object.defineProperty(navigator, 'storage', { value: { estimate: async () => ({ usage: 1 }), persisted: async () => false, persist: async () => { w.asked++; return true; } } }); });
+  await page.goto(''); await ready(page); const asked = () => page.evaluate(() => (window as unknown as { asked: number }).asked); expect(await asked()).toBe(0);
+  await open(page, 'student', '22:40', '#/tell'); await page.getByLabel('My day').fill('maths from 4 to 5'); await page.getByRole('button', { name: 'Send', exact: true }).click(); await expect(page.locator('.tt .tb')).not.toHaveCount(0); expect(await asked()).toBe(1);
 });

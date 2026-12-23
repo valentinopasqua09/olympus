@@ -112,6 +112,18 @@ describe('the plan', () => {
   it('what is written is what is read back', () => { const d = student(), p = planDay(d.world(), TODAY, 's').fields; d.put('plan', TODAY, p); expect(d.world().plans.get(TODAY)).toEqual({ key: TODAY, ...p }); });
 });
 
+describe('a new exam', () => {
+  /** Four subjects known the same way, so only the exam can make a difference. */
+  const four = (): Desk => { const d = new Desk().usual(28); for (const s of ['maths', 'physics', 'chemistry', 'cs'] as const) for (let i = 0; i < 6; i++) d.put('concept', `${s}-${i}`, { subject: s, title: `Topic ${i}`, importance: 3, difficulty: 3, hours: 4, since: ago(20 - i) }); return d; };
+  const worth = (d: Desk, s: string): number => { const p = job.propose(d.world(), [], 's').find((x) => x.id === `job/${s}`); return p ? valueAt(p, 60) : 0; };
+  it('brings its subject forward, whatever the distance, and never behind a subject without any exam', () => {
+    const before = four(), usual = worth(before, 'physics');
+    for (const days of [1, 2, 3, 5, 8, 12, 20, 30]) {
+      const d = four().put('exam', 'x', { subject: 'physics', day: addDays(TODAY, days), start: 480, title: 'Test', coefficient: 1 }), mine = worth(d, 'physics');
+      expect(mine, `in ${days} days: more than before`).toBeGreaterThan(0.9 * usual); for (const other of ['maths', 'chemistry', 'cs']) expect(mine, `in ${days} days: before ${other}`).toBeGreaterThan(worth(d, other));
+    }
+  });
+});
 describe('words', () => {
   it('tomorrow is said differently', () => {
     const data = { subject: 'Maths', what: 'Maths', muscles: 'Back', sport: 'Gym', readiness: 80, days: '3 days', left: '4 h', usual: '40 min', business: 'Tutoring', action: 'flyers', chance: '40%', time: '18:00', n: '4 things', points: '2.0', minutes: '1 h', task: 'Sheet', done: '1 h', step: 'Call', idea: 'Lessons', why: 'Cheap', channel: 'flyers', text: 'Stop.', value: '60 kg', title: 'Sea', dream: 'Sea', hours: '3 h', perHour: '€9', forgotten: '30%', grade: '12.0', target: '14.0', wanted: '4 h' };

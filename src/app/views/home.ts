@@ -27,7 +27,7 @@ export function homeView(app: Olympus, at: At): HomeView {
   const yesterday = gradeDay(world, eve), lastPlan = world.plans.get(eve), missing = Boolean(lastPlan && !world.day(eve)?.told && world.days.some((x) => x.day < eve || x.day === eve)), notices = world.all('notice').filter((n) => !n.read).sort((a, b) => b.at - a.at), waiting = d.questions.filter((q) => q.answered === null).length;
   const grade = d.grade ? { value: d.grade.value, label: d.grade.soFar ? 'so far' : 'today' } : !d.told && yesterday.grade ? { value: yesterday.grade.shown, label: 'yesterday' } : null, all = real.length > 0 && real.every((q) => q.done >= 0.95);
   // A morning message is old news in the afternoon: it stays in the inbox only.
-  const fresh = notices.find((n) => n.code === 'week' || n.code === 'month' || at.now - n.at < 2 * 3600e3);
+  const fresh = notices.find((n) => at.now - n.at < (n.code === 'week' || n.code === 'month' ? 24 : 2) * 3600e3);
   const word = ((): HomeView['word'] => {
     if (d.calm) return { text: d.calm[0]!, to: '#/tell', button: 'Read' };
     if (!ready) return { text: 'I am Zeus. Tell me who you are, and I will organise your days.', to: '#/settings', button: 'Start' };

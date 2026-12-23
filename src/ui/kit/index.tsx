@@ -78,7 +78,9 @@ export const Say = ({ children, from = 'up', tail }: Kids & { from?: 'up' | 'lef
 export function Sheet({ open, onClose, title, children, roomy }: Kids & { open: boolean; onClose: () => void; title: string; roomy?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId(), from = useRef<number | null>(null), shut = useRef(onClose); shut.current = onClose;
   // What it shows stays inside while it slides away.
-  const [shown, set] = useState(open), kept = useRef(children); if (open) kept.current = children;
+  const [shown, set] = useState(open), kept = useRef(children), was = useRef(false), times = useRef(0); if (open) kept.current = children;
+  // Each opening starts clean: the answers of the last form never come back in the next one.
+  if (open && !was.current) times.current++; was.current = open;
   useEffect(() => { const d = ref.current; if (!d) return; if (open) { set(true); d.style.removeProperty('--drag'); if (!d.open) d.showModal(); } else if (d.open) d.close(); }, [open]);
   const move = (e: PointerEvent) => { if (from.current !== null) ref.current!.style.setProperty('--drag', `${Math.max(0, e.clientY - from.current)}px`); };
   const drop = (e: PointerEvent) => { if (from.current === null) return; const far = e.clientY - from.current; from.current = null; const d = ref.current!; d.classList.remove('held'); if (far > 110) shut.current(); else d.style.setProperty('--drag', '0px'); };
@@ -86,14 +88,14 @@ export function Sheet({ open, onClose, title, children, roomy }: Kids & { open: 
   return (
     <dialog ref={ref} class={cx('sheet', roomy && 'roomy')} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); shut.current(); }} onClose={() => { if (open) shut.current(); }} onClick={(e) => { if (e.target === ref.current) shut.current(); }} onTransitionEnd={(e) => { if (e.target === ref.current && !ref.current!.open) set(false); }}>
       <div class="grab" {...grab} /><div class="head" {...grab}><h2 id={id}>{title}</h2><Round icon="close" label="Close" onClick={() => shut.current()} /></div>
-      <div class="body">{(open || shown) && (open ? children : kept.current)}</div>
+      <div class="body" key={times.current}>{(open || shown) && (open ? children : kept.current)}</div>
     </dialog>
   );
 }
-export const Toasts = () => <div class="toasts" role="status" aria-live="polite">{useSignal(toasts).map((t) => <div key={t.id} class={cx('toast', t.bad && 'bad')}><p>{t.text}</p>{t.undo ? <button type="button" onClick={() => { close(t.id); void act({ do: 'undo', id: t.undo! }, 'Undone'); }}>Undo</button> : t.button ? <button type="button" onClick={() => { close(t.id); t.button!.run(); }}>{t.button.text}</button> : null}</div>)}</div>;
+export const Toasts = () => <div class="toasts" role="status" aria-live="polite">{useSignal(toasts).map((t) => <div key={t.id} class={cx('toast', t.bad && 'bad')} onClick={() => close(t.id)}><p>{t.text}</p>{t.undo ? <button type="button" onClick={() => { close(t.id); void act({ do: 'undo', id: t.undo! }, 'Undone'); }}>Undo</button> : t.button ? <button type="button" onClick={() => { close(t.id); t.button!.run(); }}>{t.button.text}</button> : null}</div>)}</div>;
 
 // --- nothing yet, wait, problem ---
-export const Empty = ({ art, icon, tone, title, text, children }: Kids & { art?: Player; icon?: IconName; tone?: Tone; title: string; text?: string }) => <div class={cx('empty', tone && `t-${tone}`)}>{art ? <Medal who={art} size={104} /> : icon ? <Dot icon={icon} {...(tone ? { tone } : {})} /> : null}<h3>{title}</h3>{text && <p>{text}</p>}{children}</div>;
+export const Empty = ({ art, icon, tone, title, text, children }: Kids & { art?: Player; icon?: IconName; tone?: Tone; title: string; text?: string }) => <div class={cx('empty', tone && `t-${tone}`)}>{art ? <Medal who={art} size={104} /> : icon ? <Dot icon={icon} {...(tone ? { tone } : {})} /> : null}<h2>{title}</h2>{text && <p>{text}</p>}{children}</div>;
 export const Bones = ({ rows = 3, height = 84 }: { rows?: number; height?: number }) => <div class="stack" aria-busy="true"><span class="hide">Loading</span>{Array.from({ length: rows }, (_, i) => <div key={i} class="bone" style={{ height: `${height * (i === 0 ? 1.6 : 1)}px` }} />)}</div>;
 export const Fail = ({ again, text }: { again: () => void; text?: string }) => <div class="card"><Empty art="zeus" title="Something went wrong" text={text ?? 'Your days are safe on this device. Try again.'}><Button kind="primary" tone="zeus" icon="refresh" onClick={again}>Try again</Button></Empty></div>;
 /** Shows the skeleton, the problem, or the screen. */

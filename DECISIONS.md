@@ -121,6 +121,29 @@ Format: choice / reason / rejected alternative.
 - **D86 Points are only added, never removed,** even by "Undo". One amount per day and per agent; the highest one ever written counts.
 - **D87 Something erased and written again starts as new.** Found by random taps: a line corrected, undone, then corrected again was lost.
 - **D88 Publishing is paused** while the screens are built (`PUBLISH` variable, step 7), so nobody meets a half-finished app.
+- **D89 A device without my profile plans nothing.** A new device opened before a restore made an empty plan of today, and that newer plan won over the real one. Rejected: let the oldest plan win, because a replan must win over the first plan.
+- **D90 PDFs stay on the device**, in their own store, outside the log and outside the backup copy. They are only opened, never read, and would make the log a hundred times heavier. The settings say so.
+- **D91 One worker, one action at a time.** The screen answers a tap first, the engine follows. Two actions can never mix their plans, and a long plan never blocks a tap.
+- **D92 An unfinished week is compared with the same days of the week before.** Four days against seven always looks like laziness.
+- **D93 On Home, a morning message disappears after 2 hours.** It stays in the inbox. The first screen says what matters now.
+- **D94 A liked idea becomes a business with the status "idea".** "Not for me" hides the whole family of that idea: its twins would come back the next day.
+- **D95 Every chart has a table of its numbers**, one tap away: readable without seeing colours, exact when I want it. Rejected: a number on every bar.
+
+- **D96 No exam yet counts like an exam far away.** Found on the Job screen: adding a physics exam three days away put Physics behind the subjects without any exam, because those counted fully while a near exam was reduced by its distance. Now every subject starts from the weight of a distant exam, and an announced exam can only bring its subject forward. While one subject has no exam, the most urgent one counts fully. Same 48 training lives, 250 days, old rule against new: gain +0.377 and +0.377, right subject 62.5% and 62.4%, 0 absurd. Rejected: checking a nearer exam in the test only.
+
+- **D97 Always four subjects.** A subject I never touched kept its target on the settings screen but vanished from Job as soon as another one was changed. The four subjects are now always there. The critic of SimLab asks the person which subjects they have, no longer the log.
+
+- **D98 The first day, the plan follows everything I add.** Nothing was promised yet, so lessons, classes and sports change the plan at once and without a reason. From the first told day, the word of the evening is kept as before. An exam of today added today also gets its forecast.
+
+- **D99 The day of a lesson is asked.** Import and hand form ask "Seen in class?": this week, before, not yet. Job counts the work from that day. Changing the importance of a lesson no longer erases its day. The name of a known lesson is never cut at "and" or at a comma.
+
+- **D100 One session, one line.** "Gym" told without any hour and a gym session logged in a form are one training, even when Zeus had guessed another hour.
+
+- **D101 Points: the first hour and a half counts fully, the rest for a third.** A founder reached level 194 in Money after three years, when the last rank is 45. Levels are now further apart: about two years for the last ranks. One celebration per evening, even when several characters go up.
+
+- **D102 The real-app lane.** SimLab writes the days of a virtual student with the engine alone. Then the same person types and taps the same things in the real interface, on Mac and iPhone sizes, and both lives are compared: lines, grades, plans, and the critic. SimLab now uses the same doors as the screens (forms and quick taps), not the log directly. Accepted differences: the hour of flash cards, and at most 5% of the lines, because the hour of a tap follows the plan. Rejected: comparing only the last grade, two mistakes can hide each other.
+
+- **D103 A missed quest is forgiven before a limit is broken.** A new plan in the middle of the day keeps what was asked and not done. Joined to the new hours, it could go over "4 h of study at most" or make nine things in one day (3 cases in 1.75 million checks, training lives). The least useful missed quest is now dropped first. What was really done always stays.
 
 ## Platform facts checked (22 December 2026)
 - iPhone push: Home Screen app + permission after a tap. https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/

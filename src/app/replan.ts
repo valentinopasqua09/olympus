@@ -9,7 +9,7 @@ const FUN = new Set(['hobby', 'social', 'family']);
 const key = (b: { activity: string; subject: string | null; sport?: string | null }): string => `${FUN.has(b.activity) ? 'fun' : b.activity}/${b.subject ?? b.sport ?? ''}`;
 const total = (l: readonly { start: number; end: number }[]): number => l.reduce((s, b) => s + b.end - b.start, 0);
 /** Less than this is not worth a line. */
-const SMALL = 10;
+const SMALL = 10, /** More things than this in one day is a wall, not a plan. */ THINGS = 8;
 
 /** `given`: the plan I had. `fresh`: the plan of the hours left. `minute`: now. `forbidden`: what Zeus no longer wants today. */
 export function merge(given: PlanFields, fresh: PlanFields, minute: number, did: readonly Block[], forbidden: (b: Line) => boolean = () => false): PlanFields {
@@ -28,6 +28,10 @@ export function merge(given: PlanFields, fresh: PlanFields, minute: number, did:
     if (forbidden(b) && missing.get(k)! >= stays - SMALL) continue;
     if (stays >= SMALL) kept.push({ ...b, end: b.start + stays, weight: Math.round((b.weight * stays * 100) / length) / 100 });
   }
+  // A quest I missed is forgiven first, when all together would go over an order of Zeus or be too many things for one day.
+  const limits = fresh.conditions.filter((c) => c.kind === 'maxMinutes').map((c) => ({ most: Number(c.data.minutes), of: (b: Line) => !b.rest && b.agent === c.agent && (!c.data.tag || b.business === c.data.tag) }));
+  const over = (b: Line): boolean => { const all = [...kept, ...fresh.blocks]; return all.length > THINGS || limits.some((l) => l.of(b) && total(all.filter(l.of)) > l.most); };
+  for (const b of kept.filter((x) => !x.rest).sort((x, y) => x.weight - y.weight)) { const k = key(b), length = b.end - b.start; if (over(b) && missing.get(k)! >= length - SMALL) { kept.splice(kept.indexOf(b), 1); missing.set(k, missing.get(k)! - length); } }
   const blocks = [...kept, ...fresh.blocks].sort((a, b) => a.start - b.start), names = new Set(fresh.advice.map(key));
   const old = given.advice.filter((a) => !names.has(key(a)) && kept.some((b) => !b.rest && key(b) === key(a)));
   const advice = [...fresh.advice.map((a) => { const before = given.advice.find((x) => key(x) === key(a)); return before && a.minutes !== null && before.minutes !== null ? { ...a, minutes: Math.max(a.minutes, Math.min(before.minutes, total(blocks.filter((b) => key(b) === key(a))))) } : a; }), ...old];

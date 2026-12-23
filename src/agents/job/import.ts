@@ -56,14 +56,24 @@ function hoursIn(text: string): number | null {
   return h > 0 && h <= 200 ? h : null;
 }
 const NONE = /^(none|no|nil|n\/?a|aucune?s?|rien|nothing|non|null|0|x|[-–—/.]*)\.?$/;
-const listIn = (text: string): string[] => text.replace(/^[[(]|[\])]$/g, '').split(/\s*(?:[,;+&]|\band\b|\bet\b|→)\s*/i).map((x) => clean(x).replace(/^["']|["'.]$/g, '').trim()).filter((x) => x && !NONE.test(plain(x)));
+const key = (title: string): string => plain(title).replace(/[^a-z0-9]+/g, ' ').trim();
+/** The names in a list. A name I know is never cut: "Acids and bases, Limits" are two lessons, not three. The longest known name wins. */
+function namesIn(text: string, known: ReadonlyMap<string, string>): string[] {
+  const parts = text.replace(/^[[(]|[\])]$/g, '').split(/(\s*(?:[,;+&→]|\band\b|\bet\b)\s*)/i), out: string[] = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    let j = parts.length - 1; while (j > i && !known.has(key(parts.slice(i, j + 1).join('')))) j -= 2;
+    const said = clean(parts.slice(i, j + 1).join('')).replace(/^["']|["'.]$/g, '').trim(), name = known.get(key(said)) ?? said; i = j;
+    if (name && !NONE.test(plain(name))) out.push(name);
+  }
+  return [...new Set(out)];
+}
 
 function build(cells: Partial<Record<Column, string>>): Draft | null {
   const title = clean(cells.title ?? '').replace(/^["']|["':;,]$/g, '').trim();
   if (!title || title.length > 200 || !/\p{L}/u.test(title)) return null;
   const importance = cells.importance === undefined ? null : level(cells.importance), difficulty = cells.difficulty === undefined ? null : level(cells.difficulty), hours = cells.hours === undefined ? null : hoursIn(cells.hours);
   if (importance === null && difficulty === null && hours === null) return null;
-  return { title, importance: importance ?? 3, difficulty: difficulty ?? 3, hours: hours === null ? null : Math.round(hours * 100) / 100, prerequisites: cells.prerequisites ? listIn(cells.prerequisites) : [], guessed: [...(importance === null ? ['importance' as const] : []), ...(difficulty === null ? ['difficulty' as const] : []), ...(hours === null ? ['hours' as const] : [])], duplicate: null };
+  return { title, importance: importance ?? 3, difficulty: difficulty ?? 3, hours: hours === null ? null : Math.round(hours * 100) / 100, prerequisites: cells.prerequisites ? [cells.prerequisites] : [], guessed: [...(importance === null ? ['importance' as const] : []), ...(difficulty === null ? ['difficulty' as const] : []), ...(hours === null ? ['hours' as const] : [])], duplicate: null };
 }
 
 const ORDER: Column[] = ['title', 'importance', 'difficulty', 'hours', 'prerequisites'];
@@ -141,7 +151,8 @@ export function readConcepts(answer: string, known: readonly string[] = []): Pre
     close();
   }
   // Doubles, then links between concepts by name.
-  const seen = new Map(known.map((k) => [plain(k).replace(/[^a-z0-9]+/g, ' ').trim(), k]));
-  for (const d of drafts) { const k = plain(d.title).replace(/[^a-z0-9]+/g, ' ').trim(); d.duplicate = seen.get(k) ?? null; if (!seen.has(k)) seen.set(k, d.title); d.prerequisites = [...new Set(d.prerequisites)].filter((p) => plain(p) !== plain(d.title)); }
+  const seen = new Map(known.map((k) => [key(k), k]));
+  for (const d of drafts) { const k = key(d.title); d.duplicate = seen.get(k) ?? null; if (!seen.has(k)) seen.set(k, d.title); }
+  for (const d of drafts) d.prerequisites = namesIn(d.prerequisites.join(', '), seen).filter((p) => key(p) !== key(d.title));
   return { drafts, ignored };
 }

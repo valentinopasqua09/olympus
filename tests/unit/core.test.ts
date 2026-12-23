@@ -1,7 +1,6 @@
 // The heart of the app: what is saved, undone, restored. The disk here is a list in memory that can be full.
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { TZ } from '../../scripts/demo-life.ts';
 import { Core, type Disk } from '../../src/app/core.ts';
 import type { At } from '../../src/app/olympus.ts';
 import type { Action } from '../../src/app/protocol.ts';
@@ -9,6 +8,7 @@ import type { ViewName } from '../../src/app/views/index.ts';
 import { momentOf } from '../../src/core/day.ts';
 import type { LogEvent } from '../../src/core/log/event.ts';
 import { change, rows, type Change } from '../../src/core/model/read.ts';
+import { TZ } from './world.ts';
 
 const at = (day: string, minute: number): At => ({ now: momentOf(day, minute, TZ), tz: TZ });
 const SCREENS: ViewName[] = ['home', 'day', 'job', 'money', 'hercules', 'life', 'week', 'month', 'days', 'inbox', 'settings'];
@@ -61,6 +61,13 @@ describe('the heart of the app', () => {
   it('a new device that was opened first never spoils the backup', async () => {
     const { core } = await start(); await core.act({ do: 'form', changes: [me] }, at(TODAY, 480)); await core.act({ do: 'open' }, at(TODAY, 481)); const file = await core.backup(at(TODAY, 1200)), before = core.view('day', at(TODAY, 1370));
     const other = await start(); await other.core.act({ do: 'open' }, at(TODAY, 1370)); await other.core.act({ do: 'restore', text: file }, at(TODAY, 1370)); await other.core.act({ do: 'open' }, at(TODAY, 1370)); expect((before as { planned: unknown[] }).planned.length).toBeGreaterThan(0); expect(other.core.view('day', at(TODAY, 1370))).toEqual(before);
+  });
+  it('a write that fails never takes the next tap with it', async () => {
+    const { core, disk } = await start(); await core.act({ do: 'form', changes: [me] }, at(TODAY, 480));
+    const write = disk.append.bind(disk); let n = 0; disk.append = async (l) => { const mine = n++; await new Promise((r) => setTimeout(r, mine ? 20 : 1)); if (!mine) throw new Error('disk busy'); return write(l); };
+    const [first, second] = await Promise.allSettled([core.act({ do: 'quick', day: TODAY, tap: { mood: 2 } }, at(TODAY, 900)), core.act({ do: 'quick', day: TODAY, tap: { drinks: 1 } }, at(TODAY, 901))]);
+    expect([first.status, second.status]).toEqual(['rejected', 'fulfilled']); expect(rows(core.app.state, 'mood')).toEqual([]); expect(rows(core.app.state, 'healthDay')[0]?.drinks).toBe(1);
+    expect(see((await start(disk)).core)).toBe(see(core));
   });
   it('does taps one after the other, even when they come together', async () => {
     const { core } = await start(); await core.act({ do: 'form', changes: [me] }, at(TODAY, 480));

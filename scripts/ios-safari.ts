@@ -1,5 +1,5 @@
 // Real Safari in an iPhone simulator (GitHub macOS runner). Needs `npm run build` first.
-// Loads the app, stops the server, reopens the app: it must still work.
+// A new person starts, tells the day, the server stops, the app is opened again: everything must still be there.
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -55,13 +55,21 @@ try {
 
   // The very first page can freeze for more than a minute on GitHub's simulator. Only this start is patient: the checks below are not.
   await call('POST', `${session}/url`, { url: APP }, 240);
-  await until('app saved on the device', () => js<boolean>("return !!document.querySelector('.row.ok') && !!navigator.serviceWorker.controller"), 40);
+  await until('app saved on the device', () => js<boolean>("return /I am Zeus/.test(document.querySelector('main')?.textContent) && !!navigator.serviceWorker.controller"), 60);
+  /** Types and taps like a finger would, through the page itself. */
+  const press = (words: string) => js<boolean>(`const b = [...document.querySelectorAll('button, a')].find((x) => x.textContent.trim().endsWith(${JSON.stringify(words)}) && !x.disabled); b?.click(); return !!b`);
+  const write = (label: string, text: string) => js<boolean>(`const f = [...document.querySelectorAll('textarea, input')].find((x) => (x.getAttribute('aria-label') ?? x.labels?.[0]?.textContent ?? '').includes(${JSON.stringify(label)})); if (!f) return false; Object.getOwnPropertyDescriptor(Object.getPrototypeOf(f), 'value').set.call(f, ${JSON.stringify(text)}); f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); return true`);
+  const shows = (words: string) => js<boolean>(`return document.querySelector('main')?.textContent.includes(${JSON.stringify(words)})`), go = (hash: string) => js(`location.hash = ${JSON.stringify(hash)}`);
+  await until('the welcome opens', () => press('Start'), 10); await until('"Who are you?"', () => shows('Who are you?'), 10); await until('a birth date', () => write('Birth date', '2006-03-14'), 10); await until('started', () => press('Start'), 10);
+  await until('Home, with a plan', () => js<boolean>("return !!document.querySelector('.next')"), 20);
+  await go('#/tell'); await until('my day is typed', () => write('My day', 'maths from 9 to 10, gym 45 min'), 15); await until('my day is sent', () => press('Send'), 10); await until('Zeus understood', () => js<boolean>("return [...document.querySelectorAll('.tt .tb')].some((x) => x.textContent.includes('Maths'))"), 20);
 
   server.kill('SIGKILL');
   await until('server is really off', async () => fetch(APP).then(() => false, () => true), 15);
   await call('POST', `${session}/url`, { url: 'about:blank' });
   await call('POST', `${session}/url`, { url: APP });
-  await until('app opens with the server off', () => js<boolean>("return document.querySelector('h1')?.textContent === 'Olympus' && document.querySelector('img').naturalWidth > 0"), 20);
+  await until('app opens with the server off', () => js<boolean>("return !!document.querySelector('.next')"), 20);
+  await go('#/tell'); await until('my day is still there', () => js<boolean>("return [...document.querySelectorAll('.tt .tb')].some((x) => x.textContent.includes('Maths'))"), 20); await go('#/'); await until('Home again', () => js<boolean>("return !!document.querySelector('.next')"), 10);
   await until('no sideways scrolling', () => js<boolean>('return document.documentElement.scrollWidth <= innerWidth'), 5);
   picture();
   console.log('ok   picture taken');

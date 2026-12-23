@@ -30,6 +30,8 @@ const EVENING = 240;
 /** Questions about one day, at most. */
 const QUESTIONS = 3;
 const FUN = new Set<string>(['hobby', 'social', 'family']);
+/** What I add the first day, that changes what a good plan is. */
+const SETUP: ReadonlySet<string> = new Set(['profile', 'subject', 'concept', 'exam', 'studyTask', 'mySport', 'classBlock', 'fixedEvent', 'period', 'business', 'dream', 'habit']);
 const thing = (b: { activity: string; subject: string | null; sport?: string | null }): string => `${b.activity}/${b.subject ?? b.sport ?? ''}`;
 const isTold = (day: Day, key: string): boolean => /^\d+$/.test(key.slice(day.length + 1));
 
@@ -128,7 +130,10 @@ export class Olympus {
     const { u, anchors } = this.reading(day, at), mine = rows(this.state, 'block').filter((b) => b.day === day && !isTold(day, b.key)), out: Change[] = [];
     // The same thing tapped and told is one thing. A form knows more than the text; the text knows more than a tap.
     const near = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start <= b.end + 90 && b.start <= a.end + 90, same = (a: ReadBlock, b: Row) => thing(a) === thing(b) || (a.activity === b.activity && !a.subject && !a.sport);
-    const forms = mine.filter((b) => b.key[day.length + 1] === 'f'), kept = u.blocks.map((b, i) => ({ b, a: anchors[i]! })).filter(({ b }) => !forms.some((f) => same(b, f) && near(b, f)));
+    const forms = mine.filter((b) => b.key[day.length + 1] === 'f'), known = new Set(u.blocks.flatMap((b, i) => (forms.some((f) => same(b, f) && near(b, f)) ? [i] : [])));
+    // "Gym today" without any hour, and a gym session in a form at another hour than my guess: still one session.
+    for (const f of forms) if (!u.blocks.some((b) => same(b, f) && near(b, f))) { const i = u.blocks.findIndex((b, k) => !known.has(k) && same(b, f) && b.said.start === null && b.said.end === null); if (i >= 0) known.add(i); }
+    const kept = u.blocks.map((b, i) => ({ b, a: anchors[i]! })).filter((_, i) => !known.has(i));
     for (const c of confirm(this.state, day, { ...u, blocks: kept.map((k) => k.b) })) {
       if (c.kind === 'block' && isTold(day, c.key) && !(DELETED in c.fields)) Object.assign(c.fields, { anchor: kept[Number(c.key.slice(day.length + 1))]!.a, [DELETED]: false });
       if (c.kind === 'dayFacts' && c.key === day) Object.assign(c.fields, { told: closes, confirmed: row(this.state, 'dayFacts', day)?.confirmed ?? false });
@@ -256,7 +261,15 @@ export class Olympus {
     const name = `f${this.#id().replace(/[^a-z0-9]/gi, '').slice(0, 20)}`; this.save([this.#block(day, name, block), ...more], at); this.#again(day, at); return `${day}/${name}`;
   }
   /** Any form: the profile, an exam, a business... The plan follows at once. */
-  form(changes: readonly Change[], at: At): void { this.save(changes, at); this.adapt(at); const w = this.world(at), day = w.today; if (w.day(day)?.told) this.#next(day, at); }
+  form(changes: readonly Change[], at: At): void {
+    this.save(changes, at); const w = this.world(at), day = w.today, given = w.plans.get(day), started = row(this.state, 'setting', 'day-started')?.value === day;
+    // An exam of today, added today, gets its forecast too.
+    if (started && changes.some((c) => c.kind === 'exam')) this.save(frozen(w, day, SEED), at);
+    // The very first day, while I fill the app: each lesson, class or sport makes the first plan better. Nothing was promised yet, so nothing to explain.
+    const first = started && given && !w.day(day)?.told && !w.day(day)?.blocks.length && [...w.plans.keys()].every((d) => d >= day) && !w.days.some((d) => d.told && d.day < day);
+    if (first && changes.some((c) => SETUP.has(c.kind))) this.save([change('plan', day, planDay(w, day, SEED, w.minute <= w.me.wake ? {} : { from: w.minute + 5 }).fields as never) as Change], at); else this.adapt(at);
+    if (w.day(day)?.told) this.#next(day, at);
+  }
 
   // --- the day turns ---
   /** Every time the app opens, and when a new day starts. */

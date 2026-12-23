@@ -6,6 +6,7 @@ import type { At } from '../../src/app/olympus.ts';
 import { Olympus } from '../../src/app/olympus.ts';
 import { VIEWS, type ViewName, type ViewOf } from '../../src/app/views/index.ts';
 import { addDays, momentOf } from '../../src/core/day.ts';
+import { change, type Change } from '../../src/core/model/read.ts';
 import { PEOPLE } from '../../simlab/people.ts';
 
 const at = (day: string, minute: number): At => ({ now: momentOf(day, minute, TZ), tz: TZ });
@@ -15,6 +16,7 @@ const broken = (x: unknown, path = ''): string[] => (typeof x === 'number' && !N
 const SCREENS: ViewName[] = ['home', 'day', 'job', 'money', 'hercules', 'life', 'week', 'month', 'days', 'inbox', 'settings'];
 
 describe('every screen', () => {
+  it('a subject I never touched stays, with its usual target', () => { const app = new Olympus(); app.save([change('profile', 'me', { wake: 450, bed: 1380 }) as Change, change('subject', 'maths', { subject: 'maths', target: 17, coefficient: 1 }) as Change], at('2026-11-12', 600)); expect(show(app, 'job', at('2026-11-12', 601))).toMatchObject({ subjects: [{ name: 'Maths', target: 17 }, { name: 'Physics', target: 14 }, { name: 'Chemistry', target: 14 }, { name: 'CS', target: 14 }] }); });
   it('has something to show on an empty app', () => { const app = new Olympus(); for (const s of SCREENS) expect(broken(show(app, s, at('2026-11-12', 600))), s).toEqual([]); expect(show(app, 'home', at('2026-11-12', 600)).ready).toBe(false); });
   it.each(PEOPLE.map((p) => p.id))('is complete on the life of %s, at any hour', (who) => {
     const { app: sim, today } = demo(who, 30), app = sim.app;

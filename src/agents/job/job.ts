@@ -26,12 +26,13 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
   const study = studyOf(world), out: Proposal[] = [], tasks = openTasks(world);
   const known: Knowledge = study.past.filter((p) => p.exam.grade !== null).length >= 4 ? 3 : world.last(30).length >= 7 ? 2 : 1;
   const eve = world.subjects.some((s) => { const e = nextExam(world, s); return e !== undefined && daysBetween(world.today, e.day) === 1; });
+  // No exam yet counts like an exam far away, so announcing one can only bring its subject forward. As long as one subject has no exam, the most urgent one counts fully.
+  const soon = (s: Subject): number => { const e = nextExam(world, s); return JOB.far + (e ? (1 - JOB.far) * Math.exp(-Math.max(0, daysBetween(world.today, e.day) - 1) / JOB.near) : 0); }, full = world.subjects.every((s) => nextExam(world, s)) ? 1 : Math.max(...world.subjects.map(soon));
   for (const s of world.subjects) {
-    const name = SUBJECT_NAME[s], exam = nextExam(world, s), days = exam ? daysBetween(world.today, exam.day) : 99;
-    const urgency = JOB.far + (1 - JOB.far) * Math.exp(-Math.max(0, days - 1) / JOB.near);
+    const name = SUBJECT_NAME[s], exam = nextExam(world, s), days = exam ? daysBetween(world.today, exam.day) : 99, urgency = soon(s) / full;
     // The eve of an exam belongs to that exam. The other subjects wait.
     const care = !eve || days === 1 ? 1 : 0.35;
-    const worth = (minutes: number) => care * eveValue(days, minutes,  100 * (1 - Math.exp((-study.gain(s, minutes) * (exam ? urgency : 1)) / JOB.scale)));
+    const worth = (minutes: number) => care * eveValue(days, minutes,  100 * (1 - Math.exp((-study.gain(s, minutes) * urgency) / JOB.scale)));
     const focus = study.focus(s, 2), f = exam ? study.forecast(exam, 'plan') : null;
     const value = concave(POINTS.map((m) => [m, worth(m)]));
     // The best length: until a quarter brings much less than the first one.

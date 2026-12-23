@@ -1,0 +1,24 @@
+// Opens the real app with the life of a virtual student, the way a person would: by bringing a copy back.
+import { readFileSync } from 'node:fs';
+import { expect, type Page } from '@playwright/test';
+import { file, type WHO } from './lives.ts';
+
+export type Life = keyof typeof WHO | 'nobody';
+/** The last day of a life: its plan exists, nothing is told yet. */
+export function lastDay(life: Life): string { if (life === 'nobody') return '2026-11-12'; const all = (JSON.parse(readFileSync(file(life), 'utf8')) as { events: { at: number }[] }).events; let at = 0; for (const e of all) at = Math.max(at, e.at); return new Date(at + 3600e3).toISOString().slice(0, 10); }
+export const watch = (page: Page): string[] => { const faults: string[] = []; page.on('pageerror', (e) => faults.push(`error: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') faults.push(`console: ${m.text()}`); }); return faults; };
+export async function calm(page: Page, wait = 0): Promise<void> { const b = page.locator('.levelup[open] .btn'); if (wait) await b.waitFor({ timeout: wait }).catch(() => undefined); for (let i = 0; i < 3 && (await b.count()); i++) { await b.click(); await page.waitForTimeout(120); } }
+export async function open(page: Page, life: Life = 'student', at = '16:40', hash = '#/'): Promise<string> {
+  const day = lastDay(life);
+  // The system font of a real iPhone is 17 points tall. The test browser runs on a computer, where it is 13.
+  await page.addInitScript(() => { if (matchMedia('(pointer: coarse)').matches) document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '17px'; }); });
+  await page.clock.install({ time: new Date(`${day}T${at}:00+01:00`) });
+  if (life !== 'nobody') {
+    await page.goto('#/settings/copy'); await page.locator('input[type=file]').setInputFiles(file(life));
+    await expect(page.getByText(/things are back/)).toBeVisible({ timeout: 20_000 }); await calm(page);
+  }
+  await page.goto(hash); await ready(page); await calm(page); return day;
+}
+export async function visit(page: Page, hash: string): Promise<void> { await page.evaluate((h) => { location.hash = h; }, hash); await ready(page); }
+/** The data of the screen has arrived. */
+export async function ready(page: Page): Promise<void> { await expect(page.locator('main h1').first()).toBeVisible({ timeout: 15_000 }); await expect(page.locator('main [aria-busy=true]')).toHaveCount(0, { timeout: 15_000 }); }

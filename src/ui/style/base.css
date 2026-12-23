@@ -24,14 +24,14 @@
 @media (pointer: coarse) { @supports (font: -apple-system-body) { :root { font: -apple-system-body; line-height: 1.38; } } }
 :root[data-look='light'] { color-scheme: light; } :root[data-look='dark'] { color-scheme: dark; }
 *, ::before, ::after { box-sizing: border-box; }
-html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--sky2); overscroll-behavior-y: none; }
+html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--sky2); overscroll-behavior-y: none; scroll-padding: calc(var(--top) + 1rem) 0 calc(var(--tab) + 1.6rem); }
 body { margin: 0; min-height: 100%; color: var(--ink); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
 h1, h2, h3, h4, p, ul, ol, dl, dd, figure, fieldset, legend { margin: 0; padding: 0; border: 0; } ul, ol { list-style: none; }
 button, input, select, textarea { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; } a { color: inherit; text-decoration: none; }
 b, strong { font-weight: 650; } svg { display: block; flex: none; } [hidden] { display: none !important; }
 :focus { outline: none; } :focus-visible { outline: 3px solid light-dark(#3b62d8, #9db4ff); outline-offset: 2px; border-radius: .5rem; }
 .num { font-family: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hide:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .t-money { --c: var(--money); --ci: var(--money-ink); --cd: var(--money-deep); --cs: var(--money-soft); } .t-job { --c: var(--job); --ci: var(--job-ink); --cd: var(--job-deep); --cs: var(--job-soft); }
 .t-hercules { --c: var(--hercules); --ci: var(--hercules-ink); --cd: var(--hercules-deep); --cs: var(--hercules-soft); } .t-life { --c: var(--life); --ci: var(--life-ink); --cd: var(--life-deep); --cs: var(--life-soft); }
 .t-zeus { --c: var(--zeus); --ci: var(--zeus-ink); --cd: var(--zeus-deep); --cs: var(--zeus-soft); } .t-plain { --c: var(--plain); --ci: var(--plain-ink); --cd: #4a5178; --cs: var(--plain-soft); } .t-bad { --c: var(--bad); --ci: var(--bad-ink); --cd: #3a3e52; --cs: var(--bad-soft); }

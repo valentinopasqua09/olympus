@@ -20,7 +20,7 @@ export function nameOf(world: World, b: Thing): string {
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const parts = (day: Day) => { const d = new Date(`${day}T12:00:00Z`); return { week: DAYS[(d.getUTCDay() + 6) % 7]!, n: d.getUTCDate(), month: MONTHS[d.getUTCMonth()]!, year: d.getUTCFullYear() }; };
 export const longDate = (day: Day): string => { const p = parts(day); return `${p.week} ${p.n} ${p.month}`; };
-export const shortDate = (day: Day, today?: Day): string => { const p = parts(day); return `${p.n} ${p.month.slice(0, 3)}${today && today.slice(0, 4) !== day.slice(0, 4) ? ` ${p.year}` : ''}`; };
+export const shortDate = (day: Day, today?: Day): string => { const p = parts(day); return `${p.n} ${p.month.slice(0, 3)}${today && Math.abs(daysBetween(day, today)) > 270 ? ` ${p.year}` : ''}`; };
 export const weekLetter = (day: Day): string => parts(day).week.slice(0, 3);
 export const monthName = (day: Day): string => { const p = parts(day); return `${p.month} ${p.year}`; };
 /** "Today", "Yesterday", "Tomorrow", or the date. */

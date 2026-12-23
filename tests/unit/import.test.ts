@@ -37,4 +37,9 @@ describe('concepts from another AI', () => {
   });
   it('garbage gives nothing, and never crashes', () => { for (const t of ['', 'I cannot read this PDF.', '{"a":', '|||||', '```', 'a\nb\nc', '\u0000|\u0000|']) expect(readConcepts(t).drafts).toEqual([]); });
   it('the prompt asks for the exact format', () => { expect(readConcepts(promptFor('physics').split('\n').at(-1)!).drafts).toMatchObject([{ title: 'Derivatives', importance: 5, difficulty: 3, hours: 2.5, prerequisites: ['Limits', 'Functions'] }]); });
+  it('a lesson with "and" or a comma in its name keeps its links', () => {
+    const l = readConcepts('Acids and bases | 4 | 3 | 2 | none\nEnergy, work and power | 5 | 3 | 2 | none\nLimits | 3 | 2 | 1 | none\nKinetics | 4 | 3 | 2 | Acids and bases, Limits and Energy, work and power', ['Vectors & matrices']).drafts;
+    expect(l.at(-1)!.prerequisites).toEqual(['Acids and bases', 'Limits', 'Energy, work and power']);
+    expect(readConcepts(JSON.stringify([{ title: 'Rotations', importance: 4, difficulty: 3, hours: 2, prerequisites: ['Vectors & Matrices', 'Angles and arcs'] }]), ['Vectors & matrices']).drafts[0]!.prerequisites).toEqual(['Vectors & matrices', 'Angles', 'arcs']);
+  });
 });

@@ -13,6 +13,13 @@ export function asked(plan: DayPlan['fields']): Guidance {
   const items = plan.blocks.map((b): GuidanceItem => ({ activity: b.activity, minutes: b.end - b.start, start: b.start, priority: plan.advice.find((a) => a.title === b.title)?.priority ?? 2, ...(b.subject ? { subject: b.subject } : {}), ...(b.sport ? { sport: b.sport } : {}), ...(b.part ? { part: b.part } : {}), ...(b.action ? { action: b.action } : {}), ...(b.concepts.length ? { concepts: b.concepts } : {}) }));
   return { items, ...(plan.bed === null ? {} : { bed: plan.bed }) };
 }
+type Tap = Parameters<App['quick']>[1];
+/** What the person taps under the text, from what SimLab writes. */
+const TAP = {
+  mood: (f: Record<string, never>): Tap[] => [{ mood: f.value! }],
+  dayFacts: (f: Record<string, never>): Tap[] => [...('wake' in f ? [{ wake: f.wake! }] : []), ...('bed' in f ? [{ bed: f.bed! }] : []), ...Object.entries((f.tapped ?? {}) as Record<string, number>).map(([key, times]): Tap => ({ habit: { key, times } }))],
+  healthDay: (f: Record<string, never>): Tap[] => [{ drinks: f.drinks!, food: f.food!, protein: f.protein! }],
+};
 /** One evening on the screen: the lines and the questions as they were shown first. Correcting a line never moves the others. */
 interface Shown { reading: Reading; questions: { key: string; q: Question }[] }
 export class Olympus implements AppUnderTest {
@@ -24,7 +31,10 @@ export class Olympus implements AppUnderTest {
   get state(): LogState { return this.app.state; }
   receive(m: Message): void {
     const at = { now: m.now, tz: m.tz };
-    this.app.save(m.changes, at);
+    // The same doors as on the screens: a form, or a quick tap of the evening.
+    const taps = m.text === null ? [] : m.changes.filter((c) => c.kind in TAP), forms = m.changes.filter((c) => !taps.includes(c));
+    if (forms.length) this.app.form(forms, at);
+    for (const c of taps) for (const tap of TAP[c.kind as keyof typeof TAP](c.fields as Record<string, never>)) this.app.quick(String((c.fields as { day?: string }).day ?? m.day), tap, at);
     if (m.text !== null) { this.app.tell(m.day, m.text, at, true); this.read.set(m.day, { reading: this.app.reading(m.day, at), questions: this.app.questions(m.day, at) }); }
     const shown = this.read.get(m.day); if (!shown || (m.text === null && !m.fixes.length && !m.answers.length)) return;
     for (const { line, ...right } of m.fixes) { const anchor = shown.reading.anchors[line]!, block = this.app.world(at).all('block').find((b) => b.anchor === anchor); if (block) this.app.editBlock(block.key, { right }, at); }

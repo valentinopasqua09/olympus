@@ -16,7 +16,7 @@ const weekdayOf = (day: string): string => LETTER[new Date(`${day}T12:00:00Z`).g
 /** Seven days around the one I look at. Under each one, its grade. */
 function Strip({ day, today }: { day: string; today: string }) {
   const known = useView('days').data?.days ?? [], first = addDay(day <= today && addDay(day, 3) > addDay(today, 1) ? addDay(today, 1) : addDay(day, 3), -6);
-  return <nav class="days" aria-label="Days">{Array.from({ length: 7 }, (_, i) => addDay(first, i)).map((x) => { const g = known.find((k) => k.day === x); return <a key={x} href={`#/plan/${x}`} aria-current={x === day ? 'date' : undefined} aria-label={`${weekdayOf(x)} ${Number(x.slice(8))}${g?.grade != null ? `, grade ${gradeText(g.grade)}` : ''}`}><span>{x === today ? 'Today' : weekdayOf(x)}</span><b class="num">{Number(x.slice(8))}</b><i class="num">{g?.grade != null ? gradeText(g.grade) : g?.sick ? <Icon name="sick" size={14} /> : ''}</i></a>; })}</nav>;
+  return <nav class="days" aria-label="Days">{Array.from({ length: 7 }, (_, i) => addDay(first, i)).map((x) => { const g = known.find((k) => k.day === x); return <a key={x} href={`#/plan/${x}`} aria-current={x === day ? 'date' : undefined}><span>{x === today ? 'Today' : weekdayOf(x)} </span><b class="num">{Number(x.slice(8))}</b>{g?.grade != null && <span class="hide">, grade </span>}<i class="num">{g?.grade != null ? gradeText(g.grade) : g?.sick ? <Icon name="sick" size={14} /> : ''}</i></a>; })}</nav>;
 }
 type What = 'event' | 'exam' | 'task' | 'anki' | null;
 const ADD: [What | 'block', string, IconName, string][] = [['block', 'Something I did', 'check', 'zeus'], ['event', 'Appointment', 'clock', 'plain'], ['task', 'Homework', 'doc', 'job'], ['exam', 'Exam', 'school', 'job']];

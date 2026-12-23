@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { doneOf, gradeDay } from '../../src/agents/zeus/grade.ts';
 import { whyChange } from '../../src/agents/zeus/plan.ts';
 import { World } from '../../src/agents/world.ts';
-import { levelOf, points, rankOf, streak, threshold } from '../../src/app/game.ts';
+import { earned, levelOf, points, rankOf, streak, threshold } from '../../src/app/game.ts';
 import { Olympus, type At } from '../../src/app/olympus.ts';
+import { merge } from '../../src/app/replan.ts';
 import { addDays, momentOf } from '../../src/core/day.ts';
 import { LogState } from '../../src/core/log/state.ts';
 import { change, rows, type Change } from '../../src/core/model/read.ts';
@@ -78,6 +79,10 @@ describe('quests', () => {
     const app = student(), i = plan(app).blocks.findIndex((b) => !b.rest); app.tick(TODAY, i, 1, at(1200)); app.tick(TODAY, i, 0, at(1201)); expect(day(app).blocks ?? []).toHaveLength(0);
     app.tick(TODAY, i, 0.5, at(1202)); const b = plan(app).blocks[i]!, d = day(app).blocks[0]!; expect(Math.abs(d.end - d.start - (b.end - b.start) / 2)).toBeLessThanOrEqual(5);
   });
+  it('a form at 9:00 and "gym" without any hour: one training. Two told, one typed: two', () => {
+    const count = (text: string): number => { const app = student(); app.add(TODAY, { activity: 'sport', sport: 'gym', start: 540, end: 600 }, at(700)); app.tell(TODAY, text, at(1290)); return rows(app.state, 'block').filter((b) => b.day === TODAY && b.sport === 'gym').length; };
+    expect(count('maths 14h to 16h, gym')).toBe(1); expect(count('gym from 18h to 19h')).toBe(2); expect(count('gym from 9 to 10')).toBe(1);
+  });
   it('a training typed in the form and told in the text is one training', () => {
     const app = student(); app.add(TODAY, { activity: 'sport', sport: 'gym', start: 1080, end: 1150, effort: 7, details: { session: 'push' } }, at(1160)); app.tell(TODAY, 'gym 18 to 19, maths 14 to 15', at(1300));
     expect(lines(app)).toEqual(['840-900 study maths', '1080-1150 sport gym']);
@@ -96,12 +101,30 @@ describe('a plan that changes during the day', () => {
     const same = student(); for (const a of [app, same]) { a.tell(TODAY, 'stayed home, scrolled from 21 to 22', at(1320)); a.seal(TODAY, at(1321)); } const g = (a: Olympus) => gradeDay(a.world(at(1322)), TODAY).grade!.value;
     expect(g(app)).toBeLessThanOrEqual(g(same) + 0.3);
   });
+  it('a missed quest is forgiven before an order of Zeus is broken, and before a ninth thing', () => {
+    const line = (start: number, minutes: number, subject: 'maths' | 'cs' | 'physics', weight: number) => ({ start, end: start + minutes, agent: 'job' as const, title: subject, activity: 'study' as const, subject, sport: null, business: null, part: null, action: '', concepts: [], weight, rest: false });
+    const plan = (blocks: ReturnType<typeof line>[], most: number | null) => ({ day: TODAY, madeAt: 0, blocks, advice: [], conditions: most === null ? [] : [{ agent: 'job' as const, kind: 'maxMinutes' as const, from: TODAY, until: TODAY, code: 'overwork', data: { minutes: most } }], bed: null, light: false, basis: '', changed: '' });
+    const study = (p: { blocks: { start: number; end: number }[] }) => p.blocks.reduce((t, b) => t + b.end - b.start, 0), given = plan([line(525, 90, 'cs', 60)], null), later = [line(630, 60, 'cs', 40), line(885, 90, 'maths', 50), line(1050, 90, 'physics', 50)];
+    expect(study(merge(given, plan(later, null), 625, []))).toBe(270); expect(study(merge(given, plan(later, 240), 625, []))).toBe(240);
+    // Really done: it stays, whatever the order says.
+    const did = [{ start: 525, end: 555, activity: 'study', subject: 'cs', sport: null }] as never; expect(merge(given, plan(later, 240), 625, did).blocks[0]!.start).toBe(525);
+    const eight = Array.from({ length: 8 }, (_, k) => line(640 + 40 * k, 30, k % 2 ? 'maths' : 'physics', 10)); expect(merge(given, plan(eight, null), 625, []).blocks).toHaveLength(8);
+  });
   it('pressing it ten times changes nothing more', () => {
     const app = student(); app.replan(at(1000)); const once = plan(app).blocks; for (let i = 0; i < 10; i++) app.replan(at(1000)); expect(plan(app).blocks).toEqual(once);
   });
   it('ill at noon: the rest of the day becomes light, and Zeus says why', () => {
     const app = student(); app.tell(TODAY, 'i feel sick, fever', at(720)); const p = plan(app, 720); expect(p.light).toBe(true); expect(p.changed).toBe('your body comes first'); expect(p.blocks.filter((b) => b.start > 720 && b.activity === 'sport' && !b.rest)).toEqual([]);
   });
+  it('the first day, everything I add shapes the plan at once; the next days, the word of the evening is kept', () => {
+    const app = new Olympus(), put = (kind: string, key: string, fields: object, minute: number) => app.form([change(kind as 'concept', key, fields as never) as Change], at(minute)), plan = () => app.world(at(620)).plans.get(TODAY)!;
+    put('profile', 'me', { wake: 450, bed: 1380 }, 600); app.open(at(600)); expect(plan().blocks.some((b) => b.title.includes('Derivatives'))).toBe(false);
+    for (const subject of ['maths', 'physics', 'chemistry', 'cs']) put('concept', `c-${subject}`, { subject, title: subject === 'maths' ? 'Derivatives' : `Lesson of ${subject}`, importance: 4, difficulty: 3, hours: 4, since: TODAY }, 602);
+    expect(plan().blocks.filter((b) => b.activity === 'study').every((b) => /Derivatives|Lesson/.test(b.title))).toBe(true); expect(plan().changed).toBe('');
+    put('classBlock', 'k', { weekday: 4, start: 840, end: 960, title: 'English' }, 605); expect(plan().blocks.every((b) => b.end <= 840 || b.start >= 960)).toBe(true); put('mySport', 'tennis', { sport: 'tennis' }, 606); expect(plan().blocks.filter((b) => b.sport).every((b) => b.sport === 'tennis')).toBe(true);
+    const old = student(), before = JSON.stringify(old.world(at(620)).plans.get(TODAY)!.blocks); old.form([change('mySport', 'tennis', { sport: 'tennis' }) as Change], at(620)); expect(JSON.stringify(old.world(at(621)).plans.get(TODAY)!.blocks)).toBe(before);
+  });
+  it('an exam of today, added today, has its forecast', () => { const app = student(); app.form([change('exam', 'now', { subject: 'maths', day: TODAY, start: 840, title: 'Surprise', coefficient: 1 }) as Change], at(620)); expect(rows(app.state, 'exam').find((e) => e.key === 'now')!.predicted).toBeGreaterThan(0); });
   it('a new exam tomorrow changes today, a finished homework does not', () => {
     const app = student(30, (d) => d.put('studyTask', 'h', { subject: 'maths', title: 'Exercises', due: addDays(TODAY, 3) })), p = plan(app); app.form([change('studyTask', 'h', { done: true, doneOn: TODAY }) as Change], at(700)); expect(whyChange(app.world(at(700)), p)).toBeNull(); expect(plan(app)).toEqual(p);
     app.form([change('exam', 'x', { subject: 'chemistry', title: 'Test', day: NEXT, start: 600 }) as Change], at(705)); expect(plan(app).changed).toBe('a new exam'); expect(plan(app).blocks.some((b) => b.start >= 705 && b.subject === 'chemistry')).toBe(true);
@@ -113,9 +136,17 @@ describe('a plan that changes during the day', () => {
 
 describe('points, levels, streaks', () => {
   it('a level is always further than the one before', () => { for (let l = 1; l < 100; l++) { expect(threshold(l + 1) - threshold(l)).toBeGreaterThanOrEqual(l === 1 ? 1 : threshold(l) - threshold(l - 1)); expect(levelOf(threshold(l)).level).toBe(l); if (l > 1) expect(levelOf(threshold(l) - 1).level).toBe(l - 1); } expect(rankOf(1)).toBe('Mortal'); expect(rankOf(60)).toBe('Olympian'); });
+  it('ninety minutes count fully, the rest for a third: one long night is not worth a week', () => {
+    const job = (minutes: number): number => { const a = student(); a.tell(TODAY, `maths from 8:00 to ${8 + Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`, at(1290)); return earned(a.world(at(1291)), TODAY).job ?? 0; };
+    expect(job(60)).toBe(60); expect(job(90)).toBe(90); expect(job(180)).toBe(120); expect(job(300)).toBe(160); expect(job(480)).toBe(160);
+  });
   it('sealing a day gives points once; correcting it down takes nothing back', () => {
     const app = student(); app.tell(TODAY, 'maths 14 to 17', at(1290)); const won = app.seal(TODAY, at(1291)).won; expect(won.job).toBeGreaterThan(100); expect(won.zeus).toBeGreaterThan(0); expect(app.seal(TODAY, at(1292)).won).toEqual({});
     const before = points(app.world(at(1293))); app.removeBlock(rows(app.state, 'block').find((b) => b.day === TODAY)!.key, at(1294)); app.seal(TODAY, at(1295)); expect(points(app.world(at(1296)))).toEqual(before);
+  });
+  it('the same day sealed on two devices: the best one counts, once', () => {
+    const app = student(), two = (first: number, second: number) => { const a = student(); for (const p of [first, second]) a.save([change('xp', `${TODAY}/job/${p}`, { day: TODAY, agent: 'job', points: p }) as Change], at(1300)); return points(a.world(at(1301))).job - points(app.world(at(1301))).job; };
+    expect(two(90, 150)).toBe(150); expect(two(150, 90)).toBe(150);
   });
   it('a streak counts the days told, forgives today and an illness, and stops at a hole', () => {
     const d = new Desk().me(); for (const n of [1, 2, 4, 5, 7]) d.told(ago(n)); expect(streak(d.world())).toMatchObject({ days: 2, today: false }); d.put('period', 's', { type: 'sick', from: ago(3), until: ago(3) }); expect(streak(d.world()).days).toBe(4); d.told(TODAY); expect(streak(d.world())).toMatchObject({ days: 5, today: true, best: 5 });

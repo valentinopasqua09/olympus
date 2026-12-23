@@ -11,6 +11,7 @@ const GRADE = 'tests/unit/grade.test.ts', SOLVE = 'tests/unit/solve.test.ts', BO
 const G = 'src/agents/zeus/grade.ts', PLAN = 'src/agents/zeus/plan.ts', COND = 'src/agents/zeus/conditions.ts', NOTE = 'src/agents/zeus/notices.ts', REPORT = 'src/agents/zeus/report.ts', MONEY = 'src/agents/money/books.ts', LIFES = 'src/agents/life/life.ts', HERC = 'src/agents/hercules/hercules.ts', BODYS = 'src/agents/hercules/body.ts', TYPES = 'src/agents/types.ts', HABITS = 'src/agents/zeus/habits.ts';
 const MEMORIES = 'tests/unit/memory.test.ts', JUDGE = 'tests/sim/judge.test.ts', VERSIONS = 'src/agents/job/versions.ts';
 const READ = 'src/parser/read.ts', UNDERSTAND = 'src/parser/understand.ts';
+const ENGINE = 'tests/unit/app.test.ts', HEART = 'tests/unit/core.test.ts', OLY = 'src/app/olympus.ts', CORE = 'src/app/core.ts', GAME = 'src/app/game.ts', REPLAN = 'src/app/replan.ts', IMPORT = 'tests/unit/import.test.ts', SCREENS = 'tests/unit/views.test.ts';
 const BUGS: Bug[] = [
   ['3:30 is cut in two', READ, "(w[k] === ':' && !(/^\\d+$/.test(w[k - 1] ?? '') && /^\\d/.test(w[k + 1] ?? '')))", "w[k] === ':'", PARSER],
   ['an impossible hour blocks the whole day', 'src/agents/zeus/timetable.ts', '...possibleHours(b.start, b.end)', 'start: b.start, end: Math.max(b.start, b.end)', PARSER],
@@ -116,6 +117,26 @@ const BUGS: Bug[] = [
   ['a fact told later the same day is not seen', VERSIONS, '${world.today}/${world.state.size}/', '${world.today}/', MEMORIES],
   ['trying something changes what I know', 'src/agents/job/study.ts', 't.known[k] = a; t.strength[k] = b; t.last[k] = c; return out;', 't.strength[k] = b; t.last[k] = c; return out;', MEMORIES],
   ['two evenings apart help no more than one', 'src/agents/job/memory.ts', '(Math.exp(MEMORY.space * (1 - left)) - 1)', '0.2', MEMORIES],
+  ['a corrected hour is forgotten', OLY, 'if (e.start !== null || e.end !== null) u =', 'if (false) u =', ENGINE],
+  ['a line I removed comes back', OLY, '(edits.get(a)?.removed ? [i] : [])', '(false ? [i] : [])', ENGINE],
+  ['more than three questions a day', OLY, 'Math.max(0, QUESTIONS - done.length)', 'Math.max(0, 9 - done.length)', ENGINE],
+  ['a second tap does not take it back', OLY, "if (share <= 0) { this.save([remove('block', `${day}/${name}`)], at);", 'if (share <= 0) { this.save([], at);', ENGINE],
+  ['ticked and told: counted twice', OLY, "if (t.day === day && 'ta'.includes(t.key[day.length + 1]!)", 'if (false', ENGINE],
+  ['points taken back', GAME, 'best.set(k, Math.max(best.get(k) ?? 0, x.points));', 'best.set(k, x.points);', ENGINE],
+  ['an illness breaks the streak', GAME, "world.period(d, 'sick') !== undefined", 'false', ENGINE],
+  ['"saved" before it is written', CORE, 'try { await this.#disk.append(events); } catch (e) { await this.reload(); throw e; }', 'void this.#disk.append(events).catch(() => {});', HEART],
+  ['undo does nothing', CORE, 'if (b) app.undo(b, at);', 'void b;', HEART],
+  ['a tap overtakes another one', CORE, 'const run = this.#line.then(() => this.#act(a, at));', 'const run = this.#act(a, at);', HEART],
+  ['a backup is read, not added', CORE, 'app.adopt(missing); return', 'return', HEART],
+  ['a subject without exam counts like an exam tomorrow', 'src/agents/job/job.ts', 'return JOB.far + (e ? (1 - JOB.far) * Math.exp(-Math.max(0, daysBetween(world.today, e.day) - 1) / JOB.near) : 0);', 'return e ? JOB.far + (1 - JOB.far) * Math.exp(-Math.max(0, daysBetween(world.today, e.day) - 1) / JOB.near) : 1;', ZEUS],
+  ['a lesson name is cut at "and"', 'src/agents/job/import.ts', "while (j > i && !known.has(key(parts.slice(i, j + 1).join('')))) j -= 2;", 'j = i;', IMPORT],
+  ['a subject I never touched vanishes', 'src/agents/world.ts', 'get subjects(): readonly Subject[] { return SUBJECTS; }', "get subjects(): readonly Subject[] { const known = new Set(this.all('subject').map((s) => s.subject)); return SUBJECTS.filter((s) => known.has(s)); }", SCREENS],
+  ['one gym session, told and in a form, counts twice', OLY, 'if (i >= 0) known.add(i); }', 'void i; }', ENGINE],
+  ['the first day, what I add changes nothing', OLY, 'if (first && changes.some((c) => SETUP.has(c.kind)))', 'if (false)', ENGINE],
+  ['an exam added today has no forecast', OLY, "if (started && changes.some((c) => c.kind === 'exam'))", 'if (false)', ENGINE],
+  ['a new plan at noon breaks an order of Zeus', REPLAN, 'limits.some((l) => l.of(b) && total(all.filter(l.of)) > l.most)', 'false', ENGINE],
+  ['a ninth thing in the day', REPLAN, 'all.length > THINGS || ', '', ENGINE],
+  ['one long night is worth a week', GAME, 'Math.min(FULL, minutes) + Math.max(0, Math.min(MOST, minutes) - FULL) / 3', 'minutes', ENGINE],
   ['revision for an exam that is over', 'src/agents/job/job.ts', 'const nextExam = (world: World, s: Subject) => world.comingExams(s)[0];', 'const nextExam = (world: World, s: Subject) => world.exams.find((e) => e.subject === s);', LIVES],
 ];
 const only = process.argv[2]; // part of a name, to run just that one
@@ -129,7 +150,7 @@ let missed = 0;
 function run(bug: Bug, n: number): Promise<void> {
   const [name, file, good, bad, test] = bug;
   const dir = join(work, String(n));
-  for (const d of ['src', 'simlab', 'tests', 'package.json', 'vite.config.ts', 'tsconfig.json']) cpSync(join(root, d), join(dir, d), { recursive: true });
+  for (const d of ['src', 'simlab', 'scripts', 'tests', 'package.json', 'vite.config.ts', 'tsconfig.json']) cpSync(join(root, d), join(dir, d), { recursive: true });
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
   const code = readFileSync(join(dir, file), 'utf8');
   if (process.env.CHECK && code.includes(good)) return Promise.resolve();

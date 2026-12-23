@@ -79,7 +79,8 @@ export class World {
   comingExams(subject?: Subject, within = 1000, from = this.today): RowOf<'exam'>[] { return this.exams.filter((e) => e.day > from && e.grade === null && daysBetween(from, e.day) <= within && (!subject || e.subject === subject)); }
   get concepts(): Map<string, RowOf<'concept'>> { return this.once('concepts', () => new Map(this.all('concept').map((c) => [c.key, c]))); }
   target(subject: Subject): RowOf<'subject'> { return this.once(`target/${subject}`, () => this.all('subject').find((s) => s.subject === subject) ?? { key: subject, subject, target: 14, coefficient: 1 }); }
-  get subjects(): Subject[] { return this.once('subjects', () => { const known = new Set([...this.all('subject').map((s) => s.subject), ...this.all('concept').map((c) => c.subject), ...this.all('exam').map((e) => e.subject)]); return SUBJECTS.filter((s) => known.has(s)); }); }
+  /** Always my four subjects. A subject I never touched keeps its usual target: it must not vanish because I changed another one. */
+  get subjects(): readonly Subject[] { return SUBJECTS; }
   get businesses(): RowOf<'business'>[] { return this.all('business').filter((b) => !b.archived); }
   /** I asked this agent to forget what it learned: it only looks at what happened since. */
   learnFrom(agent: Agent): Day { const v = row(this.state, 'setting', `forget/${agent}`)?.value; return v && /^\d{4}-\d\d-\d\d$/.test(v) ? v : '0000-00-00'; }

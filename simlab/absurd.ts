@@ -69,7 +69,7 @@ export class Critic {
     for (const s of said.filter((x) => x.code.startsWith('job/exam'))) { const subject = plan.advice.find((a) => a.title === s.about)?.subject; c(18, exams.some((e) => e.subject === subject && e.day > day && e.grade === null), () => s.text); c(55, exams.some((e) => e.subject === subject && e.day > day), () => s.text); }
     for (const s of said.filter((x) => x.code === 'job/task')) c(19, rows(state, 'studyTask').some((t) => s.about.includes(t.title) && !t.done && t.due !== null && t.due > day), () => s.text);
     for (const b of blocks) for (const id of b.concepts) { const k = rows(state, 'concept').find((x) => x.key === id); c(20, k !== undefined && (k.since === null || k.since <= day), () => `${id} in ${b.title}`); }
-    for (const b of blocks) if (b.subject) c(21, rows(state, 'subject').some((s) => s.subject === b.subject), () => b.title);
+    for (const b of blocks) if (b.subject) c(21, b.subject in this.#person.targets, () => b.title);
     const studied = new Map<string, number>(); for (const b of blocks) if (b.activity === 'study' && b.subject) studied.set(b.subject, (studied.get(b.subject) ?? 0) + b.end - b.start);
     if (eve.length === 1 && studied.size && !plan.light) { const due = rows(state, 'studyTask').some((t) => !t.done && t.due === addDays(day, 1)); c(22, due || (studied.get(eve[0]!.subject) ?? 0) >= Math.max(...studied.values()), () => `${eve[0]!.subject} tomorrow, plan: ${JSON.stringify([...studied])}`); }
     c(23, bed <= profile.bed, () => at(bed)); c(24, bed >= 1230, () => at(bed));

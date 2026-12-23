@@ -8,27 +8,27 @@
 - Supabase project `olympus` (Free) installed; 6 real-server tests pass
 - Step 2: REQUIREMENTS.md, event log + merge (`src/core/log/`), my-day logic, storage, backup, data model (26 kinds), SimLab (12 people)
 - Step 3: Zeus reads the text (`src/parser/`): times, negation, corrections, other people, own words, learning, questions, distress
-- Gate 3 checks: 140 tests pass, 43/43 planted bugs caught, new locked seeds pass (reading 9/9, lives 22/22), 6 real-server tests, Mac + iPhone browser tests, night job, real Safari in the simulator (green on its second try: the first froze before opening the page)
 
 ## Step 4, done (D47-D82)
 - The four agents (`src/agents/job|hercules|money|life`), planner, conditions, grade, questions, voice, reports, notifications (`src/agents/zeus`)
 - SimLab: exact judge (tested against a slow calculation), 3 rivals, dice instead of Hercules, critic with 58 rules, work-time check
 - Job's engine (`src/agents/job/versions.ts`): 60 possible versions of me, corrected by my grades and cards (D67-D75)
-- 293 tests pass, 104 planted bugs caught
 
 ## Right subject: about 65%. Neither 80% nor 90% is reached
 - The owner accepted a floor of 66% on 23 December (D79). Gate: 66.2% and 65.1%, luck about 3 points either way. The second passes only with that margin (D81)
 - Ceiling of a perfect agent: about 73% with what I tell, 84% with every minute and chapter told, about 95% with the true weight and hours too (D77)
 - A perfect choice would add only +0.09 exam point (-0.02 to 0.19), D78. No new question kept: none helped (D71)
 
-## Step 5, running (D83-D95)
+## Step 5, running (D83-D103)
 - Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac
+- Tests of every screen, Mac + iPhone sizes, light + dark: 110 pass (`look`, `screens`, `shell`). Three years of data: opens in 0.84 s, tap 62 ms, plan 34 ms (`speed`)
+- Real-app lane (`tests/e2e/real.spec.ts`): four people, nine days, Mac + iPhone: the same life as in SimLab, at most one line apart
 - Publishing is paused (`vars.PUBLISH`), because the old test page is still online: turn it on in step 7
 
 ## Exact next action
-1. Tests of every screen, Mac + iPhone, light + dark (`tests/e2e/`): what each one must show, contrast, touch size. Adapt `shell.spec.ts` and `scripts/ios-safari.ts` to the real app
-2. Real-app lane: a virtual student types and taps in the real interface; same final state as the engine alone
-3. Gate 5: everything, planted bugs for the new engine, training lives again, new locked groups (versions 7 and 8 in `simlab/seeds.ts`), 3 full days played by hand
+1. Play 3 full days by hand in the real app, like a tired student at 23:00; fix every "no"
+2. Gate 5: every test, all planted bugs, training lives again on the final code, then new locked groups (versions 7 and 8 in `simlab/seeds.ts`), real Safari (`iphone.yml`), GitHub green
+3. Update REQUIREMENTS.md and SIM_REPORT.md, push, tell the owner. Step 6 only on their "go"
 
 ## Known bugs / risks
 - False bad habits in ordinary texts: 3 in group v5, exactly the most allowed. Look for the cause on training lives in step 8
@@ -43,6 +43,7 @@
 ## How to run
 `. .tools/env.sh` first, then:
 - `npm test` | `npm run test:real` | `npm run check` | `npm run build` | `npm run e2e` | `scripts/guard.sh`
+- `npx playwright test look screens shell` | `REAL_DAYS=9 REAL_WHO=athlete,founder npx playwright test real` | `OLYMPUS_LONG=1 npx playwright test speed --workers=1` (after `npm run build`)
 - `node scripts/planted.ts [part of a name]` (tests the tests) | `node scripts/sim-report.ts` (writes SIM_REPORT.md)
 - `node scripts/read-check.ts <file of tests/parser>` | `node scripts/read-traps.ts <file>` | `node scripts/sim-read.ts [group] [seeds] [days]`
 - `CRITIC=1 SHORT=1 DICE=1 node scripts/sim-zeus.ts training 2 200` (Zeus against rivals; env: SEEDS, WHO, RIVALS, WORKERS, SAVE)

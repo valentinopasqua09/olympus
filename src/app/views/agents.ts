@@ -14,7 +14,7 @@ import { minutesOf, type World } from '../../agents/world.ts';
 import { duration, SUBJECT_NAME, workHours } from '../../agents/words.ts';
 import { say } from '../../agents/zeus/voice.ts';
 import { addDays, daysBetween, weekday, type Day } from '../../core/day.ts';
-import { PARTS, SUBJECTS, type Agent, type Subject } from '../../core/model/kinds.ts';
+import { PARTS, type Agent, type Subject } from '../../core/model/kinds.ts';
 import { row, type Change } from '../../core/model/read.ts';
 import { SEED, type At, type Olympus } from '../olympus.ts';
 import { lastDays, rankFor, sayDay, shortDate, type Rank } from './common.ts';
@@ -42,8 +42,8 @@ export interface SubjectView {
 const WHY: Record<string, string> = { 'as-expected': 'As expected.', better: 'Better than expected. Your work pays more than I thought.', 'less-work': 'Lower than expected: less work than planned before it.', 'days-not-told': 'Lower than expected. Many days before it were not told, so I could not see them.', harder: 'Lower than expected. This exam was harder than your last ones.' };
 export interface JobView { head: Head; subjects: SubjectView[]; triage: string[] | null; next: Subject | null; need: number; usual: number; accuracy: { count: number; error: number; inside: number }; empty: boolean; today: Day }
 export function jobView(app: Olympus, at: At): JobView {
-  const world = app.world(at), v = verdict(world, SEED), study = studyOf(world), speeds = speedOf(world), all = world.subjects.length ? world.subjects : [...SUBJECTS], week = lastDays(world.today, 28);
-  const subjects = all.map((subject): SubjectView => {
+  const world = app.world(at), v = verdict(world, SEED), study = studyOf(world), speeds = speedOf(world), week = lastDays(world.today, 28);
+  const subjects = world.subjects.map((subject): SubjectView => {
     const x = v.subjects.find((s) => s.subject === subject), f = x?.forecast ?? null, target = world.target(subject), coming = world.comingExams(subject)[0], anki = world.all('anki').filter((a) => a.subject === subject && a.day > addDays(world.today, -28)), known = study.now;
     const concepts = [...world.concepts.values()].filter((c) => c.subject === subject), weight = concepts.reduce((s, c) => s + c.importance, 0), right = anki.filter((a) => a.correct !== null && a.reviewed > 0);
     return {
