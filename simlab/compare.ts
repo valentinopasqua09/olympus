@@ -108,6 +108,9 @@ export function score(all: readonly LifeResult[]): Score {
     faults: z.flatMap((x) => x.faults.map((f) => ({ ...f, person: x.person }))), checks: z.reduce((s, x) => s + x.checks, 0), broken: z.flatMap((x) => x.broken.map((b) => `${x.person} ${b}`)), orders: z.reduce((s, x) => s + x.orders, 0), harmed,
   };
 }
-/** Kept for the report (scripts/sim-report.ts). */
-export function keep(group: string, seeds: number, days: number, s: Score): void { mkdirSync('.cache', { recursive: true }); writeFileSync('.cache/score.json', JSON.stringify({ group, seeds, days, score: s })); }
+/** The owner's floor for the right subject (D79). The score is one draw of luck: it fails when even its lucky side stays under the floor. */
+export const RIGHT_FLOOR = 0.66;
+export const rightEnough = (r: Score['right']): boolean => r.same + r.wide >= RIGHT_FLOOR;
+/** Kept for the report (scripts/sim-report.ts), one file per group. */
+export function keep(group: string, seeds: number, days: number, s: Score): void { mkdirSync('.cache', { recursive: true }); writeFileSync(`.cache/score-${group}.json`, JSON.stringify({ group, seeds, days, score: s })); }
 export const jobsFor = (people: readonly string[], list: readonly string[], who: readonly Name[], days: number, critic: boolean, sets: string[] = []): Job[] => people.flatMap((person) => list.flatMap((seed) => who.map((w) => ({ person, seed, who: w, days, sets, critic }))));

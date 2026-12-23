@@ -1,7 +1,7 @@
-// Writes SIM_REPORT.md, one page. Run: node scripts/sim-report.ts [training|validation|locked|night] [seeds per person] [date]
-// It reads the result of the last whole comparison from .cache/score.json (written by scripts/sim-zeus.ts with SAVE=1). Without it, those lines stay ⚪.
+// Writes SIM_REPORT.md, one page. Run: node scripts/sim-report.ts [group, or several: locked,locked-b] [seeds per person] [date]
+// It reads the result of the last whole comparison of each group from .cache/score-<group>.json (written by the gate, or by scripts/sim-zeus.ts with SAVE=1). Without it, those lines stay ⚪.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import type { Score } from '../simlab/compare.ts';
+import { RIGHT_FLOOR, rightEnough, type Score } from '../simlab/compare.ts';
 import { describeLife } from '../simlab/look.ts';
 import { PARAMS } from '../simlab/params.ts';
 import { PEOPLE } from '../simlab/people.ts';
@@ -11,7 +11,7 @@ import { emptyScore, scoreText, summary } from '../simlab/score.ts';
 import { simulate } from '../simlab/window.ts';
 const [group = 'training', count = '3', date = ''] = process.argv.slice(2);
 const start = performance.now();
-const list = seeds(group as Group, Number(count), undefined, date);
+const groups = group.split(','), list = groups.flatMap((g) => seeds(g as Group, Number(count), undefined, date));
 let days = 0;
 const reading = emptyScore();
 const rows = PEOPLE.map((p) => {
@@ -29,14 +29,16 @@ const DONE = [
   `${mark(s.slipRecall >= 0.9)} Real bad habits seen: ${(s.slipRecall * 100).toFixed(0)}% · ${s.questionsPerText.toFixed(1)} quick questions per text`,
 ];
 interface Saved { group: string; seeds: number; days: number; score: Score }
-const saved = existsSync('.cache/score.json') ? (JSON.parse(readFileSync('.cache/score.json', 'utf8')) as Saved) : null, z = saved && saved.group === group ? saved.score : null;
-const pc = (x: number) => `${Math.round(x * 100)}%`, vs = (w: 'none' | 'equal' | 'deadline' | 'dice') => { const v = z!.versus[w]!; return `${v.mean >= 0 ? '+' : ''}${v.mean.toFixed(2)} (95%: ${v.low.toFixed(2)} to ${v.high.toFixed(2)})`; };
+const pc = (x: number) => `${Math.round(x * 100)}%`;
+const zeusOf = (g: string): { title: string; lines: string[] } => {
+const file = `.cache/score-${g}.json`, saved = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Saved) : null, z = saved?.score ?? null;
+const vs = (w: 'none' | 'equal' | 'deadline' | 'dice') => { const v = z!.versus[w]!; return `${v.mean >= 0 ? '+' : ''}${v.mean.toFixed(2)} (95%: ${v.low.toFixed(2)} to ${v.high.toFixed(2)})`; };
 const worst = z ? { sleep: Math.min(0, ...z.harmed.map((h) => h.sleep)), mood: Math.min(0, ...z.harmed.map((h) => h.mood)) } : { sleep: 0, mood: 0 };
-const ZEUS = !z ? ['Fair grade', 'Predicts exam grades', 'Estimates work time', 'Chooses the right subject', 'Zeus is useful', 'Nobody harmed', 'No absurd advice', 'Notifications', 'Orders obeyed'].map((x) => `⚪ ${x}`) : [
+const lines = !z ? ['Fair grade', 'Predicts exam grades', 'Estimates work time', 'Chooses the right subject', 'Zeus is useful', 'Nobody harmed', 'No absurd advice', 'Notifications', 'Orders obeyed'].map((x) => `⚪ ${x}`) : [
   `${mark(z.fair >= 0.8)} Fair grade: ${z.fair.toFixed(2)} rank correlation with the true day (target 0.80), ${z.days.toLocaleString('en')} days`,
   `${mark(z.exams.inside >= 0.7 && z.exams.inside <= 0.9)} Exam range holds the real grade ${pc(z.exams.inside)} of the time (target 70–90%), wrong by ${z.exams.error.toFixed(1)} points (median)`,
   `${mark(z.work.error <= 0.25)} Work time wrong by ${pc(z.work.error)} after 20 logs in a subject (target 25%), by ${pc(z.work.early)} before`,
-  `${mark(z.right.same >= 0.9)} Same subject as the truly best one: ${pc(z.right.same)}, give or take ${Math.round(100 * z.right.wide)} points of luck (target 90%). Less than a quarter point lost: ${pc(z.right.near)}`,
+  `${mark(rightEnough(z.right))} Same subject as the truly best one: ${(100 * z.right.same).toFixed(1)}%, give or take ${(100 * z.right.wide).toFixed(1)} points of luck (floor ${pc(RIGHT_FLOOR)}, accepted by the owner. The first targets, 80% then 90%, are NOT reached: DECISIONS.md, D77 to D79). Less than a quarter point lost: ${pc(z.right.near)}`,
   `${mark(z.versus.none!.low > 0)} Zeus against no app: ${vs('none')}`,
   `${mark(z.versus.equal!.low > 0)} Zeus against equal time for everything: ${vs('equal')}`,
   `${mark(z.versus.deadline!.low > 0)} Zeus against nearest deadline first: ${vs('deadline')}`,
@@ -46,6 +48,8 @@ const ZEUS = !z ? ['Fair grade', 'Predicts exam grades', 'Estimates work time', 
   `${mark(!z.faults.some((f) => f.rule >= 39 && f.rule <= 44))} Notifications: at most 4 a day, none while asleep or in class, none about something already done`,
   `${mark(z.broken.length === 0)} Orders of Zeus not followed: ${z.broken.length} of ${z.orders.toLocaleString('en')}`,
 ];
+return { title: z ? `### Zeus on group ${g}: ${saved!.days} days, ${saved!.seeds} sets of luck per person` : `### Zeus on group ${g}: ⚪ not measured yet`, lines };
+};
 writeFileSync('SIM_REPORT.md', `# SimLab report
 
 Seeds: **${group}** · ${PEOPLE.length} people × ${list.length} · ${days.toLocaleString('en')} virtual days
@@ -53,10 +57,11 @@ Seeds: **${group}** · ${PEOPLE.length} people × ${list.length} · ${days.toLoc
 Good scores only say that the app behaves sensibly for **invented** people. They say nothing about a real life.
 
 ## Does the app reach its targets?
-${z ? `Zeus: ${saved!.days} days, ${saved!.seeds} sets of luck per person. The gain counts grades, body, money, mood and sleep, in points.` : '⚪ = not measured yet.'}
+A gain of 1 = the usual gap between two people who live without any app (exams 40%, body 25%, money 20%, mood 15%).
 
 ${DONE.map((x) => `- ${x}`).join('\n')}
-${ZEUS.map((x) => `- ${x}`).join('\n')}
+
+${groups.map(zeusOf).map((z) => `${z.title}\n\n${z.lines.map((x) => `- ${x}`).join('\n')}`).join('\n\n')}
 
 ## Do the virtual people look real?
 They live here **without any app**.

@@ -1,7 +1,7 @@
 // Gate 4: Zeus on whole lives. Every day: some lives, no absurd advice, no order forgotten. At a gate (OLYMPUS_GATE=1): all lives, all rivals.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { RULES } from '../../simlab/absurd.ts';
-import { everyone, jobsFor, keep, RIVALS, score, type Score } from '../../simlab/compare.ts';
+import { everyone, jobsFor, keep, rightEnough, RIVALS, score, type Score } from '../../simlab/compare.ts';
 import { PEOPLE } from '../../simlab/people.ts';
 import { seeds, type Group } from '../../simlab/seeds.ts';
 
@@ -18,5 +18,7 @@ describe('Zeus on whole lives', () => {
   it.runIf(big)('beats the three rivals, with the same luck', () => { for (const w of ['none', 'equal', 'deadline'] as const) expect(s.versus[w]!.low, `${w}: ${JSON.stringify(s.versus[w])}`).toBeGreaterThan(0); });
   it.runIf(big)('Hercules follows the hidden body, and his plan beats dice without more injuries', () => { expect(s.fitness).toBeGreaterThan(0.6); expect(s.versus.dice!.bodyLow, JSON.stringify(s.versus.dice)).toBeGreaterThan(0); expect(s.versus.dice!.hurt).toBeLessThan(2); expect(s.versus.none!.hurt).toBeLessThan(3); });
   it.runIf(big)('work time is wrong by 25% at most after 20 logs in a subject (median)', () => { expect(s.work.count).toBeGreaterThan(50); expect(s.work.error).toBeLessThanOrEqual(0.25); });
+  it.runIf(big)('the right subject is not under the floor of 66% (D79)', () => { expect(s.right.count).toBeGreaterThan(500); expect(rightEnough(s.right), JSON.stringify(s.right)).toBe(true); });
+  it.runIf(env.OLYMPUS_GATE === '1')('the grade is fair, and the range of an exam holds the real grade 70 to 90% of the time', () => { expect(s.fair).toBeGreaterThanOrEqual(0.8); expect(s.exams.inside).toBeGreaterThanOrEqual(0.7); expect(s.exams.inside).toBeLessThanOrEqual(0.9); });
   it.runIf(big)('nobody sleeps less or feels worse', () => { for (const h of s.harmed) { expect(h.sleep, h.person).toBeGreaterThan(-0.1); expect(h.mood, h.person).toBeGreaterThan(-0.1); } });
 });

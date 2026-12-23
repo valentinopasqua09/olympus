@@ -1,4 +1,5 @@
 // The judge says which subject was truly the best one. So the judge is checked first, against a slow and simple calculation.
+import { RIGHT_FLOOR, rightEnough } from '../../simlab/compare.ts';
 import { describe, expect, it } from 'vitest';
 import { daysBetween } from '../../src/core/day.ts';
 import { trueGains } from '../../simlab/judge.ts';
@@ -34,4 +35,8 @@ describe('the judge', () => {
     });
     expect(seen).toBeGreaterThan(30);
   });
+});
+describe('the floor of the right subject (D79)', () => {
+  const at = (same: number) => rightEnough({ same, wide: 0.03, near: 0.88, share: 0.9, count: 1700, lost: 0.34 });
+  it('forgives bad luck, never a real fall', () => { expect(RIGHT_FLOOR).toBe(0.66); expect(at(0.66)).toBe(true); expect(at(0.635)).toBe(true); expect(at(0.606)).toBe(false); expect(at(0.5)).toBe(false); });
 });
