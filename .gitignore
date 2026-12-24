@@ -23,3 +23,7 @@ test-results/
 .DS_Store
 .claude/settings.local.json
 ios.png
+
+# For the owner only: the morning page and its pictures
+/MORNING.md
+/review/

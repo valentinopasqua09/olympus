@@ -28,7 +28,7 @@
 ## Exact next action
 1. Gate 5, second try, is running in `.cache/gate` (a copy of the commit "Gate 5, second try"): `sh .cache/gate.sh`, progress in `.cache/progress.txt`, results in `.cache/gate-*.txt`. Groups v9 and v10. If both pass: copy `.cache/gate/.cache/score-locked*.json` to `.cache/`, write SIM_REPORT.md, open the gate. If one fails: write why in DECISIONS, never touch the target
    - First try (v7, v8): Zeus passed in both groups, the reading failed on 1 trap (D141, fixed: 0 false in 328,854 training texts). Real Safari passes on `macos-latest` (run 51493504859)
-2. Update REQUIREMENTS.md and SIM_REPORT.md, push, tell the owner. Step 6 only on their "go"
+2. Update REQUIREMENTS.md and SIM_REPORT.md, push, bring MORNING.md up to date (local only, with `review/`; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`). Then step 6: the owner asked on 24 December to go from one step to the next
 
 ## Known bugs / risks
 - One iPhone run of the real-app lane failed once ("toBeVisible", 24 December, just after the Mac woke up, all cores busy). Not seen again in 57 runs. Cause not proven: if it returns, keep `test-results`
@@ -50,7 +50,7 @@
 - `node scripts/read-check.ts <file of tests/parser>` | `node scripts/read-traps.ts <file>` | `node scripts/sim-read.ts [group] [seeds] [days]`
 - `CRITIC=1 SHORT=1 DICE=1 node scripts/sim-zeus.ts training 2 200` (Zeus against rivals; env: SEEDS, WHO, RIVALS, WORKERS, SAVE)
 - `node scripts/record-lives.ts` then `node scripts/tune-choice.ts` (how often the best subject is chosen, on training lives) | `node scripts/sim-look.ts look <person> <day> <days>` (read a hidden life) | `node scripts/sim-obey.ts` (who follows advice)
-- Gate only, about 1 h: `OLYMPUS_GATE=1 SIM_GROUP=locked SIM_SEEDS=5 SIM_DAYS=365 npx vitest run tests/sim`, then `locked-b`, then `OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`
+- Gate only, 3 h 20: `OLYMPUS_GATE=1 SIM_GROUP=locked SIM_SEEDS=5 SIM_DAYS=365 npx vitest run tests/sim`, then `locked-b`, then `OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`
 - `gh workflow run iphone.yml` (Apple Silicon since 24 December). Check that the run uses the latest commit
 
 ## Last simulation scores (locked v5 / v6, 120 lives of a year). See SIM_REPORT.md
