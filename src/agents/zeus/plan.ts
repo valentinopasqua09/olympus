@@ -100,9 +100,14 @@ const hash = (s: string): string => { let a = 7, b = 11; for (let i = 0; i < s.l
 /** The very first plan, made late in the day: a new person starts with a win, not with a wall. */
 const FIRST = { things: 2, minutes: 60 };
 const firstEvening = (world: World, day: Day, from: number | undefined): boolean => from !== undefined && from >= 900 && !world.days.some((d) => d.told && d.day < day);
+/** I went to bed late: nothing is planned before I have slept as long as my own target gives me (8 hours at most), and never later than noon. */
+function rested(world: World, day: Day): number {
+  const bed = world.day(addDays(day, -1))?.bed ?? null; if (bed === null) return 0;
+  return Math.min(720, bed - 1440 + Math.min(480, world.me.wake + 1440 - world.me.bed));
+}
 export function planDay(world: World, day: Day, seed: string, options: { from?: number; now?: number; /** What I was told the evening before. */ promised?: Plan } = {}): DayPlan {
   const conditions = conditionsFor(world, day), light = lightDay(world, day), bed = bedtime(world, day).bed, before = options.from === undefined ? [] : (world.day(day)?.blocks ?? []);
-  const busy = busyOf(world, day, before), start = options.from ?? Math.max(world.me.wake, usualWake(world)) + 30, room = capacity(world, day);
+  const busy = busyOf(world, day, before), start = options.from ?? Math.max(world.me.wake, usualWake(world), rested(world, day)) + 30, room = capacity(world, day);
   const did = before.filter((b) => USEFUL.includes(b.activity)).reduce((s, b) => s + minutesOf(b), 0), trip = world.period(day, 'trip');
   const promise = new Map<string, number>(), basis = basisOf(world, day);
   let proposals = (['job', 'hercules', 'money', 'life'] as const).flatMap((a) => MINDS[a].propose(world, conditions, seed));

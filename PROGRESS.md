@@ -1,13 +1,12 @@
 # Progress
 
-**Step 5 of 9 finished, step 6 built, its gate is running, step 7 built** (frozen copy of 761e818, locked v11/v12, started 24 December about 18:25, ends about 21:45; log `.cache/gate-log.txt`). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since (3 tries).
+**Step 5 of 9 finished, step 6 built, its gate is running, step 7 built** (frozen copy of 761e818, locked v11/v12, started 24 December 18:25, ends about 1:00; log `.cache/gate-log.txt`). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since (3 tries).
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
-- Private files guarded and tested; public repository + Pages; robot (guard, build, Mac + iPhone browser tests, publish); night job; Supabase project `olympus` (Free), 6 real-server tests pass
+- Private files guarded; public repository + Pages; robot; night job; Supabase project `olympus` (Free), 6 real-server tests
 - Step 2: REQUIREMENTS.md, event log + merge (`src/core/log/`), my-day logic, storage, backup, data model, SimLab (12 people)
 - Step 3: Zeus reads the text (`src/parser/`): times, negation, corrections, other people, own words, learning, questions, distress
-
 ## Step 4, done (D47-D82)
 - The four agents (`src/agents/job|hercules|money|life`), planner, conditions, grade, questions, voice, reports, notifications (`src/agents/zeus`)
 - SimLab: exact judge (tested against a slow calculation), 3 rivals, dice instead of Hercules, critic with 60 rules, work-time check
@@ -24,8 +23,9 @@
 ## Step 6, built (D147-D152)
 - The tour: `src/app/setup.ts` (logic), `src/ui/screens/Start.tsx` (20 screens), `src/app/week.ts`, `src/core/secret.ts`, `src/app/link.ts`. Tests: `tests/e2e/start.spec.ts` (robot beginner: 6 to 7 minutes), `tests/unit/setup.test.ts`, `tests/sim/start.test.ts`
 
-## Step 7, built, gate not run yet (D154-D164)
+## Step 7, built, gate not run yet (D154-D172)
 - Two devices: `src/core/exchange.ts`, `src/app/between.ts` (worker), `src/app/sync.ts` (screen side), `src/app/link.ts`. Calls: `src/app/calls.ts`, `src/app/push.ts`. Updates: `src/app/update.ts`, `src/sw.ts`. Self-check: `src/app/care.ts`, `src/ui/care.ts`, `src/ui/screens/Care.tsx`
+- The lock of the page online: `scripts/lab.ts`, `LAB.json`. History of the scores: `SIM_HISTORY.json`. Three days played again on 24 December: 7 faults fixed (D170-D172)
 - The server's own database code runs in the tests (`tests/server/local.ts`, PGlite). The 16 disasters are listed in `tests/unit/disasters.test.ts`. `NERVOUS=1` doubles every tap of the screen tests
 - **The real sync server is full** (5 spaces of 5, made by my own tests, D160). The owner pastes `supabase/cleanup-2026-12-24.sql` once in the project olympus; then `npm run test:real` and the two-device test on the real server
 
@@ -34,13 +34,12 @@
 2. End of step 7: whole test set, `speed`, then gate 7 on a frozen copy with new locked versions (13 and 14), then `PUBLISH = yes` and check the live page
 3. After each step: MORNING.md up to date (local only, with `review/`; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`)
 4. The owner asked on 24 December to go from one step to the next without waiting
-
 ## Known bugs / risks
 - Run long things under `caffeinate -is` on the charger (`-i` alone is ignored once the Mac has slept)
 - The right subject has its own check on GitHub, "Right subject", after each night (D146). It can be red: the true level is under the floor. Never soften it
 - Fair grade 0.80 to 0.81 for a target of 0.80: almost no room to lose any
 - Tricky words: about 1 hard trap sentence in 20 can still fool Zeus. So a bad habit is shown with "not me" before it counts (D34)
-- "then my phone for an hour" is not understood: shown as unknown words. Supabase pause: should be prevented by the night job; confirm after 29 December 2026
+- "then my phone for an hour" is shown as unknown words. Supabase pause: should be prevented by the night job; confirm after 29 December 2026
 - Mac browser storage is shared with the owner's other app: see D09
 
 ## How to run

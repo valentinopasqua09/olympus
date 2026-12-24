@@ -27,6 +27,11 @@ describe('every screen', () => {
     app.form([change('exam', 'm', { subject: 'maths', title: 'Test', day: '2026-11-20', start: 600 }) as Change], a); expect(show(app, 'home', a).word.button).not.toBe('Add');
     app.form([change('profile', 'me', { bed: 1350 }) as Change], a); expect(show(app, 'home', a).bedWhy).toBe('');
   });
+  it('the first week: "not told" counts from the first evening, not from the Monday before', () => {
+    const app = new Olympus(), a = (d: number, m: number) => at(addDays('2026-11-12', d), m); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change], a(0, 1120)); // a Thursday
+    app.tell('2026-11-12', 'maths 5pm to 6pm, gym 6:30 to 7:30pm', a(0, 1350)); app.tell('2026-11-14', 'physics 2pm to 3pm', a(2, 1350));
+    expect(show(app, 'week', a(3, 600)).missing).toBe(1); // only the Friday
+  });
   it('Money names as best what its own list puts first', () => {
     const { app, today } = demo('founder', 60), v = show(app.app, 'money', at(today, 480)), best = /works best for you: (.+) \(/.exec(v.head.report.advice)?.[1];
     expect(v.works.length).toBeGreaterThan(0); expect(v.works.every((w) => w.tried >= 2)).toBe(true); if (best) expect(best).toBe(v.works[0]!.action);

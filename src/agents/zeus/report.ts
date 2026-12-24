@@ -49,9 +49,9 @@ function areaMinutes(world: World, from: Day, until: Day): Record<Agent, number>
 }
 export function weekReport(world: World, until: Day, seed: string): WeekReport {
   const from = addDays(until, -6), days = Array.from({ length: 7 }, (_, i) => addDays(from, i)), at = until === world.today ? world : new World(world.state, world.now, world.tz, addDays(until, 1));
-  const grades = days.map((d) => gradeDay(world, d).grade?.shown ?? null), real = grades.filter((g) => g !== null), missing = days.filter((d) => !world.day(d)?.told).length, minutes = areaMinutes(world, from, until), before = areaMinutes(world, addDays(from, -7), addDays(from, -1));
+  const grades = days.map((d) => gradeDay(world, d).grade?.shown ?? null), real = grades.filter((g) => g !== null), begun = world.days.find((d) => d.told)?.day ?? from, silent = days.filter((d) => !world.day(d)?.told), /* The days before I started are not days I forgot. */ missing = silent.filter((d) => d >= begun).length, minutes = areaMinutes(world, from, until), before = areaMinutes(world, addDays(from, -7), addDays(from, -1));
   const verdicts = Object.fromEntries(AGENTS.map((a) => [a, MINDS[a].assess(at, { from, until }, seed)])) as Record<Agent, AgentReport>, average = real.length ? mean(real) : null;
-  const earlier = Array.from({ length: 7 }, (_, i) => gradeDay(world, addDays(from, -7 + i)).grade?.shown ?? null).filter((g) => g !== null), changed: string[] = [], daysBefore = told(world, addDays(from, -7), addDays(from, -1)).length, daysNow = 7 - missing;
+  const earlier = Array.from({ length: 7 }, (_, i) => gradeDay(world, addDays(from, -7 + i)).grade?.shown ?? null).filter((g) => g !== null), changed: string[] = [], daysBefore = told(world, addDays(from, -7), addDays(from, -1)).length, daysNow = 7 - silent.length;
   if (average !== null && earlier.length >= 3 && Math.abs(average - mean(earlier)) >= 0.5) changed.push(`Grade: ${mean(earlier).toFixed(1)} to ${average.toFixed(1)}.`);
   // Compared per told day, so a missing day never looks like laziness.
   if (daysBefore >= 3 && daysNow >= 3) for (const a of AGENTS) { const x = before[a] / daysBefore, y = minutes[a] / daysNow; if (Math.abs(y - x) >= 12 && Math.abs(y - x) >= 0.25 * Math.max(x, y)) changed.push(`${AGENT_NAME[a]}: ${duration(x)} to ${duration(y)} a day.`); }

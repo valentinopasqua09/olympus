@@ -112,6 +112,11 @@ const same = (a: { activity: string; subject: Subject | null; sport: string | nu
   a.activity === b.activity && (a.subject === b.subject || !a.subject || !b.subject) && (a.sport === b.sport || !a.sport || !b.sport) && (!a.business || !b.business || a.business === b.business);
 /** One says when, the other how long. */
 const complete = (a: Time, b: Time) => (a.from !== undefined && !a.to && a.minutes === undefined && b.minutes !== undefined && !b.from) || (b.from !== undefined && !b.to && b.minutes === undefined && a.minutes !== undefined && !a.from);
+/** "Sold 2 lessons for 50 euros", "vendu 4 mugs 48€": where the sale begins, at most a few words before `i`, in the same sentence. */
+function soldAt(reading: Reading, i: number): number | null {
+  for (let k = i - 1; k >= Math.max(0, i - 8); k--) { const { w } = reading.tokens[k]!; if (/^(sold|vendu|vendue|vendus|vendues)$/.test(w)) return /^(not|t|never|pas|jamais|rien)$/.test(reading.tokens[k - 1]?.w ?? '') ? null : k; if (/^([.;!?]|then|puis|after|before|apres|avant|and|et)$/.test(w)) return null; }
+  return null;
+}
 const real = (g: Group) => !g.neg && !g.intent && !g.almost && !g.skip && !g.other && !g.avoided && !g.future && g.day === 'today' && !g.dropped;
 
 function moodOf(g: Group, reading: Reading): number | null {
@@ -133,6 +138,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
   let items: Item[] = [];
   const doubts: { habit: string; quote: string }[] = [];
   let alcohol = false, drinks = 0;
+  const goods: { text: number; from: number; to: number }[] = [];
 
   texts.forEach(({ text, writtenAt, late }, n) => {
     const reading = read(text, context, late), quote = (a: number, b: number) => text.slice(a, b).trim();
@@ -153,7 +159,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         if (!real(g)) return;
         const near = reading.groups[k - 1], b = g.senses.find((x) => x.k === 'business'), nearBusiness = near?.senses.find((x) => x.k === 'business');
         const business = b?.k === 'business' ? b.id : nearBusiness?.k === 'business' && near!.j >= g.i - 4 ? nearBusiness.id : null;
-        const type = has('invest') ? 'investment' as const : has('spend') ? 'cost' as const : has('earn', 'got') || g.senses.some((x) => x.k === 'part' && x.part === 'selling') ? 'revenue' as const : reading.tokens[g.i - 1]?.w === 'sent' ? 'cost' as const : null;
+        const type = has('invest') ? 'investment' as const : has('spend') ? 'cost' as const : has('earn', 'got') || g.senses.some((x) => x.k === 'part' && x.part === 'selling') ? 'revenue' as const : reading.tokens[g.i - 1]?.w === 'sent' ? 'cost' as const : soldAt(reading, g.i) !== null ? 'revenue' as const : null;
+        // "Sold 2 lessons, 50€": what I sold is not something I did.
+        const from = type === 'revenue' ? soldAt(reading, g.i) : null; if (from !== null) { goods.push({ text: n, from: reading.tokens[from]!.from, to: g.to }); while (items.at(-1)?.text === n && items.at(-1)!.group.i > from && !items.at(-1)!.times.length && items.at(-1)!.activity !== 'business') items.pop(); }
         if (type) for (const m of money) out.money.push({ type, cents: m.cents, business }); else out.unknown.push({ quote: quote(g.from, g.to), span });
         return;
       }
@@ -197,6 +205,11 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (has('alcohol', 'glass', 'drank', 'drunk')) {
         const free = g.words.some((x) => /sans alcool|no alcohol|without alcohol|zero alcohol|alcohol free|non alcoholic|virgin/.test(x));
         if (has('soft') && !has('alcohol') && has('company') && real(g)) { items.push({ ...start, activity: 'social', title: 'friends' }); return; }
+        // "Pizza + 2 beers with friends, 8 to 11": an evening with friends. The pizza is part of it.
+        if (!has('drunk') && has('company', 'people') && g.times.length && !free && real(g)) {
+          const meal = items.at(-1); if (meal?.activity === 'meal' && meal.text === n && !meal.times.length && g.i - meal.group.j <= 2) items.pop();
+          const evening = items.at(-1); if (evening?.activity === 'social' && evening.text === n && !evening.times.length && g.i - evening.group.j <= 4) evening.times = g.times; else items.push({ ...start, activity: 'social', title: 'friends' }); if (!has('alcohol', 'drank') && !has('consume') && g.count === 0) { doubt('alcohol', g); return; }
+        }
         if (free || (has('soft') && !has('alcohol')) || (!has('alcohol', 'drunk', 'drank') && !has('consume') && g.count === 0)) return;
         if (g.neg || g.intent || g.almost || g.skip || g.avoided || g.future || g.day !== 'today' || g.about) return;
         const other = reading.tokens.slice(Math.max(0, g.i - 6), g.i).some((t) => /^(m|me|moi)$/.test(t.w));
@@ -220,6 +233,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (item.activity === 'social' && g.senses.some((x) => x.k === 'act' && x.id === 'social:visit')) { if (reading.tokens.slice(Math.max(0, g.i - 5), g.j + 5).some((x) => /^(aunt|uncle|cousins?|grandma|grandpa|grandparents|parents|brother|sister|nephew|niece|mum|mom|dad|family|tante|oncle|cousines?|mamie|papi|papy|frere|soeur|famille|neveu|mere|pere|maman|papa)$/.test(x.w))) { item.activity = 'family'; item.title = 'family'; } }
       // "worked on logo design from 10 to 12, sent 20 emails"
       if (item.activity === 'chores' && item.title === 'paperwork' && !item.times.length && items.at(-1)?.activity === 'business' && items.at(-1)!.text === n && g.i - items.at(-1)!.group.j <= 12 && g.words.some((x) => /mail/.test(x))) { if (real(g)) { const b = items.at(-1)!; b.part ??= 'clients'; b.action ||= 'emails'; } return; }
+      // "Sold 2 lessons" (vendu 2 cours): something I sold, not a class.
+      if (!item.times.length && item.activity === 'class' && soldAt(reading, g.i) !== null) return;
       const wish = { activity: item.activity as Activity, subject: item.subject, sport: item.sport };
       if (g.day === 'tomorrow' || (g.future && !g.intent)) { if (!g.neg && !item.what && !item.slip) out.tomorrow.push(wish); return; }
       if (!real(g)) {
@@ -265,7 +280,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (ranges.length > 1) { item.times = [ranges[0]!]; for (const r of ranges.slice(1)) items.push({ ...item, times: [r] }); }
     });
     for (const x of reading.lonelyTimes) if (x.minutes !== undefined || (x.from && x.to)) { let b = x.j; while (b < reading.tokens.length && b < x.j + 4 && reading.tokens[b]!.kind === 'word' && !reading.groups.some((g) => b >= g.i && b < g.j)) b++; const from = reading.tokens[x.i]!.from, to = reading.tokens[b - 1]!.to; if (!reading.leftovers.some(([p, q]) => p < b && q > x.i)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
-    for (const [a, b] of reading.leftovers) { const from = reading.tokens[a]!.from, to = reading.tokens[b - 1]!.to; if (!items.some((x) => x.what && x.text === n && x.group.from <= from && x.group.to >= to)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
+    for (const [a, b] of reading.leftovers) { const from = reading.tokens[a]!.from, to = reading.tokens[b - 1]!.to; if (!items.some((x) => x.what && x.text === n && x.group.from <= from && x.group.to >= to) && !goods.some((x) => x.text === n && x.from <= from && x.to >= to)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
   });
 
   // "wanted to revise physics but scrolled, so only did 20 min of physics": done after all.

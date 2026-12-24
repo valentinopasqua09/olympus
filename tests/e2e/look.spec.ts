@@ -33,6 +33,16 @@ test('very large letters on a phone, a page made twice as big on a Mac: nothing 
   for (const p of PLACES) { await visit(page, `#/${p}`); await page.waitForTimeout(200); await calm(page); faults.push(...(await audit(page, `#/${p}`, { finger: 24 })).filter((f) => /sideways|cut/.test(f))); }
   expect(faults.join('\n')).toBe('');
 });
+// Found by playing three days: a dream with a long name made the grade screen wider than the phone.
+test('very long names everywhere: no screen goes sideways', async ({ page }) => {
+  test.setTimeout(120_000); const faults = watch(page); await open(page, 'founder', '21:30'); let long = 0;
+  for (const p of PLACES) {
+    await visit(page, `#/${p}`); await page.waitForTimeout(200); await calm(page);
+    long += await page.evaluate(() => { const l = [...document.querySelectorAll('main b, main .cut, main li > span, main q')].filter((e) => !e.children.length && !e.closest('.num') && /[a-z]{3}/i.test(e.textContent ?? '')); for (const e of l) e.textContent = 'See the northern lights with my brother and my cousins: find out what it really costs this winter'; return l.length; });
+    faults.push(...(await audit(page, `#/${p}`, { finger: 24 })).filter((f) => /sideways/.test(f)));
+  }
+  expect(long).toBeGreaterThan(60); expect(faults.join('\n')).toBe('');
+});
 test('the inspector itself: it sees faults planted on purpose', async ({ page }) => {
   await open(page, 'nobody'); expect(await audit(page, 'before', { finger: 24 })).toEqual([]);
   await page.evaluate(() => { document.querySelector('main')!.insertAdjacentHTML('beforeend', '<div class="card" style="background:#fff"><p style="color:#a9a9b5">too pale</p><button style="width:14px;height:14px"></button><p style="width:80px;overflow:hidden;white-space:nowrap">a long line that does not fit</p><div style="width:3000px">wide</div></div>'); });

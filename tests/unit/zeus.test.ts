@@ -209,6 +209,15 @@ describe('words', () => {
       expect(dayReport(w, ago(1), null).result.grade === null).toBe(holes.includes(1));
     }
   });
+  it('the first week: the days before I started are not days I forgot', () => {
+    const w = new Desk().usual(3).world(), week = weekReport(w, ago(1), 's'); expect(week.grades.length).toBe(7); expect(week.missing).toBe(0); expect(week.lines.join(' ')).not.toMatch(/not told/);
+    const d = new Desk().usual(5); d.put('dayFacts', ago(2), { told: false }); expect(weekReport(d.world(), ago(1), 's').missing).toBe(1);
+  });
+  it('in bed at 1:00: the morning after is for sleeping, and nothing is planned before I had my hours', () => {
+    const first = (bed: number | null) => { const d = student().told(ago(1), { bed }); const w = d.world(300); return Math.min(...planDay(w, TODAY, 's').fields.blocks.map((b) => b.start)); };
+    for (const bed of [1500, 1560, 1620]) expect(first(bed)).toBeGreaterThanOrEqual(Math.min(720, bed - 1440 + 480) + 30);
+    expect(first(1380)).toBe(first(null)); // in time: nothing changes
+  });
   it('distress: no grade, no order, a number to call', () => { const d = student().told(TODAY, { distress: true }), r = dayReport(d.world(), TODAY, null); expect(r.result.grade).toBeNull(); expect(r.calm).toBe(CALM); expect(CALM.join(' ')).toMatch(/3114/); expect(r.win + r.problem + r.order).toBe(''); });
 });
 

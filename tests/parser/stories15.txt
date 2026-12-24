@@ -1,0 +1,31 @@
+# Written on 24 December, before looking at the rules: evenings out, small sales, calls. Found by playing the app like a student (first score 9/29).
+# Aligned afterwards: "drinks" alone becomes a question about alcohol, helping a kid stays "chores", and giving a lesson "class", unless it is one of my businesses.
+Pizza + 2 beers with friends 8pm to 11 => social 20:00-23:00; !alcohol; drinks 2
+beers with friends 8pm to 11 => social 20:00-23:00; !alcohol
+pizza and beers with friends from 8pm to 11pm => social 20:00-23:00; !alcohol
+drinks with friends from 9 to 11pm => social 21:00-23:00
+had 3 beers with the guys from 8 to 10pm => social 20:00-22:00; !alcohol; drinks 3
+bieres avec des potes de 20h a 23h => social 20:00-23:00; !alcohol
+un verre avec des amis de 19h a 21h => social 19:00-21:00; !alcohol; drinks 1
+apero avec mes potes 19h-21h => social 19:00-21:00; !alcohol
+no beer tonight, just pizza with friends 8pm to 10pm => social 20:00-22:00
+didn't drink, stayed with friends 8 to 11pm => social 20:00-23:00
+sold 2 tutoring sessions 50€ => +50.00
+sold 2 lessons for 50 euros => +50.00
+vendu 2 cours 50€ => +50.00
+sold 3 stickers 15€ => +15.00
+sold my old bike for 80 euros => +80.00
+vendu 4 mugs pour 48€ => +48.00
+gave a tutoring lesson 1h, got 20€ => class 60m; +20.00
+tutored a kid in maths from 5 to 6pm => chores 17:00-18:00
+bought stickers for 12€ => -12.00
+paid 9€ for hosting => -9.00
+called mum => family
+called my mum for 20 min => family 20m
+called dad 10 min => family 10m
+phone call with my parents 30 min => family 30m
+appele maman 20 min => family 20m
+appele papa => family
+eu ma mere au telephone 15 min => family 15m
+mum called me at 7pm for half an hour => family 19:00-19:30
+called the dentist => chores

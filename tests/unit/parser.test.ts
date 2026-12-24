@@ -13,7 +13,7 @@ import { lessonCounts, lessonFrom, understand } from '../../src/parser/understan
 import { CONTEXT, got, parseCases } from '../parser/brief.ts';
 
 const load = (name: string) => parseCases(readFileSync(`tests/parser/${name}.txt`, 'utf8'));
-const FILES = ['sentences', 'stories', ...Array.from({ length: 13 }, (_, i) => `stories${i + 2}`), 'several', 'frozen'];
+const FILES = ['sentences', 'stories', ...Array.from({ length: 14 }, (_, i) => `stories${i + 2}`), 'several', 'frozen'];
 const tell = (text: string, context: ReadingContext = CONTEXT, writtenAt = 1980): Understood => understand([{ text, writtenAt }], context);
 const asksSlip = (u: Understood) => u.questions.some((q) => q.ask === 'slip');
 
