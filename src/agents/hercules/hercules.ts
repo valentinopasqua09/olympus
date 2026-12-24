@@ -39,6 +39,11 @@ export function options(world: World): Option[] {
 }
 /** The same gym session as yesterday, even a short one: another one is better. */
 const repeated = (o: Option, world: World): boolean => o.session !== null && bodyOf(world).sessions.some((s) => s.sport === o.sport && s.block.details.session === o.session && s.day >= addDays(world.today, -1) && s.day <= world.today);
+/** Yesterday is not told yet, but Zeus asked for a session: I probably did it. Not the same one again, and no heavy legs after heavy legs. */
+const asked = (o: Option, world: World): boolean => {
+  const day = addDays(world.today, -1); if (o.session === null || world.day(day)?.told) return false;
+  return (world.plans.get(day)?.blocks ?? []).some((b) => b.activity === 'sport' && !b.rest && (b.sport === 'gym' || b.sport === 'dumbbells') && (b.action === o.session || ((SESSIONS[b.action]?.thighs ?? 0) >= 0.6 && (o.muscles.thighs ?? 0) >= 0.6)));
+};
 /** Hard work on these muscles yesterday or today: they rest. */
 const tooSoon = (o: Option, fresh: Map12): boolean => MUSCLES.some((m) => (o.muscles[m] ?? 0) >= 0.6 && fresh[m] < 0.55);
 
@@ -50,7 +55,7 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
   const tagsOf = (o: Option) => ['sport', o.sport, ...MUSCLES.filter((m) => (o.muscles[m] ?? 0) >= 0.3).map((m) => `muscle:${m}`), ...(o.effort * o.usual >= 300 ? ['hard'] : [])];
   // This week should not explode compared with a usual one.
   const room = Math.max(120, 1.35 * body.usualWeek - body.weekLoad), rested = (body.lastHard >= 2 || body.readiness >= 55) && body.days6 < 5, often = clamp((body.count7 - HERCULES.sessions + 1) / 3);
-  for (const o of options(world).filter((x) => !tooSoon(x, body.fresh) && !repeated(x, world)).slice(0, 4)) {
+  for (const o of options(world).filter((x) => !tooSoon(x, body.fresh) && !repeated(x, world) && !asked(x, world)).slice(0, 4)) {
     const most = clamp(room / o.effort, 0, Math.max(o.usual * 1.25, SPORTS[o.sport]!.minutes * 0.8)), ideal = Math.round(Math.min(o.usual * (body.readiness >= 60 ? HERCULES.more : body.readiness >= 45 ? 1 : 0.75), most) / 5) * 5;
     if (ideal < 20 || !rested) continue;
     // Much shorter than my usual session is not worth getting changed for.

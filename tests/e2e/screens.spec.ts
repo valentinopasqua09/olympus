@@ -19,6 +19,10 @@ test('a new person: one minute, then the first plan', async ({ page }) => {
   /* Nothing lies over the very first plan, not even a word of welcome. */ await expect(page.getByRole('heading', { name: 'Good morning' })).toBeVisible(); await expect(page.locator('.toast')).toHaveCount(0); await expect(page.locator('.next')).toBeVisible();
   await visit(page, '#/settings/me'); await expect(page.getByLabel('I get up at')).toHaveValue('07:30'); await expect(page.getByLabel('Birth date')).toHaveValue('2006-03-14');
 });
+test('a new person in the middle of the night: no work, and no word about a plan that is not there', async ({ page }) => {
+  await open(page, 'nobody', '01:40'); await button(main(page), 'Start').click(); await page.getByLabel('Birth date').fill('2006-03-14'); await button(main(page), 'Start').click();
+  await expect(main(page)).toContainText('Time to sleep'); await expect(main(page)).toContainText('when you wake up'); await expect(main(page)).not.toContainText('Your first plan is ready'); await expect(main(page)).not.toContainText('Free day'); await expect(page.locator('.next')).toHaveCount(0);
+});
 
 test.describe('home', () => {
   test('in one second: the grade, the next action, what is new', async ({ page }, info) => {

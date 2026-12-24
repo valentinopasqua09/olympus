@@ -18,6 +18,7 @@ export interface HomeView {
   day: Day; date: string; minute: number; hello: string; ready: boolean;
   grade: { value: number; label: string; /** Where each point went. */ to: string } | null; face: Face; done: number; asked: number;
   next: { line: Quest; index: number; when: string; now: boolean } | null; quests: Quest[]; /** Once today is graded, only tomorrow is interesting. */ after: { day: Day; lines: Line[]; bed: number | null } | null; bed: number | null; bedWhy: string; changed: string; light: boolean; told: boolean; sealed: boolean;
+  /** The last hour before bed, or later: no more work today. */ night: boolean;
   /** One word from Zeus: what is new, or what matters now. */ word: { text: string; to: string | null; button: string }; unread: number; questions: number;
   agents: { agent: Agent; rank: Rank; face: Face; busy: boolean }[]; zeus: Rank; streak: { days: number; today: boolean; best: number };
   /** The grades of the last 7 days, today included. Empty before the first one. */ week: GradeBar[];
@@ -35,7 +36,7 @@ export function homeView(app: Olympus, at: At): HomeView {
   const word = ((): HomeView['word'] => {
     if (d.calm) return { text: d.calm[0]!, to: '#/tell', button: 'Read' };
     if (!ready) return { text: 'I am Zeus. Tell me who you are, and I will organise your days.', to: '#/settings', button: 'Start' };
-    if (!world.days.some((x) => x.told) && !world.all('concept').length && !world.all('exam').length) return { text: 'Your first plan is ready. Add your exams and lessons: it gets much better.', to: '#/job', button: 'Add' };
+    if (!world.days.some((x) => x.told) && !world.all('concept').length && !world.all('exam').length) return { text: quests.length ? 'Your first plan is ready. Add your exams and lessons: it gets much better.' : closing ? 'Your first plan will be ready when you wake up. Add your exams and lessons: it gets much better.' : 'Add your exams and lessons: your plan gets much better.', to: '#/job', button: 'Add' };
     if (d.told && !d.sealed) return { text: waiting ? `${plural(waiting, 'quick question')}, then your grade is final.` : 'I read your day. Is it right?', to: '#/tell', button: 'Look' };
     if (d.told && d.report) return { text: d.report.order, to: '#/tell', button: 'My day' };
     if (missing) return { text: 'Yesterday is not told yet. One minute is enough.', to: `#/tell/${eve}`, button: 'Tell' };
@@ -52,7 +53,7 @@ export function homeView(app: Olympus, at: At): HomeView {
   return {
     day, date: longDate(day), minute, hello: minute < 720 ? 'Good morning' : minute < 1080 ? 'Good afternoon' : 'Good evening', ready, grade, face, done: real.filter((q) => q.done >= 0.95).length, asked: real.length,
     next: next && !d.told ? { ...next, now: Boolean(now), when: now ? `Now, until ${clock(next.line.end)}` : late ? `Was at ${clock(next.line.start)}` : next.line.start - minute < 60 ? `In ${duration(Math.max(5, Math.round((next.line.start - minute) / 5) * 5))}` : `At ${clock(next.line.start)}` } : null,
-    quests, after: d.sealed && d.told && !d.calm && d.tomorrow?.lines.length ? d.tomorrow : null, bed: d.bed, bedWhy: d.bedWhy, changed: d.plan?.changed ?? '', light: d.plan?.light ?? false, told: d.told, sealed: d.sealed, word, unread: notices.length, questions: waiting,
+    quests, after: d.sealed && d.told && !d.calm && d.tomorrow?.lines.length ? d.tomorrow : null, bed: d.bed, bedWhy: d.bedWhy, changed: d.plan?.changed ?? '', light: d.plan?.light ?? false, told: d.told, sealed: d.sealed, night: closing, word, unread: notices.length, questions: waiting,
     agents: AGENTS.map((agent) => { const mine = real.filter((q) => q.tone === agent), good = mine.length > 0 && mine.every((q) => q.done >= 0.95); return { agent, rank: rankFor(world, agent), face: good ? 'proud' : d.told && mine.length > 0 && mine.every((q) => q.done < 0.2) ? 'worried' : 'calm', busy: mine.some((q) => q.done < 0.95) }; }),
     zeus: rankFor(world, 'zeus'), streak: streak(world), week: week.some((b) => b.grade !== null) ? week : [],
   };

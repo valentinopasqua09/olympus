@@ -57,6 +57,12 @@ describe('what Hercules never does', () => {
     const d = new Desk().usual(20); d.told(ago(1)).block(ago(1), 'sport', 1000, { sport: 'gym', minutes: 25, details: { session: 'full body' } }); const w = d.world();
     expect(options(w).some((o) => o.session === 'full body')).toBe(true); for (const p of hercules.propose(w, [], 's')) expect(p.id).not.toBe('hercules/gym/full body');
   });
+  it('yesterday is not told yet: the session Zeus asked for is not asked again', () => {
+    const line = (action: string) => ({ start: 1000, end: 1060, agent: 'hercules' as const, title: `Gym, ${action}`, activity: 'sport' as const, subject: null, sport: 'gym', business: null, part: null, action, concepts: [], weight: 30, rest: false });
+    const life = (action: string | null, told = false) => { const d = new Desk().me().put('mySport', 'gym', { sport: 'gym' }); for (let i = 20; i >= 2; i--) d.told(ago(i)); if (action) d.put('plan', ago(1), { day: ago(1), madeAt: 0, blocks: [line(action)], advice: [], conditions: [] }); if (told) d.told(ago(1)); return hercules.propose(d.world(), [], 's').map((p) => p.what.action); };
+    expect(life(null)).toContain('full body'); expect(life('full body')).not.toContain('full body'); expect(life('full body')).not.toContain('legs'); expect(life('push')).not.toContain('push'); expect(life('push')).toContain('legs');
+    expect(life('full body', true), 'told, and not done: it can be asked again').toContain('full body');
+  });
   it('pain: that place rests, and a doctor is named', () => {
     const d = new Desk().usual(30); d.told(ago(1), { pains: ['knee'] }); const w = d.world(), c = conditionsFor(w);
     expect(c.some((x) => x.kind === 'forbidTag' && x.params.tag === 'muscle:thighs')).toBe(true); expect(c.find((x) => x.code === 'pain')!.why).toMatch(/doctor/i);

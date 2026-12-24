@@ -158,6 +158,8 @@ const BUGS: Bug[] = [
   ['one number in the verdict, another in the list', 'src/agents/hercules/hercules.ts', 'for (const d of world.last(7)) for (const [h, k]', 'for (const d of world.last(14)) for (const [h, k]', BODY],
   ['a wrong tap can never be repaired', OLY, 'if (found.answered !== undefined) this.#unanswer', 'if (false) this.#unanswer', ENGINE],
   ['numbers typed at 23:00 count the cards twice', 'src/ui/told.ts', "l.subject === x.subject", "l.subject !== x.subject", SCREENS],
+  ['the same gym session two days in a row, because yesterday is not told', 'src/agents/hercules/hercules.ts', ' && !asked(x, world)', '', 'tests/unit/hercules.test.ts'],
+  ['heavy legs after a full body nobody confirmed', 'src/agents/hercules/hercules.ts', '(o.muscles.thighs ?? 0) >= 0.6)', '(o.muscles.thighs ?? 0) >= 8)', 'tests/unit/hercules.test.ts'],
   ['a run in the morning and the gym in the evening', 'src/app/replan.ts', "k === 'sport' && later > 0 ? asked : ", '', ENGINE],
   ['noon adds a second full day of work', 'src/app/replan.ts', '(work(b) && load() > room + OVER) || ', '', ENGINE],
   ['a task falls on me at 22:20', OLY, ' || world.minute > world.me.bed - DUSK', '', ENGINE],

@@ -22,6 +22,9 @@ jobs:
       - run: npm run build
       - run: |
           sudo safaridriver --enable
+          # A plan depends on the hour. The phone lives where it is about ten in the morning, so the test says the same thing day and night.
+          OFFSET=$(( (34 - 10#$(date -u +%H)) % 24 )); [ $OFFSET -gt 12 ] && OFFSET=$((OFFSET - 24)); ZONE=$([ $OFFSET -ge 0 ] && echo "Etc/GMT-$OFFSET" || echo "Etc/GMT+${OFFSET#-}")
+          sudo ln -sf "/var/db/timezone/zoneinfo/$ZONE" /etc/localtime; date
           ID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const k=Object.keys(d).filter(x=>x.includes("iOS")&&d[x].some(y=>y.name.startsWith("iPhone"))).sort((a,b)=>a.localeCompare(b,"en",{numeric:true})).pop();console.log(d[k].find(y=>y.name.startsWith("iPhone")).udid)')
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           echo "IOS_UDID=$ID" >> "$GITHUB_ENV"

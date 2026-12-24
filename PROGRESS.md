@@ -18,15 +18,15 @@
 - Ceiling of a perfect agent: about 73% with what I tell, 84% with every minute and chapter told, about 95% with the true weight and hours too (D77)
 - A perfect choice would add only +0.09 exam point (-0.02 to 0.19), D78. No new question kept: none helped (D71)
 
-## Step 5, running (D83-D138)
-- Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac. Three full days played by hand: every "no" fixed (D104-D138)
-- Tests of every screen, Mac + iPhone sizes, light + dark: 126 (`look`, `screens`, `shell`, `still`). Three years of data: opens in 0.84 s, tap 64 ms, plan 37 ms (`speed`)
+## Step 5, running (D83-D140)
+- Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac. Three full days played by hand: every "no" fixed (D104-D140)
+- Tests of every screen, Mac + iPhone sizes, light + dark: 128 (`look`, `screens`, `shell`, `still`). Three years of data: opens in 0.84 s, tap 64 ms, plan 37 ms (`speed`)
 - Real-app lane (`tests/e2e/real.spec.ts`): the student opens the app every morning and tells every evening: the same lines, plans and grades as in SimLab (D127, D131)
 - Same 48 training lives on older code: c93e0f0 gives a right subject of 61.9%, 6ed1d0f 60.6%: only luck between them
 - Publishing is paused (`vars.PUBLISH`), because the old test page is still online: turn it on in step 7
 
 ## Exact next action
-1. Gate 5 is closed. On d7a54aa: 48 training lives with 0 absurd in 1.91 M checks, 0 orders broken, gain 0.383 / 0.244 / 0.218, right subject 60.5% (± 2.8), 147/147 planted bugs. Running: a rehearsal of the gate on 60 training lives of a year (`.cache/rehearsal.txt`): the right subject must reach 66% with its margin. If it does: raise the versions to 7 and 8 in `simlab/seeds.ts` and run the gate. Also read GitHub (1e9e485) and real Safari (runs 51484182721 Intel, 51484187458 Apple): the script now prints pictures a second
+1. Gate 5 is closed, but near. GitHub's tests are green since 1e9e485. First rehearsal (training seeds 1-5, a year, on d7a54aa): right subject 63.7% (± 2.4), so 66.1% with its margin; 1 absurd plan (same gym session twice, fixed, D139). Now: a second rehearsal on training seeds 6-10 (`.cache/rehearsal2.txt`), then real Safari (time zone fixed, D140), then raise the versions to 7 and 8 in `simlab/seeds.ts` and run the gate
 2. Update REQUIREMENTS.md and SIM_REPORT.md, push, tell the owner. Step 6 only on their "go"
 
 ## Known bugs / risks
