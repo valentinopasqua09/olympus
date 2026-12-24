@@ -16,7 +16,7 @@ const button = (from: Page | Locator, name: string | RegExp) => from.getByRole('
 test.describe('home', () => {
   test('in one second: the grade, the next action, what is new', async ({ page }, info) => {
     if (info.project.name === 'iphone') await page.setViewportSize({ width: 393, height: 852 }); await open(page, 'student', '16:40');
-    await inSight(page, page.locator('.zg .g')); await expect(page.locator('.zg .g')).toContainText(/^\d+(\.\d)?yesterday$/); await inSight(page, page.locator('.next')); await expect(page.locator('.next .when')).not.toBeEmpty(); await inSight(page, page.locator('.word').first()); await expect(page.locator('.red')).toBeVisible();
+    await inSight(page, page.locator('.zg .g')); await expect(page.locator('.zg .g')).toContainText(/^\d+(\.\d)?yesterday$/); await inSight(page, page.locator('.next')); await expect(page.locator('.next .when')).not.toBeEmpty(); await inSight(page, page.locator('.word').first()); await expect(page.getByRole('link', { name: /^Inbox/ }).locator('.red')).toBeVisible();
     for (const who of ['Money', 'Job', 'Hercules', 'Life']) await inSight(page, page.locator('.hero').getByRole('link', { name: who }));
   });
   test('one tap finishes a quest, and one tap takes it back', async ({ page }) => {
@@ -124,7 +124,7 @@ test('reports: mostly drawings, read in 30 seconds', async ({ page }) => {
 });
 
 test('inbox: the red dot comes with a message and goes when it is read', async ({ page }) => {
-  await open(page, 'student', '08:40'); await expect(page.locator('.red')).toBeVisible(); await visit(page, '#/inbox'); await expect(page.locator('.notice.new').first()).toBeVisible(); await expect(page.locator('.red')).toHaveCount(0, { timeout: 8000 }); await page.reload(); await expect(page.locator('.notice').first()).toBeVisible(); await expect(page.locator('.red')).toHaveCount(0); await expect(page.locator('.notice.new')).toHaveCount(0);
+  await open(page, 'student', '08:40'); await expect(page.getByRole('link', { name: /^Inbox/ }).locator('.red')).toBeVisible(); await visit(page, '#/inbox'); await expect(page.locator('.notice.new').first()).toBeVisible(); await expect(page.getByRole('link', { name: /^Inbox/ }).locator('.red')).toHaveCount(0, { timeout: 8000 }); await page.reload(); await expect(page.locator('.notice').first()).toBeVisible(); await expect(page.getByRole('link', { name: /^Inbox/ }).locator('.red')).toHaveCount(0); await expect(page.locator('.notice.new')).toHaveCount(0);
 });
 
 test.describe('settings', () => {

@@ -27,7 +27,7 @@ export async function nameOf(events: readonly LogEvent[]): Promise<string> {
   h[6] = (h[6]! & 0x0f) | 0x80; h[8] = (h[8]! & 0x3f) | 0x80;
   const x = Array.from(h, (b) => b.toString(16).padStart(2, '0')).join(''); return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
 }
-interface Space { spaceId: string; dataKey: CryptoKey }
+export interface Space { spaceId: string; dataKey: CryptoKey }
 /** Takes what is new, then gives what is missing. It stops at the first refusal and can start again at any time. */
 export async function exchange(space: Space, wire: Wire, shelf: Shelf, step: (t: Trip) => void = () => {}): Promise<Trip> {
   const trip: Trip = { sent: 0, taken: 0, damaged: 0, newer: false }, mine = new Set<string>(), at = (id: string) => `${space.spaceId}/${id}`;

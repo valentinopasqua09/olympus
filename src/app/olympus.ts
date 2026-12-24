@@ -101,7 +101,7 @@ export class Olympus {
   /** I change or erase a text. What only this text said is forgotten first. */
   rewrite(day: Day, key: string, text: string, at: At): void {
     this.save([text.trim() ? change('dayText', key, { text: text.slice(0, 20_000) }) as Change : remove('dayText', key), change('dayFacts', day, { day, wake: null, bed: null, slips: {}, sick: false, distress: false, pains: [], wishes: [] }) as Change], at);
-    const told = this.world(at).day(day)?.told ?? false;
+    const told = this.#told(day);
     this.#ask(day, told, at); this.reread(day, at, told); if (told) this.#next(day, at);
   }
   /** What Zeus reads, before my corrections. */
@@ -138,7 +138,7 @@ export class Olympus {
     for (const day of days) {
       if (!row(this.state, 'dayFacts', day) && !rows(this.state, 'dayText').some((t) => t.day === day)) continue;
       const size = this.state.size; this.reread(day, at); if (this.state.size === size) continue;
-      const told = this.world(at).day(day)?.told ?? false; this.#ask(day, told, at); if (told) this.#next(day, at); else if (day === this.world(at).today) this.adapt(at);
+      const told = this.#told(day); this.#ask(day, told, at); if (told) this.#next(day, at); else if (day === this.world(at).today) this.adapt(at);
     }
   }
   /** Impossible values get their usual one back. An entry that makes no sense without it is erased, and "Undo" brings it back. */
@@ -147,8 +147,10 @@ export class Olympus {
     for (const p of problems(this.state)) { const id = `${p.kind}/${p.key}`, v = usualValue(p.kind, p.field), old = out.get(id); if (v === undefined) out.set(id, remove(p.kind, p.key)); else if (!old || !(DELETED in old.fields)) out.set(id, { kind: p.kind, key: p.key, fields: { ...old?.fields, [p.field]: v } } as Change); }
     this.save([...out.values()], at);
   }
+  /** Read from what is written, not from the calendar: when the clock of the device jumps back, a day told tomorrow is still told. */
+  #told(day: Day): boolean { return row(this.state, 'dayFacts', day)?.told ?? false; }
   /** Reads the day again and writes the facts. */
-  reread(day: Day, at: At, closes = this.world(at).day(day)?.told ?? false): void {
+  reread(day: Day, at: At, closes = this.#told(day)): void {
     const { u, anchors } = this.reading(day, at), mine = rows(this.state, 'block').filter((b) => b.day === day && !isTold(day, b.key)), out: Change[] = [];
     // The same thing tapped and told is one thing. A form knows more than the text; the text knows more than a tap.
     const near = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start <= b.end + 90 && b.start <= a.end + 90, same = (a: ReadBlock, b: Row) => thing(a) === thing(b) || (a.activity === b.activity && !a.subject && !a.sport);
@@ -239,7 +241,7 @@ export class Olympus {
     return lesson && block.words.length <= 100 ? [change('learnedWord', block.words, lesson) as Change] : [];
   }
   /** After a correction: the facts, tomorrow's plan, the points. */
-  #again(day: Day, at: At): void { const told = this.world(at).day(day)?.told ?? false; this.reread(day, at, told); if (told) this.#next(day, at); else if (day === this.world(at).today) this.adapt(at); }
+  #again(day: Day, at: At): void { const told = this.#told(day); this.reread(day, at, told); if (told) this.#next(day, at); else if (day === this.world(at).today) this.adapt(at); }
   /** What I corrected on one line of the timetable: its hours, or what it was. */
   editBlock(key: string, to: { start?: number; end?: number; right?: Right; title?: string }, at: At): void {
     const b = row(this.state, 'block', key); if (!b) return;
@@ -276,7 +278,7 @@ export class Olympus {
     if (Object.keys(health).length) out.push({ kind: 'healthDay', key: day, fields: { day, ...health } } as Change);
     if (Object.keys(fixed).length) out.push(this.#fix(day, fixed));
     this.save(out, at);
-    const d = this.world(at).day(day); if (d?.told) this.#again(day, at); else if (day === this.world(at).today) this.adapt(at);
+    if (this.#told(day)) this.#again(day, at); else if (day === this.world(at).today) this.adapt(at);
   }
   /** A quest ticked: done as planned, or half of it. A second tap takes it back. */
   tick(day: Day, index: number, share: number, at: At): void {

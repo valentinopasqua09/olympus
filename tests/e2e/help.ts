@@ -1,14 +1,21 @@
 // Opens the real app with the life of a virtual student, the way a person would: by bringing a copy back.
 import { readFileSync } from 'node:fs';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { file, type WHO } from './lives.ts';
 
 export type Life = keyof typeof WHO | 'nobody';
 /** The last day of a life: its plan exists, nothing is told yet. */
 export function lastDay(life: Life): string { if (life === 'nobody') return '2026-11-12'; const all = (JSON.parse(readFileSync(file(life), 'utf8')) as { events: { at: number }[] }).events; let at = 0; for (const e of all) at = Math.max(at, e.at); return new Date(at + 3600e3).toISOString().slice(0, 10); }
-export const watch = (page: Page): string[] => { const faults: string[] = []; page.on('pageerror', (e) => faults.push(`error: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') faults.push(`console: ${m.text()}`); }); return faults; };
+/** A finger needs a moment between two taps, a robot does not. The app takes two taps on one spot within a third of a second for one (src/ui/tap.ts), so every click of a test waits its turn. Real double taps are tested in tests/e2e/double.spec.ts. */
+const PACE = 380, last = new WeakMap<Page, number>(); let paced = false;
+function human(page: Page): void {
+  if (paced) return; paced = true; const proto = Object.getPrototypeOf(page.locator('body')) as Record<'click' | 'check', (this: Locator, options?: object) => Promise<void>>;
+  for (const act of ['click', 'check'] as const) { const real = proto[act]; proto[act] = async function (options) { const p = this.page(), wait = (last.get(p) ?? 0) + PACE - Date.now(); if (wait > 0) await new Promise((ok) => setTimeout(ok, wait)); try { await real.call(this, options); } finally { last.set(p, Date.now()); } }; }
+}
+export const watch = (page: Page): string[] => { human(page); const faults: string[] = []; page.on('pageerror', (e) => faults.push(`error: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') faults.push(`console: ${m.text()}`); }); return faults; };
 export async function calm(page: Page, wait = 0): Promise<void> { const b = page.locator('.levelup[open] .btn'); if (wait) await b.waitFor({ timeout: wait }).catch(() => undefined); for (let i = 0; i < 3 && (await b.count()); i++) { await b.click(); await page.waitForTimeout(120); } }
 export async function open(page: Page, life: Life = 'student', at = '16:40', hash = '#/', day = lastDay(life)): Promise<string> {
+  human(page);
   // The system font of a real iPhone is 17 points tall. The test browser runs on a computer, where it is 13.
   // Asked once the page is there: before, the test browser does not know yet that it is a phone (it said no, and every iPhone test ran at 13 until 24 December).
   await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { if (matchMedia('(pointer: coarse)').matches) document.documentElement.style.fontSize = '17px'; }); });
