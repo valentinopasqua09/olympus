@@ -17,8 +17,16 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit -p . && npx tsc --noEmit -p tsconfig.sw.json
       - run: npx vitest run tests/unit tests/server
+  # Tests the tests: at least 90% of the planted bugs must be caught.
+  planted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
       - run: WORKERS=3 node scripts/planted.ts
-        if: ${{ !cancelled() }}
   locked:
     needs: light
     runs-on: ubuntu-latest

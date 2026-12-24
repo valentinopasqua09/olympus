@@ -52,7 +52,7 @@ describe('the heart of the app', () => {
       const after = JSON.parse(see(core)); // points won stay won
       for (const v of [before, after]) for (const x of v) { delete x.agents; delete x.zeus; if (x.head) delete x.head.rank; } expect(after).toEqual(before);
     }), { numRuns: 150 });
-  });
+  }, 240_000 /* GitHub's machine is three to four times slower than the Mac */);
   it('gives the whole life back from its file, on a new device', async () => {
     const { core } = await start(); await core.act({ do: 'form', changes: [me] }, at(TODAY, 480)); await core.act({ do: 'open' }, at(TODAY, 481)); await core.act({ do: 'tell', day: TODAY, text: 'maths from 9 to 10, gym 14 to 15' }, at(TODAY, 1300)); const file = await core.backup(at(TODAY, 1301));
     const other = await start(); expect(await other.core.act({ do: 'restore', text: file }, at(TODAY, 1302))).toMatchObject({ damaged: 0 }); expect(see(other.core)).toBe(see(core)); expect(await other.core.act({ do: 'restore', text: file }, at(TODAY, 1303))).toMatchObject({ added: 0 });

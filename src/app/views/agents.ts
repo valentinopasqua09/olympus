@@ -17,7 +17,7 @@ import { addDays, daysBetween, weekday, type Day } from '../../core/day.ts';
 import { PARTS, type Agent, type Subject } from '../../core/model/kinds.ts';
 import { row, type Change } from '../../core/model/read.ts';
 import { SEED, type At, type Olympus } from '../olympus.ts';
-import { lastDays, rankFor, sayDay, shortDate, type Rank } from './common.ts';
+import { lastDays, monthName, rankFor, sayDay, shortDate, type Rank } from './common.ts';
 import { plannedLines, type Line } from './day.ts';
 
 const MINDS = { job, money, hercules, life };
@@ -63,7 +63,7 @@ export function jobView(app: Olympus, at: At): JobView {
 // --- Money ---
 export interface StepView { key: string; title: string; done: boolean; part: string | null; order: number }
 export interface BusinessView {
-  key: string; title: string; type: 'service' | 'product'; status: 'idea' | 'active' | 'paused' | 'stopped'; budget: number; budgetLeft: number; revenue: number; cost: number; investment: number; profit: number; roi: number | null; perHour: number | null; minutes: number; even: string | null; stop: string | null; next: string;
+  key: string; title: string; type: 'service' | 'product'; status: 'idea' | 'active' | 'paused' | 'stopped'; budget: number; budgetLeft: number; revenue: number; cost: number; investment: number; profit: number; roi: number | null; perHour: number | null; minutes: number; even: string | null; /** Not paid back yet: about when it will be, at the pace of the forecast. */ evenSoon: string | null; stop: string | null; next: string;
   parts: { part: (typeof PARTS)[number]; done: number; steps: number; minutes: number }[]; steps: StepView[]; entries: { key: string; type: 'investment' | 'cost' | 'revenue'; cents: number; day: Day; when: string; note: string }[]; work: { key: string; when: string; minutes: number; action: string; part: string }[]; forecast: { low: number; middle: number; high: number } | null; points: number;
 }
 export interface MoneyView {
@@ -74,11 +74,11 @@ export function moneyView(app: Olympus, at: At): MoneyView {
   const world = app.world(at), o = overview(world), f = (id: string | null) => { const x = forecast(world, id, SEED); return x.ready ? { forecast: { low: x.low, middle: x.middle, high: x.high }, points: x.points } : { forecast: null, points: x.points }; }, steps = (id: string | null): StepView[] => world.all('planStep').filter((s) => s.business === id).sort((a, b) => a.order - b.order || (a.key < b.key ? -1 : 1)).map((s) => ({ key: s.key, title: s.title, done: s.done, part: s.part, order: s.order }));
   const entries = world.all('moneyEntry'), whole = totals(entries), months = Array.from({ length: 6 }, (_, i) => { const [y, m] = [Number(world.today.slice(0, 4)), Number(world.today.slice(5, 7)) - 1 - (5 - i)], d = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7), mine = entries.filter((e) => e.day.startsWith(d)); return { label: d, day: `${d}-01`, in: mine.reduce((s, e) => s + (e.type === 'revenue' ? e.cents : 0), 0), out: mine.reduce((s, e) => s + (e.type === 'revenue' ? 0 : e.cents), 0) }; });
   const businesses = world.businesses.map((b): BusinessView => {
-    const a = account(world, b), best = bestAction(world, SEED, b.key), part = nextPart(world, b), step = steps(b.key).find((s) => !s.done);
+    const a = account(world, b), ahead = f(b.key), wait = a.profit < 0 && ahead.forecast && ahead.forecast.middle > 0 ? Math.ceil((-a.profit / ahead.forecast.middle) * 30) : null, best = bestAction(world, SEED, b.key), part = nextPart(world, b), step = steps(b.key).find((s) => !s.done);
     return {
-      key: b.key, title: b.title, type: b.type, status: b.status, budget: b.budget, budgetLeft: a.budgetLeft, revenue: a.revenue, cost: a.cost, investment: a.investment, profit: a.profit, roi: a.roi, perHour: a.perHour, minutes: a.minutes, even: a.even ? shortDate(a.even, world.today) : null, stop: stopSignal(world, b), next: step ? step.title : part === 'initialisation' ? 'Prepare the first version' : `Try: ${best.action}`,
-      parts: PARTS.map((p) => ({ part: p, ...a.parts[p] })), steps: steps(b.key), entries: entries.filter((e) => e.business === b.key).sort((x, y) => (x.day < y.day ? 1 : -1)).slice(0, 60).map((e) => ({ key: e.key, type: e.type, cents: e.cents, day: e.day, when: sayDay(e.day, world.today), note: e.note })),
-      work: world.days.flatMap((d) => d.blocks).filter((x) => x.activity === 'business' && x.business === b.key).slice(-30).reverse().map((x) => ({ key: x.key, when: sayDay(x.day, world.today), minutes: minutesOf(x), action: x.action || x.title, part: x.part ?? '' })), ...f(b.key),
+      key: b.key, title: b.title, type: b.type, status: b.status, budget: b.budget, budgetLeft: a.budgetLeft, revenue: a.revenue, cost: a.cost, investment: a.investment, profit: a.profit, roi: a.roi, perHour: a.perHour, minutes: a.minutes, even: a.even ? shortDate(a.even, world.today) : null, evenSoon: wait !== null && wait <= 730 ? monthName(addDays(world.today, wait)) : null, stop: stopSignal(world, b), next: step ? step.title : part === 'initialisation' ? 'Prepare the first version' : `Try: ${best.action}`,
+      parts: PARTS.map((p) => ({ part: p, ...a.parts[p] })), steps: steps(b.key), entries: entries.filter((e) => e.business === b.key).sort((x, y) => (x.day < y.day ? 1 : -1)).map((e) => ({ key: e.key, type: e.type, cents: e.cents, day: e.day, when: sayDay(e.day, world.today), note: e.note })),
+      work: world.days.flatMap((d) => d.blocks).filter((x) => x.activity === 'business' && x.business === b.key).slice(-30).reverse().map((x) => ({ key: x.key, when: sayDay(x.day, world.today), minutes: minutesOf(x), action: x.action || (x.title === b.title ? '' : x.title), part: x.part ?? '' })), ...ahead,
     };
   });
   const idle = idleCash(world), history = [...entries.map((e) => ({ day: e.day, text: `${e.type === 'revenue' ? '+' : '−'}${(e.cents / 100).toFixed(2).replace(/\.00$/, '')} €  ${e.note || (e.type === 'revenue' ? 'Sale' : e.type)}` })), ...world.all('planStep').filter((s) => s.done && s.doneOn).map((s) => ({ day: s.doneOn!, text: `Done: ${s.title}` }))].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 40).map((x) => ({ when: sayDay(x.day, world.today), text: x.text }));

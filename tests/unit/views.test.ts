@@ -41,6 +41,16 @@ describe('every screen', () => {
   it('a planned rest says its name once', () => {
     const { app, today } = demo('athlete', 45); let rests = 0; for (let i = 0; i < 40; i++) for (const l of show(app.app, 'day', at(today, 480), { day: addDays(today, -i) }).planned) { rests += Number(l.rest); if (l.sub) expect(l.sub).not.toBe(l.title); } expect(rests).toBeGreaterThan(0);
   });
+  it('a business that still loses money says about when it is paid back, never a day it cannot know', () => {
+    const start = (sale: number, weeks: number) => { const app = new Olympus(), a = at('2026-11-12', 720), put = (key: string, type: 'revenue' | 'investment', cents: number, day: string) => change('moneyEntry', key, { business: 'b', type, cents, day, note: '' }) as Change;
+      app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('business', 'b', { title: 'Stickers', type: 'product', status: 'active', budget: 90000 }) as Change, put('i', 'investment', 60000, '2026-08-20'), ...Array.from({ length: weeks }, (_, i) => put(`s${i}`, 'revenue', sale, addDays('2026-11-10', -7 * i)))], a); return show(app, 'money', a).businesses[0]!; };
+    const slow = start(3000, 11); expect(slow.profit).toBe(-27000); expect(slow.even).toBeNull(); expect(slow.evenSoon).toBe('January 2027'); expect(slow.roi).toBeCloseTo(-0.45);
+    expect(start(3000, 3).evenSoon, 'too few facts').toBeNull(); expect(start(1, 11).evenSoon, 'more than two years').toBeNull(); const won = start(9000, 11); expect(won.even).not.toBeNull(); expect(won.evenSoon).toBeNull();
+  });
+  it('every entry of a business can be reached and corrected, however old', () => {
+    const app = new Olympus(), a = at('2026-11-12', 720); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('business', 'b', { title: 'Stickers', type: 'product', status: 'active' }) as Change, ...Array.from({ length: 130 }, (_, i) => change('moneyEntry', `e${i}`, { business: 'b', type: 'revenue', cents: 100, day: addDays('2026-11-11', -i), note: '' }) as Change)], a);
+    expect(show(app, 'money', a).businesses[0]!.entries).toHaveLength(130);
+  });
   it('Money names as best what its own list puts first', () => {
     const { app, today } = demo('founder', 60), v = show(app.app, 'money', at(today, 480)), best = /works best for you: (.+) \(/.exec(v.head.report.advice)?.[1];
     expect(v.works.length).toBeGreaterThan(0); expect(v.works.every((w) => w.tried >= 2)).toBe(true); if (best) expect(best).toBe(v.works[0]!.action);

@@ -66,11 +66,13 @@ describe('telling my day', () => {
       const start = () => { const app = student(); app.tell(TODAY, text, at(1290)); return app; }, seen = (app: Olympus) => JSON.stringify([lines(app), day(app).slips, day(app).wake, day(app).bed, gradeDay(app.world(at(1300)), TODAY).grade?.value]);
       for (const { key, q } of start().questions(TODAY, at(1290))) {
         const values: (number | string | boolean)[] = q.ask === 'slip' ? [true, false] : q.ask === 'done' ? [1, 0.5, 0] : q.ask === 'subject' ? ['maths', 'physics', 'cs'] : [...q.options]; kinds.add(q.ask);
-        for (const [i, b] of values.entries()) for (const a of new Set([values[(i + 1) % values.length]!, values.at(-1)!])) if (a !== b) { const once = start(), twice = start(); once.answer(TODAY, key, b, at(1295)); twice.answer(TODAY, key, a, at(1294)); twice.answer(TODAY, key, b, at(1295)); expect(seen(twice), `${text}: ${q.ask}, ${a} then ${b}`).toBe(seen(once)); pairs++; }
+        // What one tap gives is worked out once for each value, then compared with every other way to get there.
+        const alone = new Map<unknown, string>(), only = (v: number | string | boolean) => { let s = alone.get(v); if (s === undefined) { const once = start(); once.answer(TODAY, key, v, at(1295)); alone.set(v, s = seen(once)); } return s; };
+        for (const [i, b] of values.entries()) for (const a of new Set([values[(i + 1) % values.length]!, values.at(-1)!])) if (a !== b) { const twice = start(); twice.answer(TODAY, key, a, at(1294)); twice.answer(TODAY, key, b, at(1295)); expect(seen(twice), `${text}: ${q.ask}, ${a} then ${b}`).toBe(only(b)); pairs++; }
       }
     }
     expect(pairs).toBeGreaterThan(30); expect(kinds.size, [...kinds].join()).toBeGreaterThanOrEqual(5);
-  });
+  }, 240_000 /* GitHub's machine is three times slower than the Mac */);
   // Found by the first fresh round: my "Yes" changed nothing, so Zeus also believed the question was not worth asking.
   it('"a bad habit?" about a line of my day: "Yes" counts it, "Not me" makes it a rest, and it is always asked', () => {
     for (const [text, others] of [['révisé les maths 1h anki physique et après sur mon tel acheté une coque de téléphone', 0], ['scrolled from 14:00 to 15:00. maths 1h puis sur mon tel sorti avec les copains 1h30', 1]] as const) {

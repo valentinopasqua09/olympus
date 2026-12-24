@@ -9,7 +9,7 @@
 /* --- very large letters (iPhone settings): one column, and words never leave the screen --- */
 .page { container: page / inline-size; } h1, h2, b, p, .btn { overflow-wrap: break-word; }
 @container page (max-width: 18.5rem) {
-  .tiles, .pair, .three, .stats, .facts, .two { grid-template-columns: minmax(0, 1fr); } .top { flex-wrap: wrap; } .top h1, .agent-top h1, .has-picture h1 { font-size: 1.45rem; } .top h1.mid { font-size: 1.25rem; }
+  .tiles, .pair, .three, .stats, .stats.four, .facts, .two { grid-template-columns: minmax(0, 1fr); } .top { flex-wrap: wrap; } .top h1, .agent-top h1, .has-picture h1 { font-size: 1.45rem; } .top h1.mid { font-size: 1.25rem; }
   .agent-top .who { gap: .5rem; } .agent-top .medal { --s: 72px !important; } .agent-top { grid-template-columns: auto minmax(0, 1fr); }
   .line { flex-wrap: wrap; } .line > .grow { min-width: 7rem; } .list > .line, .list > .line .row { flex-wrap: nowrap; } .card, .lead { padding-inline: .7rem; } .quest .dot-icon, .row .dot-icon { display: none; } .quest .open { gap: .4rem; } .quest time { width: auto; font-size: .8rem; } .huge { font-size: 2.1rem; }
   .btn { padding-inline: .7rem; } .btn.large { padding-inline: .8rem; } .seg { flex-direction: column; } .concepts button { grid-template-columns: minmax(0, 1fr) 2.8rem; } .concepts .meter { display: none; } .versus div[role=img], .versus .inside { grid-template-columns: minmax(0, 1fr) 2.6rem; } .versus .rail { grid-row: 2; grid-column: 1 / -1; } .days { overflow-x: auto; }

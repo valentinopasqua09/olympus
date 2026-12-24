@@ -245,6 +245,12 @@ let missed = 0;
 /** One picture of the code, taken at the start: work can go on while the bugs run. */
 const clean = join(work, 'clean'); for (const d of ['src', 'simlab', 'scripts', 'tests', 'supabase', 'package.json', 'vite.config.ts', 'tsconfig.json']) cpSync(join(root, d), join(clean, d), { recursive: true });
 
+const plain = (s: string): string => s.replace(/\x1b\[[0-9;]*m/g, '');
+/** The tests must be green on the code without any bug. If not, "caught" would mean nothing. */
+function healthy(): Promise<boolean> {
+  const dir = join(work, 'healthy'); cpSync(clean, dir, { recursive: true }); symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
+  return new Promise((done) => execFile(process.execPath, [vitest, 'run', ...new Set(chosen.map((b) => b[4]))], { cwd: dir, maxBuffer: 1e9 }, (error, stdout, stderr) => { if (error) console.log(`🔴 The tests are red without any planted bug: this run proves nothing.\n${plain(`${stdout}\n${stderr}`).split('\n').filter((l) => /FAIL|Error:/.test(l)).slice(0, 6).join('\n')}`); done(error === null); }));
+}
 function run(bug: Bug, n: number): Promise<void> {
   const [name, file, good, bad, test] = bug;
   const dir = join(work, String(n));
@@ -254,16 +260,17 @@ function run(bug: Bug, n: number): Promise<void> {
   if (process.env.CHECK && code.includes(good)) return Promise.resolve();
   if (!code.includes(good)) { missed++; console.log(`🟠 ${name}: the code changed, update this bug`); return Promise.resolve(); }
   writeFileSync(join(dir, file), code.replace(good, () => bad));
-  return new Promise((done) => execFile(process.execPath, [vitest, 'run', test], { cwd: dir, maxBuffer: 1e9 }, (error, stdout) => {
-    // Only a failing test counts. A copy that can't even start proves nothing.
-    const caught = error !== null && /Tests .*failed/.test(stdout);
-    if (!caught) { missed++; console.log(`🔴 missed: ${name}${error ? ' (did not start)' : ''}`); }
+  return new Promise((done) => execFile(process.execPath, [vitest, 'run', test], { cwd: dir, maxBuffer: 1e9 }, (error, stdout, stderr) => {
+    // Only a wrong answer counts. A copy that can't even start proves nothing, and a test that is only too slow proves nothing either.
+    const out = plain(`${stdout}\n${stderr}`), failed = error !== null && /Tests .*failed/.test(out), slow = failed && !/^\s*(?!TestTimeoutError|Error: Test timed out|Error: Hook timed out)\w*Error\b/m.test(out), caught = failed && !slow;
+    if (!caught) { missed++; console.log(`🔴 missed: ${name}${slow ? ' (only too slow)' : error && !failed ? ' (did not start)' : ''}`); }
     done();
   }));
 }
 try {
+  if (!process.env.CHECK && chosen.length && !(await healthy())) { missed = chosen.length; chosen.length = 0; }
   const queue = chosen.map((b, i) => [b, i] as const);
   await Promise.all(Array.from({ length: Number(process.env.WORKERS) || Math.max(2, Math.floor(availableParallelism() / 2)) }, async () => { for (let x = queue.shift(); x; x = queue.shift()) await run(...x); }));
 } finally { rmSync(work, { recursive: true, force: true }); }
-console.log(`${chosen.length - missed}/${chosen.length} planted bugs ${process.env.CHECK ? 'match the code' : 'caught'}`);
-process.exitCode = missed / chosen.length > 0.1 ? 1 : 0;
+const all = Math.max(chosen.length, missed); console.log(`${all - missed}/${all} planted bugs ${process.env.CHECK ? 'match the code' : 'caught'}`);
+process.exitCode = missed / all > 0.1 ? 1 : 0;
