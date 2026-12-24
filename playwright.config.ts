@@ -8,8 +8,8 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4173/olympus/', launchOptions: { proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1' } } },
   // On GitHub two runs follow each other in the same job, with the same files: the second one uses the servers of the first.
   webServer: [
-    { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/olympus/', reuseExistingServer: true },
-    { command: 'npx vite --port 4174 --strictPort', url: 'http://localhost:4174/olympus/tests/e2e/blank.html', reuseExistingServer: true },
+    { command: 'npx vite preview --port 4173 --strictPort --bypass-lock', url: 'http://localhost:4173/olympus/', reuseExistingServer: true },
+    { command: 'npx vite --port 4174 --strictPort --bypass-lock', url: 'http://localhost:4174/olympus/tests/e2e/blank.html', reuseExistingServer: true },
   ],
   projects: [
     { name: 'mac', use: { ...devices['Desktop Chrome'] } },

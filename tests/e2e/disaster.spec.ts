@@ -6,8 +6,8 @@ import { file } from './lives.ts';
 import { FakeServer } from './server.ts';
 
 test.use({ timezoneId: 'Europe/Paris', locale: 'en-GB', serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
-const faults = new WeakMap<Page, string[]>(), main = (page: Page) => page.locator('main'), button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
-test.beforeEach(async ({ page, context }) => { await new FakeServer().join(context); faults.set(page, watch(page)); page.setDefaultTimeout(process.env.CI ? 15_000 : 8000); });
+const servers = new WeakMap<Page, FakeServer>(), faults = new WeakMap<Page, string[]>(), main = (page: Page) => page.locator('main'), button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+test.beforeEach(async ({ page, context }) => { const server = new FakeServer(); servers.set(page, server); await server.join(context); faults.set(page, watch(page)); page.setDefaultTimeout(process.env.CI ? 15_000 : 8000); });
 test.afterEach(({ page }) => { expect(faults.get(page)).toEqual([]); });
 type Entry = { id: string; type: string; payload: { key: string; fields: Record<string, unknown> } };
 type Copy = { events: Entry[] };
@@ -50,6 +50,14 @@ const WORDS = 'river table seven clouds happy piano';
 const hurt = (page: Page, how: 'break' | 'lose', n: number) => page.evaluate(([what, count]) => new Promise<number>((ok, no) => {
   const r = indexedDB.open('olympus-log'); r.onerror = () => no(r.error); r.onsuccess = () => { const t = r.result.transaction('events', 'readwrite'), s = t.objectStore('events'), all = s.getAll(); all.onsuccess = () => { const l = all.result as { id: string; clock: unknown }[]; for (const e of l.slice(20, 20 + count)) if (what === 'lose') s.delete(e.id); else s.put({ ...e, clock: 12 }); }; t.oncomplete = () => { r.result.close(); ok(all.result.length); }; };
 }), [how, n] as const);
+// Seen on a slow machine on 24 December: the repair was asked while an ordinary exchange was running, waited for that one, and said that nothing had come back.
+test('lost entries, asked back while an ordinary exchange is still running: they all come back', async ({ page }) => {
+  await open(page, 'student', '16:40'); await visit(page, '#/start/safe/one'); await page.getByLabel('Secret words').fill(WORDS); await page.getByLabel('Once more').fill(WORDS); await button(page, 'Lock my days').click(); await expect(page.locator('.code b')).toBeVisible({ timeout: 20_000 });
+  await visit(page, '#/settings/devices'); await expect(main(page)).toContainText('Everything is exchanged', { timeout: 20_000 }); await visit(page, '#/settings/care'); await expect(main(page)).toContainText('Your data is whole', { timeout: 15_000 });
+  await hurt(page, 'lose', 7); await page.reload(); await visit(page, '#/settings/care'); const again = main(page).getByRole('button', { name: 'Look for them' }); await expect(again).toBeVisible({ timeout: 20_000 });
+  const server = servers.get(page)!; server.wait = 1200; await visit(page, '#/settings/devices'); await button(page, 'Exchange now').click(); await visit(page, '#/settings/care'); await again.click(); await page.waitForTimeout(600); server.wait = 0;
+  await expect(page.locator('.toast').filter({ hasText: /back/ })).toContainText('Everything is back', { timeout: 20_000 });
+});
 for (const how of ['break', 'lose'] as const) test(`${how === 'break' ? 'damaged' : 'lost'} entries: a red dot, a clear message, and one tap brings them back from the locked copy on the server`, async ({ page }) => {
   await open(page, 'student', '16:40'); await visit(page, '#/start/safe/one'); await page.getByLabel('Secret words').fill(WORDS); await page.getByLabel('Once more').fill(WORDS); await button(page, 'Lock my days').click(); await expect(page.locator('.code b')).toBeVisible({ timeout: 20_000 });
   await visit(page, '#/settings/devices'); await expect(main(page)).toContainText('Everything is exchanged', { timeout: 20_000 }); await visit(page, '#/settings/care'); await expect(main(page)).toContainText('Your data is whole', { timeout: 15_000 }); const whole = Number(/(\d+) entries, /.exec(await main(page).innerText())![1]);

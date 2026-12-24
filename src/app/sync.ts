@@ -32,21 +32,27 @@ class Sync {
   /** The closest moment asked for is the one that counts. After a failure, not before its turn. */
   #plan(ms: number): void { if (!this.state.link) return; const at = Date.now() + (this.#failed ? Math.max(ms, RETRY[Math.min(this.#failed, RETRY.length) - 1]!) : ms); if (this.#timer && this.#due <= at) return; clearTimeout(this.#timer); this.#due = at; this.#timer = setTimeout(() => { this.#timer = undefined; void this.now(); }, at - Date.now()); }
   now(): Promise<void> { if (this.#turn) { this.#again = true; return this.#turn; } clearTimeout(this.#timer); this.#timer = undefined; return (this.#turn = this.#go().finally(() => { this.#turn = null; if (this.#again) { this.#again = false; this.#plan(SOON); } })); }
+  /** Asks for everything again, because something is missing here. An exchange already running did not ask for it: it ends first. */
+  async all(): Promise<void> {
+    while (this.#turn) await this.#turn; clearTimeout(this.#timer); this.#timer = undefined; this.#again = false;
+    await (this.#turn = this.#go(true).finally(() => { this.#turn = null; }));
+  }
   /** What my other devices did, before Zeus plans anything. Never longer than this: without internet, the day starts at once. */
   async first(ms: number): Promise<void> {
     if (!this.state.link?.online || !navigator.onLine) return; const { last } = this.state, go = this.now(); let off = (): void => {};
     await Promise.race([go, new Promise<void>((ok) => { off = this.listen(() => { if (this.state.last !== last) ok(); }); }), new Promise((ok) => setTimeout(ok, ms))]); off();
   }
-  async #go(): Promise<void> {
+  async #go(all = false): Promise<void> {
     const m = await membership().catch(() => null); if (!m) return;
     const ask = <T>(step: Step) => client.between<T>(step);
     if (!navigator.onLine) { this.#set({ trouble: 'offline', waiting: (await ask<Between>({ step: 'state' })).waiting }); return; }
     // One tab at a time. The others receive what it saves.
-    const alone = <T>(work: () => Promise<T>): Promise<T | undefined> => (navigator.locks ? navigator.locks.request('olympus-sync', { ifAvailable: true }, (lock) => (lock ? work() : undefined)) as Promise<T | undefined> : work());
+    const alone = <T>(work: () => Promise<T>): Promise<T | undefined> => (navigator.locks ? navigator.locks.request('olympus-sync', { ifAvailable: !all }, (lock) => (lock ? work() : undefined)) as Promise<T | undefined> : work());
     this.#set({ busy: true, taken: 0 });
     try {
       await alone(async () => {
         const space = await finishLink(m); if (!m.spaceId) await this.look();
+        if (all) await ask({ step: 'again' });
         const start = await ask<Between>({ step: 'start', space: space.spaceId }); let cursor = start.cursor;
         const trip = await exchange(space, { push: (items) => pushMessages(space, items), pull: (after) => pullMessages(space, after) }, {
           waiting: () => ask<LogEvent[]>({ step: 'waiting' }), sent: (ids) => ask({ step: 'sent', ids }), cursor: async () => cursor,

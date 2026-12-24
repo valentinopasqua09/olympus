@@ -34,7 +34,7 @@ export async function mend(fix: Fix): Promise<void> {
   if (fix === 'repair') await act({ do: 'repair' }, 'Repaired');
   if (fix === 'again') {
     const before = (await client.view('health')).size, hurt = client.damaged, text = await updates.copy().catch(() => null); if (text) await act({ do: 'restore', text });
-    if (sync.state.link) { await client.between({ step: 'again' }).catch(() => undefined); await sync.now(); }
+    if (sync.state.link) await sync.all();
     const { size } = await client.view('health'), back = size - before, left = Math.max(0, Math.max(read(MOST) - size, hurt - back)); write(MOST, size); write(KNOWN, left ? hurt : 0);
     toast(left ? `${back} came back, ${left} did not. If you have a copy, bring it back in Settings.` : 'Everything is back.', { bad: left > 0 }); if (hurt) setTimeout(() => location.reload(), 1500);
   }
