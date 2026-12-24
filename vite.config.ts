@@ -53,6 +53,6 @@ export default defineConfig(({ mode }) => {
     plugins: [securityPolicy(backend), serviceWorker()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
     build: { target: 'es2022', assetsInlineLimit: 0, modulePreload: { polyfill: false } },
-    test: { testTimeout: 60_000, include: ['tests/unit/**/*.test.ts', 'tests/sim/**/*.test.ts'] },
+    test: { testTimeout: 60_000, include: ['tests/unit/**/*.test.ts', 'tests/server/**/*.test.ts', 'tests/sim/**/*.test.ts'] },
   };
 });

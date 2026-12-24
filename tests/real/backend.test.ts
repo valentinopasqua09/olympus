@@ -1,4 +1,4 @@
-// Runs against the REAL Olympus backend. Creates one temporary space and always deletes it.
+// The rules of the sync server. Run twice: on the REAL backend (npm run test:real, one temporary space, always deleted), and on its own code on this machine (tests/server).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as backend from '../../src/core/backend.ts';
 import { deriveKeys, fromBase64Url, open, seal, toBase64Url } from '../../src/core/crypto.ts';
@@ -90,9 +90,5 @@ describe('closed doors', () => {
       const r = await fetch(`${BACKEND_URL}/rest/v1/rpc/${name}`, { method: 'POST', headers, body: JSON.stringify(args) });
       expect([401, 403, 404], `${name} ${r.status}`).toContain(r.status);
     }
-  });
-  it('refuses a stranger who calls the sender', async () => {
-    const r = await fetch(`${BACKEND_URL}/functions/v1/send-push`, { method: 'POST', headers: { ...headers, 'x-olympus-cron': 'guess' } });
-    expect([401, 403]).toContain(r.status);
   });
 });

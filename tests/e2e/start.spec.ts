@@ -48,7 +48,7 @@ for (const [name, who] of Object.entries(PEOPLE)) test(`a beginner (${name}) fin
   info.annotations.push({ type: 'tour', description: `${trip.screens.length} screens, ${trip.taps} taps, ${(trip.seconds / 60).toFixed(1)} min` }); console.log(`${name}: ${trip.screens.length} screens, ${trip.taps} taps, about ${(trip.seconds / 60).toFixed(1)} min. Left for later: ${trip.skipped.join(', ') || 'nothing'}`);
   expect(trip.seconds / 60, 'about ten minutes').toBeLessThan(10); expect(trip.skipped.filter((s) => s !== 'May I call you?')).toEqual([]);
   // The secret words really made a space, and only locked things went there.
-  const { spaces } = servers.get(page)!; expect(spaces).toHaveLength(1); await expect.poll(() => spaces[0]!.messages.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  const server = servers.get(page)!; expect(await server.spaces()).toHaveLength(1); await expect.poll(async () => (await server.spaces())[0]!.messages.length, { timeout: 15_000 }).toBeGreaterThan(0);
   // A real first plan, today or tomorrow, and nothing lies over it.
   await expect(page.locator('.toast')).toHaveCount(0); await expect(main(page)).not.toContainText('Tell me who you are');
   if (who.at < '05') { await expect(main(page)).toContainText('Time to sleep'); await expect(main(page)).not.toContainText('Free day'); await expect(page.locator('.next')).toHaveCount(0); } else await expect(page.locator('.next, .now .quest').first()).toBeVisible();
