@@ -104,7 +104,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     const id = business?.id ?? (context.businesses.length === 1 ? context.businesses[0]!.id : nearBusiness ?? (hinted.length === 1 ? hinted[0]!.id : null));
     const p = part?.k === 'part' ? part : has('post') ? { part: 'clients' as const, action: 'social post' } : null;
     if (!business && !timed && !has('work') && !act && !(part && nearBusiness)) return null;
-    return make('business', id ?? 'business', { business: id, part: p?.part ?? null, action: p?.action ?? '', sure: id ? 1 : 0.7 });
+    return make('business', context.businesses.find((b) => b.id === id)?.title ?? 'business', { business: id, part: p?.part ?? null, action: p?.action ?? '', sure: id ? 1 : 0.7 });
   }
 }
 
@@ -112,11 +112,15 @@ const same = (a: { activity: string; subject: Subject | null; sport: string | nu
   a.activity === b.activity && (a.subject === b.subject || !a.subject || !b.subject) && (a.sport === b.sport || !a.sport || !b.sport) && (!a.business || !b.business || a.business === b.business);
 /** One says when, the other how long. */
 const complete = (a: Time, b: Time) => (a.from !== undefined && !a.to && a.minutes === undefined && b.minutes !== undefined && !b.from) || (b.from !== undefined && !b.to && b.minutes === undefined && a.minutes !== undefined && !a.from);
-/** "Sold 2 lessons for 50 euros", "vendu 4 mugs 48€": where the sale begins, at most a few words before `i`, in the same sentence. */
-function soldAt(reading: Reading, i: number): number | null {
-  for (let k = i - 1; k >= Math.max(0, i - 8); k--) { const { w } = reading.tokens[k]!; if (/^(sold|vendu|vendue|vendus|vendues)$/.test(w)) return /^(not|t|never|pas|jamais|rien)$/.test(reading.tokens[k - 1]?.w ?? '') ? null : k; if (/^([.;!?]|then|puis|after|before|apres|avant|and|et)$/.test(w)) return null; }
+/** "Sold 2 lessons for 50 euros", "acheté un livre 12€": where the sale or the purchase begins, at most a few words before `i`, in the same sentence. */
+const SOLD = /^(sold|vendu|vendue|vendus|vendues)$/, BOUGHT = /^(bought|achete|achetee|achetes)$/;
+function tradeAt(reading: Reading, i: number, verb: RegExp): number | null {
+  for (let k = i - 1; k >= Math.max(0, i - 8); k--) { const { w } = reading.tokens[k]!; if (verb.test(w)) return /^(not|t|never|pas|jamais|rien)$/.test(reading.tokens[k - 1]?.w ?? '') ? null : k; if (/^([.;!?]|then|puis|after|before|apres|avant|and|et)$/.test(w)) return null; }
   return null;
 }
+/** "Donné un cours à un élève", "tutored a kid": a lesson that I give. */
+const TAUGHT = /^(tutored|tutoring|taught|teaching|gave (a|maths|lessons)|donne (un|des) cours|donner un cours)/;
+const taught = (g: Group | undefined): boolean => !!g && real(g) && g.words.some((x) => TAUGHT.test(x));
 const real = (g: Group) => !g.neg && !g.intent && !g.almost && !g.skip && !g.other && !g.avoided && !g.future && g.day === 'today' && !g.dropped;
 
 function moodOf(g: Group, reading: Reading): number | null {
@@ -158,10 +162,12 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (money.length) {
         if (!real(g)) return;
         const near = reading.groups[k - 1], b = g.senses.find((x) => x.k === 'business'), nearBusiness = near?.senses.find((x) => x.k === 'business');
-        const business = b?.k === 'business' ? b.id : nearBusiness?.k === 'business' && near!.j >= g.i - 4 ? nearBusiness.id : null;
-        const type = has('invest') ? 'investment' as const : has('spend') ? 'cost' as const : has('earn', 'got') || g.senses.some((x) => x.k === 'part' && x.part === 'selling') ? 'revenue' as const : reading.tokens[g.i - 1]?.w === 'sent' ? 'cost' as const : soldAt(reading, g.i) !== null ? 'revenue' as const : null;
-        // "Sold 2 lessons, 50€": what I sold is not something I did.
-        const from = type === 'revenue' ? soldAt(reading, g.i) : null; if (from !== null) { goods.push({ text: n, from: reading.tokens[from]!.from, to: g.to }); while (items.at(-1)?.text === n && items.at(-1)!.group.i > from && !items.at(-1)!.times.length && items.at(-1)!.activity !== 'business') items.pop(); }
+        const sells = items.at(-1), business = b?.k === 'business' ? b.id : nearBusiness?.k === 'business' && near!.j >= g.i - 4 ? nearBusiness.id : taught(near) && sells?.group === near ? sells!.business : null;
+        const lesson = [near, reading.groups[k - 2]].find((x) => taught(x) && g.i - x!.j <= 12 && !reading.tokens.slice(x!.j, g.i).some((t) => /^[.;!?]$/.test(t.w)));
+        // "Gave a lesson, 20€", "donné un cours, payé 20€": that is what the lesson brought, unless I say that I bought something.
+        const type = lesson && !has('invest') && !reading.tokens.slice(lesson.j, g.j + 1).some((t) => /^(spent|spend|bought|buy|achete|acheter|depense|cost|coute)$/.test(t.w)) ? 'revenue' as const : has('invest') ? 'investment' as const : has('spend') ? 'cost' as const : has('earn', 'got') || g.senses.some((x) => x.k === 'part' && x.part === 'selling') ? 'revenue' as const : reading.tokens[g.i - 1]?.w === 'sent' ? 'cost' as const : tradeAt(reading, g.i, SOLD) !== null ? 'revenue' as const : tradeAt(reading, g.i, BOUGHT) !== null ? 'cost' as const : null;
+        // "Sold 2 lessons, 50€", "acheté un livre 12€": the thing is not something I did.
+        const from = type === 'revenue' ? tradeAt(reading, g.i, SOLD) : type === 'cost' ? tradeAt(reading, g.i, BOUGHT) : null; if (from !== null) { goods.push({ text: n, from: reading.tokens[from]!.from, to: g.to }); while (items.at(-1)?.text === n && items.at(-1)!.group.i > from && !items.at(-1)!.times.length && items.at(-1)!.activity !== 'business') items.pop(); }
         if (type) for (const m of money) out.money.push({ type, cents: m.cents, business }); else out.unknown.push({ quote: quote(g.from, g.to), span });
         return;
       }
@@ -224,6 +230,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (sold) g.senses.splice(0, g.senses.length, { k: 'part', part: 'selling', action: 'selling' });
       const named = reading.groups.slice(0, k).flatMap((x) => x.senses.flatMap((s) => (s.k === 'business' ? [s.id] : []))).at(-1) ?? null, m = meaning(g, context, named);
       if (!m) { if (g.unknown && g.times.length === 0) return; return; }
+      // I sell lessons, and I gave one: my business.
+      const teaches = m.activity === 'chores' && taught(g) && !g.words.some((x) => /^(taught|teaching|tutoring) my/.test(x)) ? context.businesses.filter((b) => /tutor|lesson|teach|coach|soutien|cours\b|prof\b/i.test(b.title)) : [];
+      if (teaches.length === 1) Object.assign(m, { activity: 'business', title: teaches[0]!.title, business: teaches[0]!.id, action: 'delivery', part: 'selling' });
       const item: Item = { ...m, times: g.times, writtenAt, group: g, text: n, each: g.times.some((x) => /^(each|chacun|chacune)$/.test(reading.tokens[x.j]?.w ?? '')) };
       // "rentré des cours à 17h": the end of the class.
       if (item.activity === 'class' && /^(des|de|du|from|of)$/.test(reading.tokens[g.i - 1]?.w ?? '') && reading.tokens.slice(Math.max(0, g.i - 4), g.i).some((x) => /^(rentre|rentree|sorti|sortie|revenu|revenue|back|home|came|returned|out)$/.test(x.w))) item.times = g.times.map((x) => { if (!x.from || x.to) return x; const { from, ...rest } = x; return { ...rest, to: from }; });
@@ -234,7 +243,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       // "worked on logo design from 10 to 12, sent 20 emails"
       if (item.activity === 'chores' && item.title === 'paperwork' && !item.times.length && items.at(-1)?.activity === 'business' && items.at(-1)!.text === n && g.i - items.at(-1)!.group.j <= 12 && g.words.some((x) => /mail/.test(x))) { if (real(g)) { const b = items.at(-1)!; b.part ??= 'clients'; b.action ||= 'emails'; } return; }
       // "Sold 2 lessons" (vendu 2 cours): something I sold, not a class.
-      if (!item.times.length && item.activity === 'class' && soldAt(reading, g.i) !== null) return;
+      if (!item.times.length && item.activity === 'class' && tradeAt(reading, g.i, SOLD) !== null) return;
       const wish = { activity: item.activity as Activity, subject: item.subject, sport: item.sport };
       if (g.day === 'tomorrow' || (g.future && !g.intent)) { if (!g.neg && !item.what && !item.slip) out.tomorrow.push(wish); return; }
       if (!real(g)) {

@@ -32,6 +32,15 @@ describe('every screen', () => {
     app.tell('2026-11-12', 'maths 5pm to 6pm, gym 6:30 to 7:30pm', a(0, 1350)); app.tell('2026-11-14', 'physics 2pm to 3pm', a(2, 1350));
     expect(show(app, 'week', a(3, 600)).missing).toBe(1); // only the Friday
   });
+  it('no line shows an internal code, nor the same words twice, and a lesson I give counts for my business', () => {
+    const app = new Olympus(), a = at('2026-11-12', 1360), id = '9c584d9d-7dff-40fd-90c9-72eeb805bb01'; app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('business', id, { title: 'Maths tutoring', type: 'service', status: 'active', budget: 5000 }) as Change], a);
+    app.tell('2026-11-12', 'bossé sur maths tutoring 14h-15h30. donné un cours de maths à un élève de 17h à 18h, 20€', a); const d = show(app, 'day', a, { day: '2026-11-12' }), lines = d.real.filter((l) => l.activity === 'business');
+    expect(lines.map((l) => [l.start, l.end, l.title])).toEqual([[840, 930, 'Maths tutoring'], [1020, 1080, 'Maths tutoring']]); for (const l of lines) expect(l.sub).not.toMatch(/9c58|Maths tutoring/);
+    expect(show(app, 'money', a).businesses[0]!.work.map((w) => w.action).join(' ')).not.toMatch(/9c58/); expect(rows(app.state, 'moneyEntry').map((m) => [m.type, m.cents, m.business])).toEqual([['revenue', 2000, id]]);
+  });
+  it('a planned rest says its name once', () => {
+    const { app, today } = demo('athlete', 45); let rests = 0; for (let i = 0; i < 40; i++) for (const l of show(app.app, 'day', at(today, 480), { day: addDays(today, -i) }).planned) { rests += Number(l.rest); if (l.sub) expect(l.sub).not.toBe(l.title); } expect(rests).toBeGreaterThan(0);
+  });
   it('Money names as best what its own list puts first', () => {
     const { app, today } = demo('founder', 60), v = show(app.app, 'money', at(today, 480)), best = /works best for you: (.+) \(/.exec(v.head.report.advice)?.[1];
     expect(v.works.length).toBeGreaterThan(0); expect(v.works.every((w) => w.tried >= 2)).toBe(true); if (best) expect(best).toBe(v.works[0]!.action);

@@ -23,14 +23,14 @@ const ENOUGH = 0.8;
 export function plannedLines(world: World, plan: Plan | undefined): Line[] {
   if (!plan) return []; const done = progressOf(plan, world.day(plan.day)?.blocks ?? []).map((x) => (x >= ENOUGH ? 1 : x));
   return plan.blocks.map((b, i): Line => {
-    const advice = plan.advice.find((a) => a.title === b.title), name = nameOf(world, b), rest = b.title.startsWith(name) ? b.title.slice(name.length).replace(/^[:,]\s*/, '') : b.title;
+    const advice = plan.advice.find((a) => a.title === b.title), name = nameOf(world, b), after = b.title.startsWith(name) ? b.title.slice(name.length).replace(/^[:,]\s*/, '') : b.title, rest = b.rest ? '' : after; // a rest has its whole name in the title already
     return { key: `${plan.day}/plan/${i}`, start: b.start, end: b.end, tone: b.rest ? 'plain' : b.agent ?? toneOf(b.activity), title: b.activity === 'study' || b.activity === 'sport' || b.activity === 'business' || b.activity === 'anki' ? name : b.title, sub: b.activity === 'hobby' || b.activity === 'social' || b.activity === 'family' ? '' : rest, activity: b.activity, subject: b.subject, sport: b.sport ?? null, guessed: false, rest: b.rest, from: 'plan', done: done[i]!, why: advice ? say(advice.code, advice.data, plan.day) : '' };
   });
 }
 const plainName = (s: string): string => s.toLowerCase().replace(/-/g, ' ');
 function realLine(world: World, b: Block): Line {
   const name = nameOf(world, b), told = b.title.trim(), concepts = b.concepts.map((c) => world.concepts.get(c)?.title).filter(Boolean).join(', ');
-  const kg = sayLifts(b.details), km = b.details.km ? `${b.details.km} km` : '', sub = concepts || kg || km || (told && !plainName(name).includes(plainName(told)) ? told : b.action);
+  const kg = sayLifts(b.details), km = b.details.km ? `${b.details.km} km` : '', sub = concepts || kg || km || (told && told !== b.business && !plainName(name).includes(plainName(told)) ? told : b.action);
   return { key: b.key, start: b.start, end: b.end, tone: toneOf(b.activity), title: name, sub: sub.slice(0, 60), activity: b.activity, subject: b.subject, sport: b.sport, guessed: b.guessed, rest: false, from: b.anchor ? 'text' : b.key[b.day.length + 1] === 'f' ? 'form' : 'tap', done: 1, why: '' };
 }
 export interface Slip { habit: string; name: string; times: number; severity: Severity; quote: string }

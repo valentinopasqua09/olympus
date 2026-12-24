@@ -1,5 +1,5 @@
 # Written on 24 December, before looking at the rules: evenings out, small sales, calls. Found by playing the app like a student (first score 9/29).
-# Aligned afterwards: "drinks" alone becomes a question about alcohol, helping a kid stays "chores", and giving a lesson "class", unless it is one of my businesses.
+# Aligned afterwards: "drinks" alone becomes a question about alcohol, helping a kid stays "chores", and so does giving a lesson, unless it is one of my businesses.
 Pizza + 2 beers with friends 8pm to 11 => social 20:00-23:00; !alcohol; drinks 2
 beers with friends 8pm to 11 => social 20:00-23:00; !alcohol
 pizza and beers with friends from 8pm to 11pm => social 20:00-23:00; !alcohol
@@ -16,7 +16,7 @@ vendu 2 cours 50€ => +50.00
 sold 3 stickers 15€ => +15.00
 sold my old bike for 80 euros => +80.00
 vendu 4 mugs pour 48€ => +48.00
-gave a tutoring lesson 1h, got 20€ => class 60m; +20.00
+gave a tutoring lesson 1h, got 20€ => chores 60m; +20.00
 tutored a kid in maths from 5 to 6pm => chores 17:00-18:00
 bought stickers for 12€ => -12.00
 paid 9€ for hosting => -9.00
@@ -31,3 +31,15 @@ mum called me at 7pm for half an hour => family 19:00-19:30
 called the dentist => chores
 sold 2 lessons today => 
 vendu 2 cours, maths de 14h a 15h => study:maths 14:00-15:00
+# Second person played by hand, on the Mac: lessons given, chapters in French.
+donné un cours de maths à un élève de 17h à 18h, 20€ => chores 17:00-18:00; +20.00
+donné un cours de maths 1h payé 20€ => chores 60m; +20.00
+donné un cours 1h, acheté un livre 12€ => chores 60m; -12.00
+algo de tri 1h puis tiktok 40 min => study:cs 60m; scrolling 40m
+2h d'info ce matin graphes c'est clair maintenant => study:cs 120m
+tri 20 min => chores 20m
+taught my brother to swim => chores; sport:swimming
+acheté un livre 12€ => -12.00
+bought a book for 9 euros then read 30 min => -9.00; hobby 30m
+acheté des fringues 40€ => -40.00
+bought a game 20€, played it 1h => -20.00; other? 60m

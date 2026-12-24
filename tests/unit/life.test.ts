@@ -42,6 +42,11 @@ describe('fun and mood', () => {
     const none = new Desk().me(), much = new Desk().me(); for (let i = 1; i <= 14; i++) { none.told(ago(i)); much.told(ago(i)).block(ago(i), 'hobby', 1000, { minutes: 200, title: 'Guitar' }); }
     expect(life.propose(none.world(), [], 's').some((p) => p.tags.includes('fun'))).toBe(true); expect(life.propose(much.world(), [], 's').some((p) => p.tags.includes('fun'))).toBe(false);
   });
+  it('the day after a fever nobody is invited; something I love at home stays possible', () => {
+    const d = new Desk().me(); for (let i = 1; i <= 14; i++) d.told(ago(i), i === 1 ? { sick: true } : {}); const l = life.propose(d.world(), [], 's');
+    expect(l.some((p) => p.what.activity === 'social')).toBe(false); expect(l.some((p) => p.tags.includes('fun'))).toBe(true);
+    const well = new Desk().me(); for (let i = 1; i <= 14; i++) well.told(ago(i)); expect(life.propose(well.world(), [], 's').some((p) => p.what.activity === 'social')).toBe(true);
+  });
   it('a link needs 21 days, and always says that it is not a proof', () => {
     const make = (n: number) => { const d = new Desk().me(); for (let i = 1; i <= n; i++) { d.told(ago(i)).put('mood', ago(i), { day: ago(i), value: i % 2 ? 5 : 2 }); if (i % 2) d.block(ago(i), 'sport', 1000, { sport: 'running' }); } return links(d.world()); };
     expect(make(14)).toEqual([]); const l = make(40); expect(l.length).toBeGreaterThan(0); for (const x of l) expect(x.label).toBe(LINK); expect(l[0]!.change).toBeGreaterThan(1);

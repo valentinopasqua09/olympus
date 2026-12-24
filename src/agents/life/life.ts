@@ -96,7 +96,10 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
   // Plenty of fun already and a good mood: free time stays free, nobody has to plan it.
   const plenty = f.days >= 4 && f.week >= LIFE.plenty * Math.max(f.needed, 60) && !(m.last !== null && m.last < LIFE.sad) && f.since < 3 && !least;
   const friends = world.last(14).filter((d) => d.blocks.some((b) => b.activity === 'social')).length;
+  // The day after an illness, nobody is invited.
+  const ill = world.last(2).some((d) => d.sick);
   if (!plenty) for (const x of favourite(world)) {
+    if (ill && x.activity === 'social') continue;
     const top = 100 * (1 - Math.exp(-LIFE.scale * want * (x.activity === 'social' ? (friends === 0 ? 1.1 : 0.75) : 1))), ideal = Math.round(x.minutes / 5) * 5;
     out.push({
       id: `life/${x.activity}`, agent: 'life', title: x.title, tags: ['fun', x.activity], minutes: { min: 25, ideal, max: Math.max(120, ideal) }, value: concave([[25, top * 0.5], [45, top * 0.78], [Math.max(60, ideal), top], [Math.max(120, ideal + 30), top * 1.18]]), energy: 'low', confidence: known / 3,
