@@ -17,6 +17,6 @@ export interface Done { /** Points won, per agent. */ won: Partial<Record<Player
 /** The first message: which device this is. */
 export interface Hello { hello: string }
 export type Ask = { id: number; at: At } & ({ view: string; args?: unknown } | { act: Action } | { backup: true; /** Only a copy: not a backup I made myself. */ quiet?: boolean } | { between: Step });
-export type Answer = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string; code: 'full' | 'refused' | 'broken' };
+export type Answer = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string; code: 'full' | 'refused' | /** The message itself is for me. */ 'file' | 'broken' };
 /** Sent without being asked: the log was read, or something came from another tab. */
 export type News = { news: 'ready' | 'changed'; damaged: number; events: number };

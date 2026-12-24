@@ -6,7 +6,7 @@ import type { Step } from './between.ts';
 import type { At } from './olympus.ts';
 import type { ArgsOf, ViewName, ViewOf } from './views/index.ts';
 
-export class AppError extends Error { readonly code: 'full' | 'refused' | 'broken'; constructor(message: string, code: AppError['code']) { super(message); this.name = 'AppError'; this.code = code; } }
+export class AppError extends Error { readonly code: 'full' | 'refused' | 'file' | 'broken'; constructor(message: string, code: AppError['code']) { super(message); this.name = 'AppError'; this.code = code; } }
 const clock = (): At => ({ now: Date.now(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
 
 class Client {

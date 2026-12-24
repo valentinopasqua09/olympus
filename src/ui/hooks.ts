@@ -31,11 +31,11 @@ export interface Told { id: number; text: string; undo?: number; bad?: boolean; 
 export const toasts = new Signal<Told[]>([]), levels = new Signal<LevelUp[]>([]); let n = 0;
 export function toast(text: string, more: Partial<Told> = {}): void { const t: Told = { id: ++n, text, ...more }; toasts.value = [...toasts.value.slice(more.bad ? -1 : 0, 1).filter((x) => x.bad), t]; setTimeout(() => close(t.id), more.bad ? 9000 : more.undo ? 6500 : 3500); }
 export const close = (id: number): void => { toasts.value = toasts.value.filter((t) => t.id !== id); };
-const SORRY: Record<AppError['code'], string> = { full: 'Not saved: this device is full. Free some space, then try again.', refused: 'Not saved: something in it is not possible.', broken: 'Not saved. Try again.' };
+const SORRY: Record<Exclude<AppError['code'], 'file'>, string> = { full: 'Not saved: this device is full. Free some space, then try again.', refused: 'Not saved: something in it is not possible.', broken: 'Not saved. Try again.' };
 /** Does something and says it. `null` when it failed: what I typed must then stay on the screen. */
 export async function act(action: Action, said?: string): Promise<Done | null> {
   try { const done = await client.act(action); if (done.levels.length) levels.value = [...levels.value, ...done.levels]; if (said) toast(said, done.undo ? { undo: done.undo } : {}); return done; }
-  catch (e) { toast(SORRY[e instanceof AppError ? e.code : 'broken'], { bad: true, button: { text: 'Retry', run: () => void act(action, said) } }); return null; }
+  catch (e) { const code = e instanceof AppError ? e.code : 'broken'; if (code === 'file') { toast((e as AppError).message, { bad: true }); return null; } toast(SORRY[code], { bad: true, button: { text: 'Retry', run: () => void act(action, said) } }); return null; }
 }
 /** A small tap in the fingers, on phones that allow it. */
 export const buzz = (ms = 8): void => { try { navigator.vibrate?.(ms); } catch { /* not allowed here */ } };

@@ -1,0 +1,46 @@
+// Disasters in the real app, in real browsers. Nothing lost, no crash, a clear message. The whole list: tests/unit/disasters.test.ts.
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { calm, lastDay, open, visit, watch } from './help.ts';
+import { file } from './lives.ts';
+import { FakeServer } from './server.ts';
+
+test.use({ timezoneId: 'Europe/Paris', locale: 'en-GB', serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
+const faults = new WeakMap<Page, string[]>(), main = (page: Page) => page.locator('main'), button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+test.beforeEach(async ({ page, context }) => { await new FakeServer().join(context); faults.set(page, watch(page)); page.setDefaultTimeout(process.env.CI ? 15_000 : 8000); });
+test.afterEach(({ page }) => { expect(faults.get(page)).toEqual([]); });
+type Entry = { id: string; type: string; payload: { key: string; fields: Record<string, unknown> } };
+type Copy = { events: Entry[] };
+const copyOf = async (page: Page): Promise<Copy> => { await visit(page, '#/settings/copy'); const [f] = await Promise.all([page.waitForEvent('download'), button(page, 'Save a copy').click()]); return JSON.parse(readFileSync(await f.path(), 'utf8')) as Copy; };
+const give = (page: Page, text: string) => page.locator('input[type=file]').setInputFiles({ name: 'olympus.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+const PLACES = ['#/', '#/plan', '#/tell', '#/job', '#/money', '#/hercules', '#/life', '#/reports/day', '#/reports/week', '#/reports/month', '#/inbox', '#/settings/care'];
+const walk = async (page: Page): Promise<void> => { for (const p of PLACES) { await visit(page, p); await calm(page); await expect(main(page)).not.toContainText('Something went wrong'); } };
+
+test('a copy that was cut, or damaged inside: a clear message, my life does not move, what is still good comes back', async ({ page }) => {
+  await open(page, 'student', '16:40'); const before = (await copyOf(page)).events.length, whole = readFileSync(file('founder'), 'utf8');
+  const less = JSON.parse(whole) as Copy; less.events.length -= 9;
+  for (const [bad, why] of [[whole.slice(0, whole.length / 2), 'damaged'], ['', 'damaged'], ['\u0000\u0001\u0002', 'damaged'], ['[]', 'not an Olympus backup'], [JSON.stringify(less), 'Part of this backup is missing']] as const) { const said = page.locator('.toast.bad'); await give(page, bad); await expect(said).toContainText(why); await expect(said).toContainText('Nothing was changed'); await said.click(); await expect(said).toHaveCount(0); }
+  expect((await copyOf(page)).events.length).toBeLessThanOrEqual(before + 2);
+  // Three entries are broken in an older copy of the same life: the others are kept, and the message counts what is lost.
+  const copy = JSON.parse(readFileSync(file('student'), 'utf8')) as Copy; for (const i of [5, 50, 500]) (copy.events[i] as unknown as { clock: number }).clock = 12;
+  const other = await page.context().browser()!.newContext({ timezoneId: 'Europe/Paris', locale: 'en-GB', serviceWorkers: 'block', baseURL: 'http://localhost:4173/olympus/' }), two = await other.newPage(); await two.goto('#/settings/copy'); await give(two, JSON.stringify(copy)); await expect(two.locator('.toast')).toContainText(/\d+ things are back\. 3 were damaged/, { timeout: 20_000 }); await other.close();
+});
+
+test('the permission to call is removed: a red dot, a clear message, and the Inbox still receives everything', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('olympus/calls', JSON.stringify({ endpoint: 'https://push.example/1', space: 'x' })); Object.defineProperty(window, 'Notification', { configurable: true, value: { permission: 'denied', requestPermission: () => Promise.resolve('denied') } }); Object.defineProperty(navigator, 'standalone', { configurable: true, value: true }); if (!('serviceWorker' in navigator)) Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { controller: null, ready: new Promise(() => {}), addEventListener() {}, getRegistration: () => Promise.resolve(undefined), register: () => Promise.reject(new Error('none')) } }); });
+  await open(page, 'student', '16:40', '#/settings/care'); await expect(main(page)).toContainText('I cannot call you any more'); await expect(main(page)).toContainText('Everything still waits in your Inbox');
+  await visit(page, '#/inbox'); await expect(page.locator('.notice').first()).toBeVisible(); await visit(page, '#/settings/calls'); await expect(main(page)).toContainText(/This device says no/);
+});
+
+test('ten days away, then the clock of the device jumps back and forth: every screen opens, nothing is lost', async ({ page }) => {
+  test.slow(); await open(page, 'student', '10:15'); const copy = await copyOf(page), ids = new Set(copy.events.map((e) => e.id)), day = Date.parse(`${lastDay('student')}T09:15:00Z`);
+  for (const jump of [10, 8, -3, 11]) { await page.clock.setSystemTime(day + jump * 86_400_000); await page.reload(); await expect(main(page).locator('h1').first()).toBeVisible({ timeout: 15_000 }); await calm(page); await walk(page); }
+  await visit(page, '#/tell'); await page.getByLabel('My day').fill('maths from 9 to 10'); await button(page, 'Send').click(); await expect(page.locator('.tt .tb').first()).toBeVisible();
+  const after = new Set((await copyOf(page)).events.map((e) => e.id)); expect([...ids].filter((id) => !after.has(id))).toEqual([]);
+});
+
+test('300 words without a comma: a timetable at once, my words kept', async ({ page }) => {
+  await open(page, 'student', '22:10', '#/tell'); const part = 'woke up at 7 then maths from 9 to 11 with my friend then lunch until 1 and i scrolled for 40 minutes after that physics from 2 to 4 it was hard so i went running from 5 to 6 and dinner at 8 then i read from 9 to 10 ', text = part.repeat(8).trim().split(' ').slice(0, 300).join(' ');
+  await page.getByLabel('My day').fill(text); const t = Date.now(); await button(page, 'Send').click(); await expect(page.locator('.tt .tb').filter({ hasText: 'Maths' }).first()).toBeVisible(); expect(Date.now() - t).toBeLessThan(6000);
+  expect((await copyOf(page)).events.some((e) => e.type === 'dayText' && e.payload.fields.text === text)).toBe(true);
+});

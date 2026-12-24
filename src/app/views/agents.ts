@@ -1,5 +1,5 @@
 // The four agents' screens: first the verdict and one advice, then everything behind it.
-import { bodyOf, performances, quality } from '../../agents/hercules/body.ts';
+import { bodyOf, performances, quality, sessionOf } from '../../agents/hercules/body.ts';
 import { bodyMap, health, hercules, mySports, nextLift, painful } from '../../agents/hercules/hercules.ts';
 import { hormoneIndex, WARNING } from '../../agents/hercules/index.ts';
 import { MUSCLES, SESSIONS, SPORTS, type Muscle } from '../../agents/hercules/sports.ts';
@@ -98,14 +98,16 @@ export const FIELDS = (sport: string) => SPORTS[sport]?.fields ?? [];
 export function herculesView(app: Olympus, at: At): HerculesView {
   const world = app.world(at), b = bodyOf(world), h = health(world), map = bodyMap(world), i = hormoneIndex(world), days = lastDays(world.today, 14);
   const measures = new Map<string, { unit: string; points: Point[] }>(); for (const m of [...world.all('measure')].sort((x, y) => (x.day < y.day ? -1 : 1))) { const o = measures.get(m.metric) ?? { unit: m.unit, points: [] }; o.unit = m.unit || o.unit; o.points.push({ day: m.day, value: m.value }); measures.set(m.metric, o); }
+  // What I add today is seen at once, even if my day is not told yet. Hercules counts it for the plan once it is.
+  const seen = new Set(b.sessions.map((s) => s.block.key)), all = [...b.sessions, ...(world.day(world.today)?.blocks ?? []).filter((x) => !seen.has(x.key)).map(sessionOf).filter((s) => s !== null)];
   return {
     head: headOf(world, 'hercules'), ready: Math.round(b.readiness), late: world.winding, sleep: h.sleep, fitness: h.fitness, fatigue: h.fatigue, strength: h.strength, slips: Math.round(h.slipsPerWeek * 10) / 10, first: h.first, jump: h.jump, pain: painful(world),
     body: Object.fromEntries(MUSCLES.map((m) => [m, { state: map[m], hours: Math.round(b.week[m] * 10) / 10, since: b.since[m] > 200 ? null : Math.round(b.since[m]), sets: Math.round(b.sets[m]) }])) as HerculesView['body'],
-    sessions: b.sessions.slice(-20).reverse().map((s) => ({ key: s.block.key, day: s.day, when: sayDay(s.day, world.today), sport: s.sport, title: `${SPORTS[s.sport]?.name ?? 'Sport'}${s.block.details.session ? `, ${s.block.details.session}` : ''}`, minutes: s.minutes, effort: s.effort, quality: Math.round(quality(world, s)), muscles: MUSCLES.filter((m) => s.muscles[m] >= 0.5).slice(0, 4), detail: s.lifts.length ? s.lifts.slice(0, 3).map((l) => `${l.exercise} ${l.sets}×${l.reps} ${l.kg} kg`).join(', ') : s.km ? `${s.km} km` : '' })),
-    week: days.map((day) => ({ day, value: b.sessions.filter((s) => s.day === day).reduce((s, x) => s + x.minutes, 0) })), form: b.curve.slice(-56),
+    sessions: all.slice(-20).reverse().map((s) => ({ key: s.block.key, day: s.day, when: sayDay(s.day, world.today), sport: s.sport, title: `${SPORTS[s.sport]?.name ?? 'Sport'}${s.block.details.session ? `, ${s.block.details.session}` : ''}`, minutes: s.minutes, effort: s.effort, quality: Math.round(quality(world, s)), muscles: MUSCLES.filter((m) => s.muscles[m] >= 0.5).slice(0, 4), detail: s.lifts.length ? s.lifts.slice(0, 3).map((l) => `${l.exercise} ${l.sets}×${l.reps} ${l.kg} kg`).join(', ') : s.km ? `${s.km} km` : '' })),
+    week: days.map((day) => ({ day, value: all.filter((s) => s.day === day).reduce((s, x) => s + x.minutes, 0) })), form: b.curve.slice(-56),
     index: i ? { value: i.value, change: i.change, confidence: i.confidence, parts: i.parts, weakest: i.weakest, series: Array.from({ length: 12 }, (_, k) => addDays(world.today, -1 - 7 * (11 - k))).flatMap((d) => { const x = hormoneIndex(world, d); return x ? [{ day: d, value: x.value }] : []; }) } : null, warning: WARNING,
     lifts: [...performances(world)].filter(([, p]) => p.length).map(([name, p]) => { const next = name.endsWith('speed') ? null : nextLift(world, name); return { name, unit: name.endsWith('speed') ? 'km/h' : 'kg', best: Math.round(Math.max(...p.map((x) => x.value)) * 10) / 10, points: p.slice(-24).map((x) => ({ day: x.day, value: Math.round(x.value * 10) / 10 })), next: next ? `${next.sets}×${next.reps} at ${next.kg} kg` : null }; }).sort((x, y) => y.points.length - x.points.length),
-    measures: [...measures].map(([metric, o]) => ({ metric, unit: o.unit, last: o.points.at(-1)!.value, day: o.points.at(-1)!.day, points: o.points.slice(-60) })), sports: Object.values(SPORTS).map((s) => ({ id: s.id, name: s.name, active: mySports(world).includes(s.id) })), heightCm: world.me.heightCm, today: world.today, empty: b.sessions.length === 0,
+    measures: [...measures].map(([metric, o]) => ({ metric, unit: o.unit, last: o.points.at(-1)!.value, day: o.points.at(-1)!.day, points: o.points.slice(-60) })), sports: Object.values(SPORTS).map((s) => ({ id: s.id, name: s.name, active: mySports(world).includes(s.id) })), heightCm: world.me.heightCm, today: world.today, empty: all.length === 0,
   };
 }
 export const sessionsOf = (sport: string): string[] => (sport === 'gym' ? Object.keys(SESSIONS) : []);

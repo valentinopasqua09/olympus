@@ -33,8 +33,10 @@ test.describe('tell my day', () => {
     await open(page, 'student', '22:40'); let taps = 0; const tap = async (l: Locator) => { taps++; await l.click(); };
     await tap(page.getByRole('link', { name: /^Tell/ }).first()); await expect(page.getByLabel('My day')).toBeVisible();
     // What a tired person dictates: about 8 seconds of speech.
-    await page.getByLabel('My day').fill('up at 8, chemistry from 4 to 5, gym 45 min, scrolled for an hour in bed'); const slow = await slowness(page), t0 = Date.now();
-    await tap(button(main(page), 'Send')); await expect(page.getByText('Bad habits I read')).toBeVisible(); await expect(page.locator('.tt .tb')).not.toHaveCount(0); expect(Date.now() - t0).toBeLessThan(2000 * slow);
+    await page.getByLabel('My day').fill('up at 8, chemistry from 4 to 5, gym 45 min, scrolled for an hour in bed'); const slow = await slowness(page), t0 = Date.now(); let took = 0;
+    await tap(button(main(page), 'Send')); await expect(page.getByText('Bad habits I read')).toBeVisible(); await expect(page.locator('.tt .tb')).not.toHaveCount(0); took = Date.now() - t0;
+    // A shared machine changes speed from one second to the next: measured before and after.
+    expect(took).toBeLessThan(2000 * Math.max(slow, await slowness(page)));
     await tap(mood(page, 'Good')); await tap(button(main(page), /Grade me$/)); await expect(page.locator('.reveal .g')).toContainText('out of 20'); await calm(page);
     // Six taps and 8 seconds of dictation: well under 20 seconds.
     expect(taps).toBeLessThanOrEqual(5); const grade = Number((await page.locator('.reveal .g b').innerText())); expect(grade).toBeGreaterThanOrEqual(0); expect(grade).toBeLessThanOrEqual(20);
@@ -106,7 +108,9 @@ test.describe('the agents: verdict and one advice first', () => {
   });
   test('hercules: a session in five taps, and the index is only an estimate', async ({ page }) => {
     await open(page, 'founder', '16:40', '#/hercules'); await expect(main(page)).toContainText('Estimate, not a blood test.'); await expect(main(page)).not.toContainText('ng/dL'); await button(main(page), /Log/).first().click(); const s = sheet(page); if (await s.getByLabel('Which sport').count() === 0) await button(s, 'Sport').click();
-    await s.getByLabel('Which sport').selectOption({ label: 'Tennis' }); await s.getByText('7', { exact: true }).click(); await button(s, 'Add').click(); await expect(main(page)).toContainText('Tennis');
+    await s.getByLabel('Which sport').selectOption({ label: 'Tennis' }); await s.getByText('7', { exact: true }).click(); await button(s, 'Add').click(); await said(page, 'Added');
+    // In the list, not in the choices of the form that is closing.
+    const mine = main(page).locator('.card').filter({ has: page.getByRole('heading', { name: 'Sessions' }) }).locator('.row').filter({ hasText: 'Tennis' }); await expect(mine.first()).toContainText(/Today/);
   });
   test('life: a mood in one tap, a dream with its age limit', async ({ page }) => {
     await open(page, 'founder', '16:40', '#/life'); await mood(page, 'Good').click(); await expect(mood(page, 'Good')).toHaveAttribute('aria-checked', 'true'); if (await page.getByLabel('Birth date').count()) { await page.getByLabel('Birth date').fill('2006-03-14'); await button(main(page), 'Save').click(); await expect(page.getByLabel('Birth date')).toHaveCount(0); }

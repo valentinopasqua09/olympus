@@ -6,11 +6,11 @@ import { file, type WHO } from './lives.ts';
 export type Life = keyof typeof WHO | 'nobody';
 /** The last day of a life: its plan exists, nothing is told yet. */
 export function lastDay(life: Life): string { if (life === 'nobody') return '2026-11-12'; const all = (JSON.parse(readFileSync(file(life), 'utf8')) as { events: { at: number }[] }).events; let at = 0; for (const e of all) at = Math.max(at, e.at); return new Date(at + 3600e3).toISOString().slice(0, 10); }
-/** A finger needs a moment between two taps, a robot does not. The app takes two taps on one spot within a third of a second for one (src/ui/tap.ts), so every click of a test waits its turn. Real double taps are tested in tests/e2e/double.spec.ts. */
+/** A finger needs a moment between two taps, a robot does not. The app takes two taps on one spot within a third of a second for one (src/ui/tap.ts), so every click of a test waits its turn. With NERVOUS=1 every click of every test is a real double tap, and nothing may change. */
 const PACE = 380, last = new WeakMap<Page, number>(); let paced = false;
 function human(page: Page): void {
   if (paced) return; paced = true; const proto = Object.getPrototypeOf(page.locator('body')) as Record<'click' | 'check', (this: Locator, options?: object) => Promise<void>>;
-  for (const act of ['click', 'check'] as const) { const real = proto[act]; proto[act] = async function (options) { const p = this.page(), wait = (last.get(p) ?? 0) + PACE - Date.now(); if (wait > 0) await new Promise((ok) => setTimeout(ok, wait)); try { await real.call(this, options); } finally { last.set(p, Date.now()); } }; }
+  for (const act of ['click', 'check'] as const) { const real = proto[act]; proto[act] = async function (options) { const p = this.page(), wait = (last.get(p) ?? 0) + PACE - Date.now(); if (wait > 0) await new Promise((ok) => setTimeout(ok, wait)); try { if (act === 'click' && process.env.NERVOUS) await (this.dblclick as typeof real).call(this, { ...options, delay: 20 }); else await real.call(this, options); } finally { last.set(p, Date.now()); } }; }
 }
 export const watch = (page: Page): string[] => { human(page); const faults: string[] = []; page.on('pageerror', (e) => faults.push(`error: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') faults.push(`console: ${m.text()}`); }); return faults; };
 export async function calm(page: Page, wait = 0): Promise<void> { const b = page.locator('.levelup[open] .btn'); if (wait) await b.waitFor({ timeout: wait }).catch(() => undefined); for (let i = 0; i < 3 && (await b.count()); i++) { await b.click(); await page.waitForTimeout(120); } }

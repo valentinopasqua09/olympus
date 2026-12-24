@@ -22,5 +22,5 @@ const link = (core: Core): Promise<BetweenDevices> => (between ??= MarkStore.ope
 self.addEventListener('message', (m: MessageEvent<Ask | Hello>) => void (async () => {
   const q = m.data; if ('hello' in q) { greet(q.hello); return; }
   try { const core = await ready; post({ id: q.id, ok: true, result: 'view' in q ? core.view(q.view as ViewName, q.at, q.args) : 'act' in q ? await core.act(q.act, q.at) : 'between' in q ? await (await link(core)).do(q.between, q.at) : await core.backup(q.at, q.quiet) }); }
-  catch (e) { post({ id: q.id, ok: false, error: e instanceof Error ? e.message : String(e), code: e instanceof StorageFullError ? 'full' : e instanceof Error && (e.name === 'BackupError' || e.message.startsWith('Refused')) ? 'refused' : 'broken' }); }
+  catch (e) { post({ id: q.id, ok: false, error: e instanceof Error ? e.message : String(e), code: e instanceof StorageFullError ? 'full' : e instanceof Error && e.name === 'BackupError' ? 'file' : e instanceof Error && e.message.startsWith('Refused') ? 'refused' : 'broken' }); }
 })());
