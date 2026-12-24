@@ -20,7 +20,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R13 | Tasks, programme, target grades | in the tutorial and later | src/ui/screens/Job.tsx, Settings.tsx | tests/e2e/screens.spec.ts (job) | 🟡 the tutorial is step 6 |
 | R14 | Import concepts prepared by an outside AI | 15 answer formats | src/agents/job/import.ts | tests/unit/import.test.ts (15 formats and more), screens.spec.ts (copy and paste) | ✅ |
 | R15 | Estimates how long work takes | the lab's error target | src/agents/job/work.ts | tests/sim/zeus.test.ts | ✅ wrong by about 21% |
-| R16 | After each log: work more or switch subject | right-subject target of the lab | src/agents/job/job.ts, study.ts | tests/sim/zeus.test.ts | 🟠 about 65%: first targets (80%, 90%) not reached, floor of 66% accepted (D79, D81) |
+| R16 | After each log: work more or switch subject | right-subject target of the lab | src/agents/job/job.ts, study.ts | tests/sim/zeus.test.ts | 🟠 about 64%: first targets (80%, 90%) not reached, floor of 66% accepted (D79, D81) |
 | R17 | Each of the 4 subjects, and all of them | 4 views and a common one agree | src/app/views/agents.ts, src/ui/screens/Job.tsx | tests/unit/views.test.ts, tests/e2e/look.spec.ts | ✅ |
 | R18 | Aims at better grades | simulated grades above the rivals | src/agents/job/ | tests/sim/zeus.test.ts | ✅ on virtual people |
 | R19 | Flashcard section per subject | changes the memory estimate | src/agents/job/memory.ts | tests/unit/zeus.test.ts, screens.spec.ts (job) | ✅ |
@@ -64,7 +64,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R57 | Tested, checked, corrected | final checklist complete |  |  | ⬜ |
 | R58 | Only the finished copy is sent | no draft sent |  |  | ⬜ |
 | R59 | Quality before speed | nothing removed to go faster |  |  | ⬜ |
-| R60 | Constant realistic simulation | the lab is green at each gate and each night | `simlab/` | `tests/sim/`, `scripts/planted.ts`, tests/e2e/real.spec.ts | 🟡 green at gate 4, gate 5 to come |
+| R60 | Constant realistic simulation | the lab is green at each gate and each night | `simlab/` | `tests/sim/`, `scripts/planted.ts`, tests/e2e/real.spec.ts | 🟡 green at gates 4 and 5. The night of 24 December was red, for the right subject and by luck of few lives (D143) |
 | R61 | The app keeps checking itself | self-check, safe updates, accuracy |  |  | ⬜ |
 | R62 | Own words and own habits can be added | parser uses them after one correction | src/parser/context.ts, understand.ts | tests/unit/parser.test.ts (Zeus learns), screens.spec.ts (my own habit) | ✅ |
 | R63 | Sick mode: lighter plan, no punishment | worked days | src/agents/zeus/plan.ts, grade.ts | tests/unit/zeus.test.ts (ill), grade.test.ts, screens.spec.ts (ill) | ✅ |

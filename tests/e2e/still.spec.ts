@@ -14,6 +14,10 @@ for (const look of ['light', 'dark'] as const) test(`${look}: a still screen is 
   for (const p of ['plan', 'tell', 'job', 'money', 'hercules', 'life', 'reports', 'inbox', 'settings']) { await visit(page, `#/${p}`); expect(await moving(page), p).toEqual([]); }
   await visit(page, '#/'); const home = await moving(page); expect(home.filter((x) => x.inside)).toEqual([]); expect(home.length).toBeLessThanOrEqual(4);
 });
+test('a test waits for the new screen, even when it comes late', async ({ page }) => {
+  await page.addInitScript(() => { let late = false; addEventListener('hashchange', (e) => { if (late) return; e.stopImmediatePropagation(); setTimeout(() => { late = true; dispatchEvent(new HashChangeEvent('hashchange')); late = false; }, 900); }, true); });
+  await open(page, 'nobody'); await visit(page, '#/plan'); expect(await page.locator('main').getAttribute('class')).toContain('p-plan');
+});
 test('the storm of Zeus plays, rests, and wakes when I touch', async ({ page }) => {
   await count(page); await open(page, 'student', '16:40'); expect(await during(page)).toBeGreaterThan(2);
   await page.clock.fastForward(13_000); await page.waitForTimeout(200); expect(await during(page)).toBe(0);

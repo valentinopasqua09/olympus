@@ -20,6 +20,10 @@ export async function open(page: Page, life: Life = 'student', at = '16:40', has
   }
   await page.goto(hash); await ready(page); await calm(page); return day;
 }
-export async function visit(page: Page, hash: string): Promise<void> { await page.evaluate((h) => { location.hash = h; }, hash); await ready(page); }
+/** The new screen has replaced the old one. On a slow machine the old one stays a moment, and a test must not judge it by mistake. */
+export async function visit(page: Page, hash: string): Promise<void> {
+  await page.evaluate((h) => new Promise<void>((done) => { if (location.hash === h) { done(); return; } addEventListener('hashchange', () => done(), { once: true }); location.hash = h; }), hash);
+  await expect(page.locator(`main.p-${hash.replace(/^#\/?/, '').split('/')[0] || 'home'}`)).toBeVisible({ timeout: 15_000 }); await ready(page);
+}
 /** The data of the screen has arrived. */
 export async function ready(page: Page): Promise<void> { await expect(page.locator('main h1').first()).toBeVisible({ timeout: 15_000 }); await expect(page.locator('main [aria-busy=true]')).toHaveCount(0, { timeout: 15_000 }); }

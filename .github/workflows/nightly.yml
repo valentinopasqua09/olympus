@@ -8,7 +8,7 @@ permissions: { contents: read }
 jobs:
   night:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 340
     env:
       VITE_BACKEND_URL: ${{ vars.BACKEND_URL }}
       VITE_BACKEND_KEY: ${{ vars.BACKEND_KEY }}
@@ -21,8 +21,11 @@ jobs:
       # Twelve people, new luck every night. The failing seed is written in the log.
       - run: SIM_GROUP=night SIM_SEEDS=6 SIM_DATE=$(date -u +%F) npx vitest run tests/sim/life.test.ts
       - run: SIM_GROUP=night SIM_SEEDS=4 SIM_DAYS=365 SIM_DATE=$(date -u +%F) npx vitest run tests/sim/reading.test.ts
-      # Zeus against his rivals, on whole lives never seen before.
-      - run: SIM_GROUP=night SIM_SEEDS=3 SIM_DAYS=200 ZEUS_FULL=1 SIM_DATE=$(date -u +%F) npx vitest run tests/sim/zeus.test.ts
+      # Zeus against his rivals, on whole lives never seen before. As many lives as at a gate: with fewer, luck decides (D143).
+      - run: SIM_GROUP=night SIM_SEEDS=5 SIM_DAYS=365 ZEUS_FULL=1 SIM_DATE=$(date -u +%F) npx vitest run tests/sim/zeus.test.ts
+      # The next two run even after a red test: the last one is what keeps Supabase awake.
       - run: node scripts/planted.ts
+        if: ${{ !cancelled() }}
       # Also keeps the free Supabase project active: it pauses after a week without use.
       - run: npm run test:real
+        if: ${{ !cancelled() }}
