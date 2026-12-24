@@ -24,8 +24,8 @@ const WHY: Record<JoinError, string> = { code: 'A code has 10 letters and number
 export function JoinForm({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState(''), [words, setWords] = useState(''), [see, setSee] = useState(false), [busy, set] = useState(false), [why, setWhy] = useState<JoinError | null>(null), s = useSync(), ready = code.trim().length > 0 && words.trim().length > 0;
   const join = async () => {
-    if (!ready || busy) return; set(true); setWhy(null);
-    try { const r = await joinLink(code, words); if (!r.ok) { setWhy(r.why); set(false); return; } forgetCalls(); await sync.look(); await sync.now(); await act({ do: 'open' }); setWords(''); toast(sync.state.trouble ? 'Linked. The rest comes with the internet.' : 'Your devices are linked.'); set(false); onDone(); return; } catch { toast('This browser refused to keep the key. Try again.', { bad: true }); }
+    if (!ready || busy) return; set(true); setWhy(null); const from = location.hash;
+    try { const r = await joinLink(code, words); if (!r.ok) { setWhy(r.why); set(false); return; } forgetCalls(); await sync.look(); await sync.now(); await act({ do: 'open' }); setWords(''); toast(sync.state.trouble ? 'Linked. The rest comes with the internet.' : 'Your devices are linked.'); set(false); /* My days are there before the exchange ends: if I already went to write something, nothing takes me away from it. */ if (location.hash === from) onDone(); return; } catch { toast('This browser refused to keep the key. Try again.', { bad: true }); }
     set(false);
   };
   return <form class="stack" onSubmit={(e) => { e.preventDefault(); void join(); }}>

@@ -7,10 +7,13 @@ const HEADERS = { 'access-control-allow-origin': '*', 'access-control-allow-head
 
 export class FakeServer {
   mood: Mood = 'up';
+  /** Milliseconds before each answer. */
+  wait = 0;
   readonly #local = LocalServer.start();
   async join(context: BrowserContext): Promise<void> { await context.route(/\/rest\/v1\/rpc\//, (r) => this.#answer(r)); }
   async #answer(route: Route): Promise<void> {
     const req = route.request(), local = await this.#local; if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: HEADERS });
+    if (this.wait) await new Promise((ok) => setTimeout(ok, this.wait));
     local.mood = this.mood; const a = await local.answer(req.url(), req.postData()); if (!a) return route.abort(this.mood === 'deaf' ? 'connectionreset' : 'internetdisconnected');
     return route.fulfill({ status: a.status, headers: { ...HEADERS, ...(a.type ? { 'content-type': a.type } : {}) }, body: a.body });
   }

@@ -44,3 +44,15 @@ test('300 words without a comma: a timetable at once, my words kept', async ({ p
   await page.getByLabel('My day').fill(text); const t = Date.now(); await button(page, 'Send').click(); await expect(page.locator('.tt .tb').filter({ hasText: 'Maths' }).first()).toBeVisible(); expect(Date.now() - t).toBeLessThan(6000);
   expect((await copyOf(page)).events.some((e) => e.type === 'dayText' && e.payload.fields.text === text)).toBe(true);
 });
+
+const WORDS = 'river table seven clouds happy piano';
+/** Breaks entries on the disk itself, as a failing disk would. */
+const hurt = (page: Page, how: 'break' | 'lose', n: number) => page.evaluate(([what, count]) => new Promise<number>((ok, no) => {
+  const r = indexedDB.open('olympus-log'); r.onerror = () => no(r.error); r.onsuccess = () => { const t = r.result.transaction('events', 'readwrite'), s = t.objectStore('events'), all = s.getAll(); all.onsuccess = () => { const l = all.result as { id: string; clock: unknown }[]; for (const e of l.slice(20, 20 + count)) if (what === 'lose') s.delete(e.id); else s.put({ ...e, clock: 12 }); }; t.oncomplete = () => { r.result.close(); ok(all.result.length); }; };
+}), [how, n] as const);
+for (const how of ['break', 'lose'] as const) test(`${how === 'break' ? 'damaged' : 'lost'} entries: a red dot, a clear message, and one tap brings them back from the locked copy on the server`, async ({ page }) => {
+  await open(page, 'student', '16:40'); await visit(page, '#/start/safe/one'); await page.getByLabel('Secret words').fill(WORDS); await page.getByLabel('Once more').fill(WORDS); await button(page, 'Lock my days').click(); await expect(page.locator('.code b')).toBeVisible({ timeout: 20_000 });
+  await visit(page, '#/settings/devices'); await expect(main(page)).toContainText('Everything is exchanged', { timeout: 20_000 }); await visit(page, '#/settings/care'); await expect(main(page)).toContainText('Your data is whole', { timeout: 15_000 }); const whole = Number(/(\d+) entries, /.exec(await main(page).innerText())![1]);
+  await hurt(page, how, 7); await page.reload(); await expect(page.locator('main h1').first()).toBeVisible({ timeout: 15_000 }); await calm(page); await visit(page, '#/'); const card = page.locator('.alarmed'); /* In the menu on a Mac, next to the gear of Home on an iPhone. */ await expect(page.locator('a[href="#/settings"] .red, .gear .red').filter({ visible: true })).toHaveCount(1, { timeout: 20_000 }); await expect(card).toContainText(how === 'break' ? '7 entries cannot be read' : /\d+ entries disappeared/, { timeout: 20_000 }); await card.getByRole('link', { name: 'Look' }).or(card.getByRole('button', { name: 'Look' })).click(); await main(page).getByRole('button', { name: /Repair|Look for them/ }).click();
+  await expect(page.locator('.toast')).toContainText('Everything is back', { timeout: 20_000 }); await page.waitForTimeout(how === 'break' ? 2500 : 0); await visit(page, '#/settings/care'); await expect(main(page)).toContainText('Your data is whole', { timeout: 20_000 }); expect(Number(/(\d+) entries, /.exec(await main(page).innerText())![1])).toBeGreaterThanOrEqual(whole);
+});

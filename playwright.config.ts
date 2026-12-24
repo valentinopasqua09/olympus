@@ -6,9 +6,10 @@ export default defineConfig({
   timeout: process.env.CI ? 150_000 : 30_000, expect: { timeout: process.env.CI ? 20_000 : 5_000 },
   // No test ever reaches a real server: everything outside this machine goes to a door that does not exist. The real server has its own tests (tests/real).
   use: { baseURL: 'http://localhost:4173/olympus/', launchOptions: { proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1' } } },
+  // On GitHub two runs follow each other in the same job, with the same files: the second one uses the servers of the first.
   webServer: [
-    { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/olympus/', reuseExistingServer: !process.env.CI },
-    { command: 'npx vite --port 4174 --strictPort', url: 'http://localhost:4174/olympus/tests/e2e/blank.html', reuseExistingServer: !process.env.CI },
+    { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/olympus/', reuseExistingServer: true },
+    { command: 'npx vite --port 4174 --strictPort', url: 'http://localhost:4174/olympus/tests/e2e/blank.html', reuseExistingServer: true },
   ],
   projects: [
     { name: 'mac', use: { ...devices['Desktop Chrome'] } },

@@ -7,6 +7,8 @@ export type Life = keyof typeof WHO | 'nobody';
 /** The last day of a life: its plan exists, nothing is told yet. */
 export function lastDay(life: Life): string { if (life === 'nobody') return '2026-11-12'; const all = (JSON.parse(readFileSync(file(life), 'utf8')) as { events: { at: number }[] }).events; let at = 0; for (const e of all) at = Math.max(at, e.at); return new Date(at + 3600e3).toISOString().slice(0, 10); }
 /** A finger needs a moment between two taps, a robot does not. The app takes two taps on one spot within a third of a second for one (src/ui/tap.ts), so every click of a test waits its turn. With NERVOUS=1 every click of every test is a real double tap, and nothing may change. */
+/** What the drawing below takes on the owner's Mac, in milliseconds. */
+const DRAWN = { chromium: 28, webkit: 50, firefox: 50 };
 const PACE = 380, last = new WeakMap<Page, number>(); let paced = false;
 function human(page: Page): void {
   if (paced) return; paced = true; const proto = Object.getPrototypeOf(page.locator('body')) as Record<'click' | 'check', (this: Locator, options?: object) => Promise<void>>;
@@ -33,5 +35,12 @@ export async function visit(page: Page, hash: string): Promise<void> {
 }
 /** The data of the screen has arrived. */
 export async function ready(page: Page): Promise<void> { await expect(page.locator('main h1').first()).toBeVisible({ timeout: 15_000 }); await expect(page.locator('main [aria-busy=true]')).toHaveCount(0, { timeout: 15_000 }); }
-/** How much slower than a normal device this machine is right now: 1 on the owner's Mac (about 85 ms there), about 4 on a GitHub machine. The limits in seconds are for a real device. */
-export async function slowness(page: Page): Promise<number> { const ms = await page.evaluate(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x = (x * 31 + i) % 1000003; return performance.now() - t + (x < 0 ? 1 : 0); }); return Math.max(1, Math.min(6, ms / 120)); }
+/** How much slower than a normal device this machine is right now, at counting and at drawing: 1 on the owner's Mac, more on a GitHub machine, where nothing is drawn by a graphics card. The limits in seconds are for a real device. */
+export async function slowness(page: Page): Promise<number> {
+  const [count, draw] = await page.evaluate(() => {
+    let t = performance.now(), x = 0; for (let i = 0; i < 2e7; i++) x = (x * 31 + i) % 1000003; const count = performance.now() - t + (x < 0 ? 1 : 0);
+    const box = document.createElement('div'); box.style.cssText = 'position:absolute;visibility:hidden;width:380px;contain:strict;height:10px;overflow:hidden'; for (let i = 0; i < 1500; i++) { const p = document.createElement('p'); p.innerHTML = `A line of my day <b>number ${i}</b>, with <small>small words</small> and a <span class="chip">chip</span>`; box.append(p); }
+    t = performance.now(); document.body.append(box); for (let i = 0; i < 20; i++) { box.style.width = `${300 + i * 7}px`; void box.scrollHeight; } const draw = performance.now() - t; box.remove(); return [count, draw] as const;
+  });
+  if (process.env.SLOWNESS) console.log(`count ${count.toFixed(0)} ms, draw ${draw.toFixed(0)} ms`); return Math.max(1, Math.min(6, Math.max(count / 120, draw / DRAWN[page.context().browser()!.browserType().name() as 'webkit']!)));
+}

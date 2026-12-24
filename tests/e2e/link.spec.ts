@@ -37,6 +37,12 @@ test('two devices: linked with a code and my words, both write offline, both end
 });
 
 const join = async (page: Page, code: string, words: string) => { await page.getByLabel('Code of your space').fill(code); await page.getByLabel('Your secret words').fill(words); await button(page, 'Link this device').click(); };
+test('a slow server: once my days are here I can write at once, and nothing takes me away from it', async ({ browser, contextOptions }, info) => {
+  test.slow(); const server = new FakeServer(), a = await device(browser, { ...contextOptions, ...info.project.use }, server, 'student'), code = await lock(a.page); await state(a.page, 'Everything is exchanged');
+  const { page, faults } = await device(browser, { ...contextOptions, ...info.project.use }, server, 'nobody'); await button(page, 'I already use Olympus').click(); server.wait = 1500; await join(page, code, WORDS);
+  await expect(page.locator('.hero')).toBeVisible({ timeout: 60_000 }); await visit(page, '#/tell'); await page.getByLabel('My day').fill('gym from 15:10'); await expect(page.locator('.toast')).toContainText('Your devices are linked', { timeout: 60_000 }); await page.waitForTimeout(500);
+  expect(new URL(page.url()).hash).toBe('#/tell'); await expect(page.getByLabel('My day')).toHaveValue('gym from 15:10'); expect(faults).toEqual([]);
+});
 test('a wrong code, wrong words, no server: a clear message each time, and nothing changes here', async ({ browser, contextOptions }, info) => {
   const server = new FakeServer(), a = await device(browser, { ...contextOptions, ...info.project.use }, server, 'student'), code = await lock(a.page); await state(a.page, 'Everything is exchanged');
   const b = await device(browser, { ...contextOptions, ...info.project.use }, server, 'founder'), before = await life(b.page), said = b.page.getByRole('alert'); await visit(b.page, '#/settings/devices'); await button(b.page, 'I have a code').click();
