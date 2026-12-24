@@ -1,6 +1,6 @@
 # Progress
 
-**Step 5 of 9 finished. Steps 6 and 7 are built; one joint gate judges them** (first try refused, D153; locked v13/v14, on GitHub: `gh run list --workflow gate.yml`, D178). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since
+**Step 5 of 9 finished. Steps 6 and 7 are built; one joint gate judges them** (first try refused, D153; locked v15/v16, D185, on GitHub: `gh run list --workflow gate.yml`, D178). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -23,9 +23,9 @@
 ## Step 6, built (D147-D152)
 - The tour: `src/app/setup.ts` (logic), `src/ui/screens/Start.tsx` (20 screens), `src/app/week.ts`, `src/core/secret.ts`, `src/app/link.ts`. Tests: `tests/e2e/start.spec.ts` (robot beginner: 6 to 7 minutes), `tests/unit/setup.test.ts`, `tests/sim/start.test.ts`
 
-## Step 7, built, waiting for the gate (D154-D183)
+## Step 7, built, waiting for the gate (D154-D185)
 - Two devices: `src/core/exchange.ts`, `src/app/between.ts` (worker), `src/app/sync.ts` (screen side), `src/app/link.ts`. Calls: `src/app/calls.ts`, `src/app/push.ts`. Updates: `src/app/update.ts`, `src/sw.ts`. Self-check: `src/app/care.ts`, `src/ui/care.ts`, `src/ui/screens/Care.tsx`
-- The lock of the page online: `scripts/lab.ts`, `LAB.json`. History of the scores: `SIM_HISTORY.json`. Days played by three different people on 24 December: every "no" fixed (D170-D172, D176, D182, D183). Two gates stopped for that before any locked life was played
+- The lock of the page online: `scripts/lab.ts`, `LAB.json`. History of the scores: `SIM_HISTORY.json`. Days played by three different people on 24 December: every "no" fixed (D170-D172, D176, D182, D183). 328 new messages read, all repaired (D185); about 1 unseen message in 7 still has a fault
 - The server's own database code runs in the tests (`tests/server/local.ts`, PGlite). The 16 disasters are listed in `tests/unit/disasters.test.ts`. `NERVOUS=1` doubles every tap of the screen tests
 - **The real sync server is full** (5 spaces of 5, made by my own tests, D160). The owner pastes `supabase/cleanup-2026-12-24.sql` once in the project olympus; then `npm run test:real` and the two-device test on the real server
 
@@ -39,7 +39,7 @@
 - The right subject has its own check on GitHub, "Right subject", after each night (D146). It can be red: the true level is under the floor. Never soften it
 - Fair grade 0.80 to 0.81 for a target of 0.80: almost no room to lose any
 - Tricky words: about 1 hard trap sentence in 20 can still fool Zeus. So a bad habit is shown with "not me" before it counts (D34)
-- "then my phone for an hour" is shown as unknown words. Supabase pause: should be prevented by the night job; confirm after 29 December 2026
+- The phone speed test hung once for 3 minutes on 24 December (32 passes just after, 30 of them under load): cause unknown, watch it. Supabase pause: should be prevented by the night job; confirm after 29 December 2026
 - Mac browser storage is shared with the owner's other app: see D09
 
 ## How to run

@@ -63,7 +63,7 @@ export function dayView(app: Olympus, at: At, args: { day?: Day } = {}): DayView
     if (d?.wake != null) chips.push(`Up at ${clock(d.wake)}`); if (d?.bed != null) chips.push(`Bed at ${clock(d.bed)}`);
     for (const g of u.grades) chips.push(`${SUBJECT_NAME[g.subject]}: ${g.value}/20`); for (const m of u.money) chips.push(`${euros(m.cents)} ${m.type}`);
     if (u.weightKg !== null) chips.push(`${u.weightKg} kg`); for (const p of new Set(u.pains)) chips.push(`Pain: ${p}`); if (d?.sick) chips.push('Ill');
-    for (const w of u.tomorrow) chips.push(`Tomorrow: ${nameOf(now, w)}`); for (const n of u.notDone) if (n.why !== 'denied') chips.push(`Not done: ${nameOf(now, n)}`);
+    for (const w of u.tomorrow) chips.push(`${w.later ? 'Later' : 'Tomorrow'}: ${nameOf(now, w)}`); for (const n of u.notDone) if (n.why !== 'denied') chips.push(`Not done: ${nameOf(now, n)}`);
   }
   return {
     day, name: sayDay(day, now.today), date: longDate(day), today: now.today, future, minute: day === now.today ? now.minute : null, me: { wake: now.me.wake, bed: now.me.bed },

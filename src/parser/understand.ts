@@ -51,7 +51,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     if (subject && (has('watch') || act.id === 'scrolling:youtube')) return study();
     if (SLIP_ACTS.has(act.a)) return has('watch') && act.a === 'video-games' ? make('hobby', 'watching') : make(act.a, act.title, { slip: act.a, ...(act.doubt ? { sure: 0.4 } : {}) });
     if (['social', 'meal'].includes(act.a) && g.words.some((x) => /^(with|avec) /.test(x) && /(parents|family|famille|mum|mom|dad|mere|pere|grand|brother|sister|frere|soeur|cousin|aunt|uncle|tante|oncle)/.test(x))) return make('family', 'family');
-    if (act.a === 'meal' && has('company')) return make('social', 'friends');
+    if ((act.a === 'meal' || g.words.some((x) => /(beach|plage|lake|lac)$/.test(x))) && has('company')) return make('social', 'friends');
     if ((/^(bus|train|metro|tram|rer)$/.test(g.key) || (act.id === 'rest:break' && !g.times.some((x) => x.from || x.to))) && (!timed || act.id === 'rest:break')) return null;
     return make(act.a, act.title);
   }
@@ -103,13 +103,29 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     const hinted = context.businesses.filter((b) => b.title.toLowerCase().split(/\W+/).some((x) => x.length >= 4 && (g.words.includes(x) || g.words.includes(`${x}s`))));
     const id = business?.id ?? (context.businesses.length === 1 ? context.businesses[0]!.id : nearBusiness ?? (hinted.length === 1 ? hinted[0]!.id : null));
     const p = part?.k === 'part' ? part : has('post') ? { part: 'clients' as const, action: 'social post' } : null;
-    if (!business && !timed && !has('work') && !act && !(part && nearBusiness)) return null;
+    if (!business && !timed && !has('work') && !act && !(part && nearBusiness) && !(part?.k === 'part' && real(g) && (part.action === 'cold messages' || /^(shipped|packed|expedie|emballe)( .*)? (orders?|commandes?|colis|parcels?|packages?)$/.test(g.words.join(' '))))) return null;
     return make('business', context.businesses.find((b) => b.id === id)?.title ?? 'business', { business: id, part: p?.part ?? null, action: p?.action ?? '', sure: id ? 1 : 0.7 });
   }
 }
 
 const same = (a: { activity: string; subject: Subject | null; sport: string | null; business?: string | null }, b: { activity: string; subject: Subject | null; sport: string | null; business?: string | null }) =>
   a.activity === b.activity && (a.subject === b.subject || !a.subject || !b.subject) && (a.sport === b.sport || !a.sport || !b.sport) && (!a.business || !b.business || a.business === b.business);
+/** "Next friday", "lundi", "after-demain" in the same sentence, and no "tomorrow": another day than tomorrow. */
+function notTomorrow(reading: Reading, g: Group): boolean {
+  const w = reading.tokens.map((t) => t.w); let a = g.i, b = g.j; while (a > 0 && !/^[.;!?]$/.test(w[a - 1]!)) a--; while (b < w.length && !/^[.;!?]$/.test(w[b]!)) b++;
+  const said = ` ${w.slice(a, b).join(' ')} `;
+  return / (apres demain|day after tomorrow) /.test(said) || (!/ (tomorrow|demain|tmrw|tmr) /.test(said) && / ((mon|tues|wednes|thurs|fri|satur|sun)day|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|weekend|week end|next (week|month)|(semaine|mois) prochaine?) /.test(said));
+}
+/** "Gave 30€ to my brother", "lost 20€", "found 10€", "baby-sitting, 50€", "cinema, 45€": which way did the money go? null = I ask nothing and show it. */
+function handOver(reading: Reading, g: Group, last: Item | undefined, text: number): 'revenue' | 'cost' | null {
+  const w = reading.tokens.map((t) => t.w), before = w.slice(Math.max(0, g.i - 4), g.i).join(' '), after = w.slice(g.j, g.j + 5).join(' ');
+  if (/^(but |mais )?(my |mon |ma )?(dad|mum|mom|parents|papa|maman|pere|mere|he|she|they|il|elle|ils|\w+) (paid|paye|a paye|ont paye|m a|treated|invited)/.test(after)) return null;
+  if (/(^| )(gave me|m a donne|m ont donne|won|found|trouve|gagne|argent de poche|pocket money|got|recu|eu)( \w+)?$/.test(before)) return 'revenue';
+  if (/(^| )(customers?|clients?|sales|ventes|commandes|orders)( |$)/.test(w.slice(Math.max(0, g.i - 8), g.j).join(' '))) return 'revenue';
+  if (/(^| )(lost|perdu|gave|give|donne|lent|prete|refunded|rembourse|tipped|fine|amende|paid back|cost|coute)( \w+)?$/.test(before) || /^(d|de) [a-z]{3,}/.test(after) || /(midi|lunch)$/.test(w.slice(g.i, g.j).join(' '))) return 'cost';
+  if (!last || last.text !== text || g.i - last.group.j > (last.times.length ? 14 : 6) || /[.;!?]/.test(w.slice(last.group.j, g.i).join(' '))) return null;
+  return last.activity === 'chores' && last.title === 'helping' ? 'revenue' : ['meal', 'social', 'transport'].includes(last.activity) || (last.activity === 'hobby' && ['watching', 'outing', 'visiting'].includes(last.title)) || (last.activity === 'chores' && last.title === 'shopping') ? 'cost' : null;
+}
 /** One says when, the other how long. */
 const complete = (a: Time, b: Time) => (a.from !== undefined && !a.to && a.minutes === undefined && b.minutes !== undefined && !b.from) || (b.from !== undefined && !b.to && b.minutes === undefined && a.minutes !== undefined && !a.from);
 /** "Sold 2 lessons for 50 euros", "acheté un livre 12€": where the sale or the purchase begins, at most a few words before `i`, in the same sentence. */
@@ -145,7 +161,9 @@ function moodOf(g: Group, reading: Reading): number | null {
   const edge = (x: string | undefined) => x === undefined || /^[.,;!?]$/.test(x);
   let left = g.i - 1;
   while (/^(pretty|so|very|really|super|quite|kinda|kind|of|a|bit|assez|plutot|un|peu|vraiment|tres|trop|and|et|but|mais|also)$/.test(w[left] ?? '')) left--;
-  const mine = g.j - g.i > 1 || /(^| )(today|hui) (was|is|has been|c etait|c est|etait)( \w+)?$/.test(near.join(' ')) || near.some((x) => /^(feel|felt|feeling|am|m|suis|sens|sentais|etais|humeur|mood|day|journee|moral)$/.test(x)) || /^(day|journee|mood|humeur|today|aujourd)$/.test(next) || (edge(w[left]) && (edge(w[g.j]) || /^(about|because|by|but|and|et|mais|car|parce|a|par|pour|de|d|today|aujourd|ce|this|with|que|que)$/.test(w[g.j] ?? ''))) || ((near.at(-1) === 'un' || near.at(-1) === 'peu' || near.at(-1) === 'bit' || near.at(-1) === 'so') && near.length > 0);
+  // "Sunburnt but happy", "énervé contre moi".
+  const alone = (/^(but|mais)$/.test(near.at(-1) ?? '') && edge(w[g.j])) || (/^(contre|with|at)$/.test(next) && /^(moi|myself)$/.test(w[g.j + 1] ?? ''));
+  const mine = alone || g.j - g.i > 1 || /(^| )(today|hui) (was|is|has been|c etait|c est|etait)( \w+)?$/.test(near.join(' ')) || near.some((x) => /^(feel|felt|feeling|am|m|suis|sens|sentais|etais|humeur|mood|day|journee|moral)$/.test(x)) || /^(day|journee|mood|humeur|today|aujourd)$/.test(next) || (edge(w[left]) && (edge(w[g.j]) || /^(about|because|by|but|and|et|mais|car|parce|a|par|pour|de|d|today|aujourd|ce|this|with|que|que)$/.test(w[g.j] ?? ''))) || ((near.at(-1) === 'un' || near.at(-1) === 'peu' || near.at(-1) === 'bit' || near.at(-1) === 'so') && near.length > 0);
   if (!mine) return null;
   return g.neg ? (s.v >= 4 ? 2 : s.v <= 2 ? 3 : 2) : s.v;
 }
@@ -178,11 +196,13 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         const sells = items.at(-1), business = b?.k === 'business' ? b.id : nearBusiness?.k === 'business' && near!.j >= g.i - 4 ? nearBusiness.id : taught(near) && sells?.group === near ? sells!.business : null;
         const lesson = [near, reading.groups[k - 2]].find((x) => taught(x) && g.i - x!.j <= 12 && !reading.tokens.slice(x!.j, g.i).some((t) => /^[.;!?]$/.test(t.w)));
         // "Gave a lesson, 20€", "donné un cours, payé 20€": that is what the lesson brought, unless I say that I bought something.
-        const type = lesson && !has('invest') && !reading.tokens.slice(lesson.j, g.j + 1).some((t) => /^(spent|spend|bought|buy|achete|acheter|depense|cost|coute)$/.test(t.w)) ? 'revenue' as const : has('invest') ? 'investment' as const : has('spend') ? 'cost' as const : has('earn', 'got') || g.senses.some((x) => x.k === 'part' && x.part === 'selling') ? 'revenue' as const : reading.tokens[g.i - 1]?.w === 'sent' ? 'cost' as const : tradeAt(reading, g.i, SOLD) !== null ? 'revenue' as const : tradeAt(reading, g.i, BOUGHT) !== null ? 'cost' as const : null;
+        const type = lesson && !has('invest') && !reading.tokens.slice(lesson.j, g.j + 1).some((t) => /^(spent|spend|bought|buy|achete|acheter|depense|cost|coute)$/.test(t.w)) ? 'revenue' as const : has('invest') ? 'investment' as const : has('spend') ? 'cost' as const : has('earn', 'got') || g.senses.some((x) => x.k === 'part' && x.part === 'selling') ? 'revenue' as const : reading.tokens[g.i - 1]?.w === 'sent' ? 'cost' as const : tradeAt(reading, g.i, SOLD) !== null ? 'revenue' as const : tradeAt(reading, g.i, BOUGHT) !== null ? 'cost' as const : handOver(reading, g, items.at(-1), n);
         // "Sold 2 lessons, 50€", "acheté un livre 12€": the thing is not something I did.
         const from = type === 'revenue' ? tradeAt(reading, g.i, SOLD) : type === 'cost' ? tradeAt(reading, g.i, BOUGHT) : null; if (from !== null) { goods.push({ text: n, from: reading.tokens[from]!.from, to: g.to }); while (items.at(-1)?.text === n && items.at(-1)!.group.i > from && !items.at(-1)!.times.length && items.at(-1)!.activity !== 'business') items.pop(); }
+        // "Payé 12,50 de resto": what the money was for, not two more hours of my day.
+        if (type === 'cost') { const j = g.j, bought = reading.groups[k + 1]; if (bought && /^(de|d|pour|en|on|for)$/.test(reading.tokens[j]?.w ?? '') && bought.i - j <= 3 && !bought.times.length) { bought.dropped = true; goods.push({ text: n, from: g.from, to: bought.to }); } }
         if (type) for (const m of money) out.money.push({ type, cents: m.cents, business }); else out.unknown.push({ quote: quote(g.from, g.to), span });
-        return;
+        if (!g.met || !g.times.length) return;
       }
       if (has('sick') && g.senses.length === 0) { if (real(g) && !/^(coach|teacher|prof|friend|pote|mum|mom|dad|mere|pere|soeur|frere|sister|brother|partner|binome|cousin|cousine|il|elle|he|she)$/.test(reading.tokens[g.i - 1]?.w ?? '')) out.sick = true; return; }
       if (has('neutral') && g.senses.length === 0) return;
@@ -208,6 +228,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         if ((has('bed') || (has('asleep') && night !== undefined && night >= 1230)) && !g.neg && !g.other && night !== undefined) {
           const after = reading.groups[k + 1], before = reading.groups[k - 1], link = (a: number, b: number) => reading.tokens.slice(a, b).map((t) => t.w);
           const thenWoke = after?.tags.has('wake') && after.i - g.j <= 12 && !link(g.j, after.i).some((x) => /^[.;!?]$/.test(x)), because = before?.tags.has('wake') && link(before.j, g.i).some((x) => /^(because|since|as|cause|car|parce|vu)$/.test(x));
+          // "Fell asleep at my desk around 3, woke up at 4:30": an hour and a half is a nap, not a night.
+          const upAt = thenWoke && has('asleep') ? after!.times.find((t) => t.from)?.from : undefined, dozed = upAt && g.times.find((t) => t.from)!.from!.find(([x]) => x >= 660 && x < 1260 && upAt.some(([y]) => y - x > 0 && y - x <= 180));
+          if (dozed && !g.words.some((x) => /soir|night|bed/.test(x))) { items.push({ ...start, activity: 'nap', title: 'nap', times: [{ ...g.times.find((t) => t.from)!, from: [dozed], to: [upAt.find(([y]) => y - dozed[0] > 0 && y - dozed[0] <= 180)!] }] }); after!.dropped = true; return; }
           const m = g.times.find((t) => t.from)!.from!, hour = m.find(([x]) => x >= 1200)?.[0] ?? m[0]![0];
           if (g.day === 'yesterday' || thenWoke || because || Math.min(...m.map(([x]) => (x < 480 ? x + 1440 : x))) > writtenAt + 15) { if (g.day !== 'tomorrow' && !g.future && !g.intent) out.lastBed = hour < 480 ? hour + 1440 : hour; return; }
         }
@@ -241,10 +264,21 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       // "stickers jusqu'à 10h, livré": delivered. The same letters without the accent are a book.
       const sold = items.at(-1)?.activity === 'business' && items.at(-1)!.text === n && !g.times.length && g.words.join(' ') === 'livre' && (reading.tokens[g.i]?.accent || g.link === 'comma');
       if (sold) g.senses.splice(0, g.senses.length, { k: 'part', part: 'selling', action: 'selling' });
-      const named = reading.groups.slice(0, k).flatMap((x) => x.senses.flatMap((s) => (s.k === 'business' ? [s.id] : []))).at(-1) ?? null, m = meaning(g, context, named);
+      const named = reading.groups.slice(0, k).flatMap((x) => x.senses.flatMap((s) => (s.k === 'business' ? [s.id] : []))).at(-1) ?? null, m = meaning(g, context, named) ?? (g.skip && !g.other && g.senses.some((s) => s.k === 'concept' && s.s === null && /^(English|French|History|Philosophy|Literature|Economics|Biology|Spanish|German|Geography)$/.test(s.title)) ? { ...meaning({ ...g, skip: false, times: [{ i: g.i, j: g.j, minutes: 60 }] }, context, named)!, activity: 'class' as const } : null);
       if (!m) { if (g.unknown && g.times.length === 0) return; return; }
       // "At Sam's", "chez Léa", said right after: the place of the evening.
       if (m.activity === 'social' && /^(at|chez)$/.test(reading.tokens[g.j]?.w ?? '') && reading.tokens[g.j + 1]?.kind === 'word') { const end = reading.tokens[g.j + 2]?.w === 's' ? g.j + 2 : g.j + 1; goods.push({ text: n, from: reading.tokens[g.j]!.from, to: reading.tokens[end]!.to }); }
+      if (['social', 'family'].includes(m.activity) && !g.times.length && reading.tokens.slice(Math.max(0, g.i - 3), g.i + 1).some((x) => /^(argued|arguing|fought|argument|dispute|disputee|engueule|engueulee|embrouille|embrouillee)$/.test(x.w))) return;
+      if (['social', 'family', 'meal'].includes(m.activity) && real(g) && !g.times.length) {
+        const before = items.at(-1), close = before && before.text === n && !before.times.length && g.day === before.group.day && g.i - before.group.j <= 6;
+        // "Mum's birthday": the family. "Date night, cinema then restaurant", "birthday, we ate at a restaurant", "cheat meal, pizza": one moment, told in two words.
+        if (/^(birthday|bday|anniv|anniversaire|birthday party)$/.test(g.words[0] ?? '') && (/^(mum|mom|dad|mother|father|sister|brother) s$/.test(reading.tokens.slice(Math.max(0, g.i - 2), g.i).map((x) => x.w).join(' ')) || /^(de|d) ?(ma |mon |la |le )?(mere|pere|soeur|frere|grand|mamie|papi|cousin|cousine|tante|oncle|maman|papa)/.test(reading.tokens.slice(g.j, g.j + 3).map((x) => x.w).join(' ')))) { m.activity = 'family'; m.title = 'family'; }
+        const evening = items.findLast((x) => x.text === n && ['social', 'family'].includes(x.activity) && !x.times.length && g.i - x.group.j <= 12), outing = /^(restaurant|resto|bar|pub)$/.test(g.words.at(-1) ?? '');
+        if (outing && evening && !reading.tokens.slice(evening.group.j, g.i).some((x) => /^[.;!?]$/.test(x.w))) return;
+        if (close && m.activity === 'meal' && before.activity === 'meal' && ['food', 'meal'].includes(m.title) && ['comma', 'and', 'none'].includes(g.link)) return;
+      }
+      // "Won 3-1 at football, played 90 min": how long the match was.
+      const played = items.at(-1); if (m.what && m.title === 'played' && played?.text === n && !played.times.length && ['sport', 'video-games', 'hobby'].includes(played.activity) && g.i - played.group.j <= 8) { played.times = g.times; return; }
       if (m.activity === 'sport' && real(g)) {
         const other = notTraining(reading, g), last = items.at(-1), near = last && last.text === n && g.i - last.group.j <= 5 ? last : null; if (other) goods.push({ text: n, from: reading.tokens[g.i]!.from, to: reading.tokens[Math.min(reading.tokens.length, g.j + (other === 'body' ? 4 : 1)) - 1]!.to });
         if (other === 'body') return;
@@ -260,8 +294,19 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       const teaches = m.activity === 'chores' && taught(g) && !g.words.some((x) => /^(taught|teaching|tutoring) my/.test(x)) ? context.businesses.filter((b) => /tutor|lesson|teach|coach|soutien|cours\b|prof\b/i.test(b.title)) : [];
       if (teaches.length === 1) Object.assign(m, { activity: 'business', title: teaches[0]!.title, business: teaches[0]!.id, action: 'delivery', part: 'selling' });
       const item: Item = { ...m, times: g.times, writtenAt, group: g, text: n, each: g.times.some((x) => /^(each|chacun|chacune)$/.test(reading.tokens[x.j]?.w ?? '')) };
+      // "3 past papers, 1h each": three hours.
+      const some = Number(reading.tokens[g.i - 1]?.w), one = item.times[0]; if (item.each && Number.isInteger(some) && some >= 2 && some <= 10 && item.times.length === 1 && one?.minutes !== undefined && !one.from && one.minutes * some <= 720) { item.times = [{ ...one, minutes: one.minutes * some }]; item.each = false; }
+      // "Wrote a python script for class": homework, not a lesson.
+      if (item.activity === 'class' && reading.tokens.slice(g.i + 1, g.j).some((x) => /^(for|pour)$/.test(x.w)) && (item.subject || has('homework'))) item.activity = 'study';
+      // "Oral d'anglais demain, j'ai répété 45 min": not a play.
+      if (item.title === 'theatre' && g.words.some((x) => /repet/.test(x)) && reading.tokens.slice(Math.max(0, g.i - 10), g.j + 6).some((x) => /^(oral|expose|soutenance|presentation|kholl?e)$/.test(x.w))) { item.activity = 'study'; item.title = 'study'; item.vagueSubject = true; }
+      // "What are my notes: 15 in chemistry": the word for the grades, not work.
+      if (item.activity === 'study' && !item.subject && !item.times.length && has('got') && g.words.some((x) => /^notes?$/.test(x)) && reading.groups[k + 1]?.facts.some((f) => f.f === 'grade')) return;
       // "rentré des cours à 17h": the end of the class.
       if (item.activity === 'class' && /^(des|de|du|from|of)$/.test(reading.tokens[g.i - 1]?.w ?? '') && reading.tokens.slice(Math.max(0, g.i - 4), g.i).some((x) => /^(rentre|rentree|sorti|sortie|revenu|revenue|back|home|came|returned|out)$/.test(x.w))) item.times = g.times.map((x) => { if (!x.from || x.to) return x; const { from, ...rest } = x; return { ...rest, to: from }; });
+      // "Family dinner until 10", "party until 2": the evening.
+      if (['social', 'family'].includes(item.activity) && /(dinner|diner|soir|soiree|evening|night|party|bar|repas)/.test(reading.tokens.slice(g.i, g.j).map((x) => x.w).join(' '))) item.times = item.times.map((x) => (x.to && !x.from && x.to.some(([y]) => y >= 1080) ? { ...x, to: x.to.filter(([y]) => y >= 1080) } : x));
+      if (item.activity === 'video-games' && item.slip && writtenAt >= 1260) item.times = item.times.map((x) => (x.to && !x.from && x.to.some(([y]) => y >= 1080) ? { ...x, to: x.to.filter(([y]) => y >= 1080) } : x));
       if (g.day === 'yesterday' || g.other || (g.about && item.slip)) return;
       if (item.activity === 'social' && /(with|avec)$/.test(g.words.at(-1) ?? '') && /^((my|mes|ma|mon|the|la|les) )?(parents|family|famille|mum|mom|dad|mere|pere|maman|papa|grandparents|grandma|grandpa|brothers?|sisters?|freres?|soeurs?|cousins?|cousines?)( |$)/.test(reading.tokens.slice(g.j, g.j + 2).map((x) => x.w).join(' '))) { item.activity = 'family'; item.title = 'family'; }
       // "my aunt came over": the family, not a friend.
@@ -271,11 +316,13 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       // "Sold 2 lessons" (vendu 2 cours): something I sold, not a class.
       if (!item.times.length && item.activity === 'class' && tradeAt(reading, g.i, SOLD) !== null) return;
       const wish = { activity: item.activity as Activity, subject: item.subject, sport: item.sport };
-      if (g.day === 'tomorrow' || (g.future && !g.intent)) { if (!g.neg && !item.what && !item.slip) out.tomorrow.push(wish); return; }
+      if (g.day === 'tomorrow' || (g.future && !g.intent)) { if (!g.neg && !item.what && !item.slip) out.tomorrow.push(notTomorrow(reading, g) ? { ...wish, later: true } : wish); return; }
       if (!real(g)) {
         if (item.what || (g.intent && g.skip)) return;
         // "Nothing for school today": no study at all, so there is nothing to ask about it.
         if (item.activity === 'class' && !item.subject && reading.tokens.slice(Math.max(0, g.i - 6), g.i).some((x) => /^(nothing|anything|rien|zero)$/.test(x.w))) wish.activity = 'study';
+        // "Séché l'anglais": a lesson, not homework.
+        if (g.skip && wish.activity === 'study' && !has('work', 'homework')) wish.activity = 'class';
         const why: NotDone['why'] = g.neg || (g.avoided && !g.almost) ? 'denied' : g.skip ? 'skipped' : g.almost ? 'almost' : 'intended';
         // "Actually I didn't go to the gym" takes back what I said before.
         const before = n > 0 || linkedByFix(reading, g) ? items.findLastIndex((x) => same(x as never, wish)) : -1;
@@ -283,7 +330,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         if (!item.slip && !['rest', 'transport', 'meal'].includes(item.activity) && !out.notDone.some((x) => same({ ...x, business: null }, { ...wish, business: null }))) out.notDone.push({ ...wish, why });
         return;
       }
-      if (item.slip && item.sure < 0.6) { if ((g.tags.has('earn') || g.tags.has('spend')) && !g.tags.has('play')) return; item.asks = item.slip; item.slip = null; items.push(item); return; }
+      if (item.slip && item.sure < 0.6) { if ((g.tags.has('earn') || g.tags.has('spend')) && !g.tags.has('play') && !g.times.length) return; item.asks = item.slip; item.slip = null; items.push(item); return; }
       // "two classes, physics at 8 and maths at 10", "class from 1 to 5, amphi de maths"
       const lastItem = items.at(-1);
       if (item.activity === 'study' && !g.tags.has('work') && !g.tags.has('homework') && ['comma', 'and'].includes(g.link) && item.times.some((t) => t.from) && lastItem?.activity === 'class' && lastItem.text === n && !lastItem.times.some((t) => t.from && t.to) && (lastItem.subject === null ? !lastItem.times.length : lastItem.listed)) { item.activity = 'class'; item.listed = true; if (lastItem.subject === null) items.pop(); }
@@ -299,7 +346,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         // "off to school, we had classes until 3"; "worked on stickers: 2 designs and 10 messages, it took me 2h"
         || (x.text === n && x === items.at(-1) && !x.times.some((t) => t.from || t.to || t.minutes !== undefined) && ((x.activity === 'class' && item.times.length > 0) || (x.activity === 'business' && !g.senses.some((s) => s.k === 'business'))))
         // "physics from 4:30 to 5:30, did the exercises on waves": the exercises are what I did in that hour.
-        || (x.text === n && x === items.at(-1) && x.activity === 'study' && x.times.some((t) => t.minutes !== undefined || (t.from && t.to)) && !item.times.length && ['comma', 'none', 'verb'].includes(g.link) && g.i - x.group.j <= 8 && !g.tags.has('again') && !g.words.includes('more'))
+        || (x.text === n && x === items.at(-1) && x.activity === 'study' && x.times.some((t) => t.minutes !== undefined || (t.from && t.to)) && !item.times.length && ['comma', 'none', 'verb'].includes(g.link) && g.i - x.group.j <= (x.subject === null ? 12 : 8) && !g.tags.has('again') && !g.words.includes('more'))
         // "worked on logo design from 10 to 12, did the orders": what I did in those two hours, not two more hours.
         || (x.text === n && x === items.at(-1) && x.activity === 'business' && !item.times.length && ['comma', 'and', 'none', 'verb'].includes(g.link) && g.i - x.group.j <= 18 && !g.senses.some((s) => s.k === 'business'))));
       if (twin >= 0) {
@@ -321,6 +368,11 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
     for (const x of [...reading.lonelyTimes, ...reading.groups.flatMap((y) => (y.neg || y.day !== 'today' ? [] : y.times))]) if (x.from && !x.to && x.minutes === undefined && reading.tokens.slice(Math.max(0, x.i - 3), x.i + 1).some((t) => /^(home|maison|rentre|rentree|rentres)$/.test(t.w))) {
       const night = items.findLast((y) => y.text === n && y.group.j <= x.i), t = night?.times.length === 1 ? night.times[0]! : null;
       if (night && ['social', 'family'].includes(night.activity) && t?.from && t.i !== x.i && !t.to && t.minutes === undefined) night.times = [{ ...t, to: x.from }];
+    }
+    // "Tomorrow I must finish the CS project, today only 20 min on it": those 20 minutes were done.
+    for (const x of [...reading.lonelyTimes, ...reading.groups.filter((y) => y.day === 'tomorrow' || y.future || y.intent).flatMap((y) => y.times.filter((z) => z.i >= y.j))]) if (x.minutes !== undefined && !x.from && /^((on|at) (it|that|this)|dessus)\b/.test(reading.tokens.slice(x.j, x.j + 2).map((y) => y.w).join(' ')) && reading.tokens.slice(Math.max(0, x.i - 5), x.i).some((y) => /^(today|did|spent|fait|passe|auj|hui|aujourd|worked|only)$/.test(y.w))) {
+      const about = reading.groups.findLast((y) => y.j <= x.i && !y.unknown && (y.day === 'tomorrow' || y.future || y.intent)), m = about && !about.neg ? meaning(about, context, null) : null;
+      if (m && !m.slip && !m.what) { items.push({ ...m, times: [x], writtenAt, group: about!, text: n }); goods.push({ text: n, from: reading.tokens[x.i]!.from, to: reading.tokens[Math.min(reading.tokens.length, x.j + 2) - 1]!.to }); }
     }
     for (const x of reading.lonelyTimes) if (x.minutes !== undefined || (x.from && x.to)) { let b = x.j; while (b < reading.tokens.length && b < x.j + 4 && reading.tokens[b]!.kind === 'word' && !reading.groups.some((g) => b >= g.i && b < g.j)) b++; const from = reading.tokens[x.i]!.from, to = reading.tokens[b - 1]!.to; if (!reading.leftovers.some(([p, q]) => p < b && q > x.i)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
     for (const [a, b] of reading.leftovers) { const from = reading.tokens[a]!.from, to = reading.tokens[b - 1]!.to; if (!items.some((x) => x.what && x.text === n && x.group.from <= from && x.group.to >= to) && !goods.some((x) => x.text === n && x.from <= from && x.to >= to)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }

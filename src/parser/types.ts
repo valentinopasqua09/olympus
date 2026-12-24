@@ -52,7 +52,7 @@ export interface Understood {
   money: Money[];
   /** Habit key -> how many times. Only what is certain: a doubt becomes a question. */
   slips: Record<string, number>;
-  notDone: NotDone[]; tomorrow: Wish[];
+  notDone: NotDone[]; /** What I say about the days to come. `later`: not tomorrow ("next friday"). */ tomorrow: (Wish & { later?: true })[];
   questions: Question[];
   /** Words that meant nothing to Zeus. Shown, never hidden. */
   unknown: { quote: string; span: Span }[];

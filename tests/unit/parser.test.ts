@@ -13,7 +13,7 @@ import { lessonCounts, lessonFrom, understand } from '../../src/parser/understan
 import { CONTEXT, got, parseCases } from '../parser/brief.ts';
 
 const load = (name: string) => parseCases(readFileSync(`tests/parser/${name}.txt`, 'utf8'));
-const FILES = ['sentences', 'stories', ...Array.from({ length: 15 }, (_, i) => `stories${i + 2}`), 'several', 'frozen'];
+const FILES = ['sentences', 'stories', ...Array.from({ length: 21 }, (_, i) => `stories${i + 2}`), 'several', 'frozen'];
 const tell = (text: string, context: ReadingContext = CONTEXT, writtenAt = 1980): Understood => understand([{ text, writtenAt }], context);
 const asksSlip = (u: Understood) => u.questions.some((q) => q.ask === 'slip');
 
@@ -281,4 +281,13 @@ describe('half 4, and lifts', () => {
     expect(readLifts(at('gym 1h, bench 4x8 at 60 then squats 3x10 at 80, then maths 1h').blocks[0]!.details)).toHaveLength(2);
     expect(readLifts(at('squat 5x5 at 100 kg').blocks[0]!.details)).toEqual([{ exercise: 'squat', sets: 5, reps: 5, kg: 100 }]);
   });
+});
+
+it('another day than tomorrow is never called tomorrow (D185)', () => {
+  const plans = (text: string) => tell(text).tomorrow.map((x) => [x.activity, x.subject, x.later === true]);
+  expect(plans('interro de chimie vendredi')).toEqual([['exam', 'chemistry', true]]);
+  expect(plans('the chemistry test is next friday')).toEqual([['exam', 'chemistry', true]]);
+  expect(plans('controle de maths apres-demain')).toEqual([['exam', 'maths', true]]);
+  expect(plans('physics midterm tomorrow at 9')).toEqual([['exam', 'physics', false]]);
+  expect(tell('had a maths exam on monday').tomorrow).toEqual([]);
 });
