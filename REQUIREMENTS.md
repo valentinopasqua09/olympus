@@ -24,7 +24,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R17 | Each of the 4 subjects, and all of them | 4 views and a common one agree | src/app/views/agents.ts, src/ui/screens/Job.tsx | tests/unit/views.test.ts, tests/e2e/look.spec.ts | ✅ |
 | R18 | Aims at better grades | simulated grades above the rivals | src/agents/job/ | tests/sim/zeus.test.ts | ✅ on virtual people |
 | R19 | Flashcard section per subject | changes the memory estimate | src/agents/job/memory.ts | tests/unit/zeus.test.ts, screens.spec.ts (job) | ✅ |
-| R20 | Study notifications say what, which subject, how long | all 3 are always there | src/agents/zeus/notices.ts | tests/unit/zeus.test.ts (each with a length) | 🟡 not sent yet |
+| R20 | Study notifications say what, which subject, how long | all 3 are always there | src/agents/zeus/notices.ts, src/app/calls.ts | tests/unit/zeus.test.ts (each with a length), tests/unit/sync.test.ts, tests/server/queue.test.ts | ✅ |
 | R21 | Physical information, editable over time | history kept after a change | src/ui/screens/Hercules.tsx, Settings.tsx | tests/unit/log.test.ts, screens.spec.ts | ✅ |
 | R22 | Health goals in one view | the 4 goals visible | src/ui/screens/Hercules.tsx | tests/e2e/look.spec.ts | ✅ |
 | R23 | Long list of sports, own fields for each | 40 sports or more | src/agents/hercules/sports.ts (63) | tests/unit/hercules.test.ts | ✅ |
@@ -50,7 +50,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R43 | Day graded out of 20 | golden tests + 26 worked days | src/agents/zeus/grade.ts | tests/unit/grade.test.ts, screens.spec.ts | ✅ |
 | R44 | Unwanted habits recognised in text | every habit in English and French, no false one on traps | src/parser/read.ts | tests/unit/parser.test.ts (585 traps, 140 real ones), tests/sim/reading.test.ts, screens.spec.ts ("not me") | ✅ shown before it counts (D34) |
 | R45 | A single slip may ruin a grade | worked example: a perfect day falls to 7/20 | src/agents/zeus/grade.ts | tests/unit/grade.test.ts | ✅ |
-| R46 | Only Zeus sends notifications | no agent can notify directly | src/agents/zeus/notices.ts | tests/unit/zeus.test.ts, tests/sim/zeus.test.ts | 🟡 not sent yet |
+| R46 | Only Zeus sends notifications | no agent can notify directly | src/agents/zeus/notices.ts, src/app/calls.ts, src/app/sync.ts | tests/unit/zeus.test.ts, tests/sim/zeus.test.ts, tests/server/queue.test.ts | ✅ |
 | R47 | Zeus: name and original spark | screenshot review, forbidden word absent | src/ui/art/, src/ui/screens/Home.tsx | scripts/guard.sh (forbidden word), seen on screen | 🟡 independent review at step 9 |
 | R48 | Video game soul, polished look | screen tests | src/ui/ | tests/e2e/look.spec.ts, screens.spec.ts, speed.spec.ts | 🟡 independent review at step 9 |
 | R49 | Best and most eye-catching interface | independent review | src/ui/ |  | 🟡 independent review at step 9 |
@@ -65,11 +65,11 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R58 | Only the finished copy is sent | no draft sent |  |  | ⬜ |
 | R59 | Quality before speed | nothing removed to go faster |  |  | ⬜ |
 | R60 | Constant realistic simulation | the lab is green at each gate and each night | `simlab/` | `tests/sim/`, `scripts/planted.ts`, tests/e2e/real.spec.ts | 🟡 green at gates 4 and 5. The night of 24 December was red, for the right subject and by luck of few lives (D143) |
-| R61 | The app keeps checking itself | self-check, safe updates, accuracy |  |  | ⬜ |
+| R61 | The app keeps checking itself | self-check, safe updates, accuracy | src/app/care.ts, src/ui/care.ts, src/app/update.ts, src/app/views/health.ts | tests/unit/care.test.ts, tests/e2e/update.spec.ts, link.spec.ts | ✅ |
 | R62 | Own words and own habits can be added | parser uses them after one correction | src/parser/context.ts, understand.ts | tests/unit/parser.test.ts (Zeus learns), screens.spec.ts (my own habit) | ✅ |
 | R63 | Sick mode: lighter plan, no punishment | worked days | src/agents/zeus/plan.ts, grade.ts | tests/unit/zeus.test.ts (ill), grade.test.ts, screens.spec.ts (ill) | ✅ |
 | R64 | Distress in the text: no grade, calm help | trap sentences EN + FR | src/parser/lexicon.ts, src/agents/zeus/voice.ts | tests/unit/parser.test.ts, zeus.test.ts (distress), screens.spec.ts (a hard moment) | ✅ |
 | R65 | Backup file and restore in one tap | restore gives the same fingerprint | src/core/log/backup.ts | tests/unit/backup.test.ts, screens.spec.ts (a copy comes back) | ✅ |
 | R66 | What each agent learned is visible and resettable | reset returns to first guesses | src/agents/world.ts (forget) | tests/unit/zeus.test.ts (forget all), screens.spec.ts (an agent can forget) | ✅ |
-| R67 | Diagnostic file without personal text | scan of the file |  |  | ⬜ |
-| R68 | Daily calendar alarm as offline backup | file opens in Calendar |  |  | ⬜ |
+| R67 | Diagnostic file without personal text | scan of the file | src/app/report.ts | tests/unit/care.test.ts (never repeats what I wrote) | ✅ |
+| R68 | Daily calendar alarm as offline backup | file opens in Calendar | src/app/alarm.ts | tests/unit/care.test.ts | 🟡 to open once on the owner's iPhone |
