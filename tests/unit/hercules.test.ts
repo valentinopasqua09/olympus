@@ -1,7 +1,7 @@
 // The body: which muscles worked, how fit I am, and what must never be advised.
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { bodyOf, musclesOf, oneRepMax, raceTime } from '../../src/agents/hercules/body.ts';
+import { bodyOf, musclesOf, oneRepMax, performances, raceTime } from '../../src/agents/hercules/body.ts';
 import { health, hercules, nextLift, options } from '../../src/agents/hercules/hercules.ts';
 import { hormoneIndex, WARNING } from '../../src/agents/hercules/index.ts';
 import type { Muscle } from '../../src/agents/hercules/sports.ts';
@@ -33,6 +33,7 @@ describe('muscles', () => {
   });
 });
 describe('numbers', () => {
+  it('a speed is brought back to a distance people really do in that sport', () => { const d = new Desk().me().told(ago(1)).block(ago(1), 'sport', 600, { minutes: 30, sport: 'swimming', details: { km: '1' } }); expect(performances(d.world()).get('swimming speed')![0]!.value).toBeCloseTo(2); });
   it('estimated max and race time', () => {
     expect(oneRepMax(100, 1)).toBe(100); expect(oneRepMax(100, 10)).toBeCloseTo(133.3, 1); expect(oneRepMax(100, 20)).toBeNull(); expect(oneRepMax(0, 5)).toBeNull();
     expect(raceTime(50, 10, 21.1) / 60).toBeCloseTo(1.838, 2); // 10 km in 50:00 is a half marathon in about 1:50

@@ -1,0 +1,33 @@
+# Third person played by hand, on the phone: a climber with a sore shoulder. My body, my team and my friends are not trainings.
+bike 45 min easy in the morning, legs felt great => sport:cycling 45m; mood 5
+shoulder still hurts when i lift my arm => pain shoulder
+my legs were tired => 
+les jambes lourdes ce soir => 
+had chest pain => 
+sore legs all day => 
+carried boxes, my back hurts => pain back
+brunch with the climbing team, long talk => meal
+diner avec l'équipe de foot de 19h à 21h => meal 19:00-21:00
+lunch with my running club => meal
+football team dinner => meal
+drinks with the football team => social
+called my gym buddy => 
+nothing for school today, zero regrets => not study
+rien fait pour les cours => rest; not study
+birthday party at Sam's from 8pm, 4 drinks, home at 1 => social 20:00-25:00; drinks 4; !alcohol
+party from 9pm, back home at 2am => social 21:00-26:00
+soirée à 21h chez Tom puis rentré vers 1h30 => social 21:00-25:30
+saw friends at 2pm, home at 5, maths 1h => social 14:00-17:00; study:maths 60m
+party from 8pm to 11, home at 1 => social 20:00-23:00
+# Real trainings with the same words.
+gym legs from 5 to 6 30 => sport:gym 17:00-18:30
+did legs, felt great => sport:gym; mood 5
+legs were hard today 1h => sport:gym 60m
+chest and triceps, felt strong => sport:gym
+lifted heavy => sport:gym
+football team practice 18h-20h => sport:football 18:00-20:00
+climbing club from 6 to 8 => sport:climbing 18:00-20:00
+trained with the football team 1h => sport:football 60m
+foot avec les copains 1h30 => sport:football 90m
+climbing with friends 2h => sport:climbing 120m
+boxing 1h => sport:boxing 60m

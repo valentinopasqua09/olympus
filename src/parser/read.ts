@@ -551,7 +551,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     if (/^(app|appli|application)$/.test(w[g.i - 1] ?? '') && /^(on|sur)$/.test(w[g.i]!)) g.about = g.minor = true;
   }
   // "nothing for my business", "rien en physique".
-  for (const g of groups) if (/(^| )(nothing|rien|zero) (at all )?(for|on|in|about|pour|en|sur|cote)( (my|the|mon|ma|mes|le|la|les))?$/.test(w.slice(Math.max(0, g.i - 5), g.i).join(' ')) && !g.tags.has('alcohol')) g.neg = true;
+  for (const g of groups) if (/(^| )(nothing|rien|zero) (at all |done |fait |du tout |foutu |de fait )?(for|on|in|about|pour|en|sur|cote)( (my|the|mon|ma|mes|le|la|les))?$/.test(w.slice(Math.max(0, g.i - 5), g.i).join(' ')) && !g.tags.has('alcohol')) g.neg = true;
   // "On m'a proposé une bière, j'ai dit non": the answer counts, even when the verb is misspelt.
   for (const g of groups) if (g.tags.has('alcohol') || g.tags.has('drank')) {
     const after = ` ${w.slice(g.j, g.j + 6).join(' ')} `;

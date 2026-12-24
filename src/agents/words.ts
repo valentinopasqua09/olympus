@@ -11,6 +11,8 @@ export function duration(minutes: number): string {
 }
 /** Hours of work: 0.7 -> "45 min", 6.2 -> "6 h". */
 export const workHours = (hours: number): string => (hours < 1.75 ? duration(Math.max(15, Math.round((hours * 60) / 15) * 15)) : `${Math.round(hours)} h`);
+/** "2026-11-19" -> "19 November". */
+export const dayName = (day: string): string => `${Number(day.slice(8, 10))} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(day.slice(5, 7)) - 1]}`;
 export const clock = (minutes: number): string => `${Math.floor(minutes / 60) % 24}:${String(Math.round(minutes) % 60).padStart(2, '0')}`;
 export const euros = (cents: number): string => { const abs = Math.abs(cents), whole = Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+$)/g, ' '); return `${cents < 0 ? '-' : ''}€${whole}${abs % 100 ? `.${String(abs % 100).padStart(2, '0')}` : ''}`; };
 export const days = (n: number): string => (n <= 0 ? 'today' : n === 1 ? '1 day' : `${n} days`);

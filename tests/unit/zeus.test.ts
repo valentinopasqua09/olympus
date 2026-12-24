@@ -5,6 +5,7 @@ import { hercules } from '../../src/agents/hercules/hercules.ts';
 import { job, quiet, verdict } from '../../src/agents/job/job.ts';
 import { life } from '../../src/agents/life/life.ts';
 import { money } from '../../src/agents/money/money.ts';
+import { doubts } from '../../src/agents/money/books.ts';
 import { valueAt, type Condition, type ConditionKind } from '../../src/agents/types.ts';
 import { minutesOf, type Plan, type World } from '../../src/agents/world.ts';
 import { conditionsFor, settle } from '../../src/agents/zeus/conditions.ts';
@@ -217,6 +218,16 @@ describe('words', () => {
     const first = (bed: number | null) => { const d = student().told(ago(1), { bed }); const w = d.world(300); return Math.min(...planDay(w, TODAY, 's').fields.blocks.map((b) => b.start)); };
     for (const bed of [1500, 1560, 1620]) expect(first(bed)).toBeGreaterThanOrEqual(Math.min(720, bed - 1440 + 480) + 30);
     expect(first(1380)).toBe(first(null)); // in time: nothing changes
+  });
+  it('no bedtime told, but I was out until 1:30, or I write at 1:30: the morning after is for sleeping too', () => {
+    const first = (w: ReturnType<Desk['world']>) => Math.min(...planDay(w, TODAY, 's').fields.blocks.map((b) => b.start)), calm = first(student().told(ago(1), { bed: null }).world(300));
+    expect(first(student().told(ago(1), { bed: null }).block(ago(1), 'social', 1200, { minutes: 330 }).world(300))).toBeGreaterThanOrEqual(1530 - 1440 + 480 + 30);
+    expect(first(student().told(ago(1), { bed: null }).world(1530, ago(1)))).toBeGreaterThanOrEqual(1530 - 1440 + 480 + 30);
+    expect(first(student().told(ago(1), { bed: null }).world(1290, ago(1)))).toBe(calm); // told at 21:30: nothing changes
+  });
+  it('no sentence shows a date the way a computer writes it', () => {
+    const d = student().told(ago(1), { pains: ['shoulder'] }).put('business', 'b', { title: 'Stickers', type: 'product', status: 'active' }).block(ago(2), 'business', 400, { minutes: 1000, business: 'b' }), w = d.world();
+    const words = [...conditionsFor(w, TODAY).map((c) => c.why), ...doubts(w).map((x) => x.text)]; expect(words.join(' ')).toMatch(/until \d+ [A-Z][a-z]+/); for (const x of words) expect(x).not.toMatch(/\d{4}-\d\d-\d\d/);
   });
   it('distress: no grade, no order, a number to call', () => { const d = student().told(TODAY, { distress: true }), r = dayReport(d.world(), TODAY, null); expect(r.result.grade).toBeNull(); expect(r.calm).toBe(CALM); expect(CALM.join(' ')).toMatch(/3114/); expect(r.win + r.problem + r.order).toBe(''); });
 });

@@ -102,7 +102,9 @@ const FIRST = { things: 2, minutes: 60 };
 const firstEvening = (world: World, day: Day, from: number | undefined): boolean => from !== undefined && from >= 900 && !world.days.some((d) => d.told && d.day < day);
 /** I went to bed late: nothing is planned before I have slept as long as my own target gives me (8 hours at most), and never later than noon. */
 function rested(world: World, day: Day): number {
-  const bed = world.day(addDays(day, -1))?.bed ?? null; if (bed === null) return 0;
+  // No hour of bed told: still, I was not in bed while I was out, nor while I was writing at 1:30.
+  const night = world.day(addDays(day, -1)), up = Math.max(night?.bed ?? 0, ...(night?.bed == null ? (night?.blocks ?? []).map((b) => b.end) : []), night?.bed == null && world.today === addDays(day, -1) ? world.minute : 0); if (!up) return 0;
+  const bed = up;
   return Math.min(720, bed - 1440 + Math.min(480, world.me.wake + 1440 - world.me.bed));
 }
 export function planDay(world: World, day: Day, seed: string, options: { from?: number; now?: number; /** What I was told the evening before. */ promised?: Plan } = {}): DayPlan {

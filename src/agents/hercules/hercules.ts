@@ -5,7 +5,7 @@ import { clamp, mean, median } from '../stats.ts';
 import { nothing, obey, type AgentMind, type AgentReport, type Condition, type Knowledge, type Learned, type Period, type Proposal, type Trend } from '../types.ts';
 import { concave } from '../job/job.ts';
 import { habitName, plural } from '../words.ts';
-import { bodyOf, performances, progress, quality } from './body.ts';
+import { bodyOf, performances, progress, quality, USUAL_KM } from './body.ts';
 import { hormoneIndex } from './index.ts';
 import { MUSCLES, PAIN, SESSIONS, SPORTS, type Map12, type Muscle } from './sports.ts';
 
@@ -115,7 +115,7 @@ function assess(world: World, period: Period, _seed: string): AgentReport {
 }
 function learn(world: World): Learned[] {
   const b = bodyOf(world), told = world.last(60).length, level = (n: number): Knowledge => (n >= 20 ? 3 : n >= 7 ? 2 : 1), out: Learned[] = [{ label: 'Your usual week', value: Math.round(b.usualWeek), unit: 'effort x minutes', knowledge: level(told) }];
-  for (const [name, points] of performances(world)) { const best = points.filter((p) => p.day >= addDays(world.today, -60)).map((p) => p.value); if (best.length >= 2) out.push({ label: name.endsWith('speed') ? `${name}, brought back to 5 km` : `${name}, estimated max`, value: Math.round(Math.max(...best) * 10) / 10, unit: name.endsWith('speed') ? 'km/h' : 'kg', knowledge: level(points.length * 2) }); }
+  for (const [name, points] of performances(world)) { const best = points.filter((p) => p.day >= addDays(world.today, -60)).map((p) => p.value); if (best.length >= 2) out.push({ label: name.endsWith('speed') ? `${name}, as if over ${USUAL_KM[name.split(' ')[0]!] ?? 5} km` : `${name}, estimated max`, value: Math.round(Math.max(...best) * 10) / 10, unit: name.endsWith('speed') ? 'km/h' : 'kg', knowledge: level(points.length * 2) }); }
   for (const s of mySports(world)) { const m = b.sessions.filter((x) => x.sport === s && !x.block.guessed).slice(-10).map((x) => x.minutes); if (m.length >= 3) out.push({ label: `Your usual ${SPORTS[s]!.name.toLowerCase()}`, value: Math.round(median(m)), unit: 'min', knowledge: level(m.length * 2) }); }
   return out;
 }

@@ -13,7 +13,7 @@ import { lessonCounts, lessonFrom, understand } from '../../src/parser/understan
 import { CONTEXT, got, parseCases } from '../parser/brief.ts';
 
 const load = (name: string) => parseCases(readFileSync(`tests/parser/${name}.txt`, 'utf8'));
-const FILES = ['sentences', 'stories', ...Array.from({ length: 14 }, (_, i) => `stories${i + 2}`), 'several', 'frozen'];
+const FILES = ['sentences', 'stories', ...Array.from({ length: 15 }, (_, i) => `stories${i + 2}`), 'several', 'frozen'];
 const tell = (text: string, context: ReadingContext = CONTEXT, writtenAt = 1980): Understood => understand([{ text, writtenAt }], context);
 const asksSlip = (u: Understood) => u.questions.some((q) => q.ask === 'slip');
 
@@ -179,6 +179,7 @@ describe('Zeus learns', () => {
 });
 
 describe('nothing is hidden', () => {
+  it('Sam, the club and a tired leg are not strange words', () => { for (const t of ["birthday party at Sam's from 8pm, home at 1", 'lunch with my running club', 'les jambes lourdes ce soir', 'arms felt heavy after class', 'shoulder hurts when i lift my arm', 'soirée chez Léa à 21h']) expect(tell(t).unknown, t).toEqual([]); });
   it('words that mean nothing are shown', () => { for (const text of ['the frobnicator exploded', 'maths 1h then blorbed the wug']) expect(tell(text).unknown.length, text).toBeGreaterThan(0); });
   it('time spent on something unknown is asked or shown', () => { for (const text of ['did a zorglub from 3 to 4', 'zorglub 1h30', '2h de zorglub']) { const u = tell(text); expect(u.unknown.length + u.questions.filter((q) => q.ask === 'activity').length, text).toBeGreaterThan(0); } });
   it('a clear text leaves nothing', () => { expect(tell('woke up at 8, maths from 9 to 11, lunch, gym at 5 for an hour, bed at 11').unknown).toEqual([]); });

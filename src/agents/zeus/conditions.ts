@@ -4,7 +4,7 @@ import { addDays, daysBetween, type Day } from '../../core/day.ts';
 import type { Agent } from '../../core/model/kinds.ts';
 import type { World } from '../world.ts';
 import type { Condition, ConditionKind, Data } from '../types.ts';
-import { duration, plural, SUBJECT_NAME } from '../words.ts';
+import { dayName, duration, plural, SUBJECT_NAME } from '../words.ts';
 import { bodyOf } from '../hercules/body.ts';
 import { painful } from '../hercules/hercules.ts';
 import { fun, mood } from '../life/life.ts';
@@ -28,7 +28,7 @@ export function conditionsFor(world: World, day: Day = world.today): Condition[]
   const pain = painful(world);
   if (pain.words.length) {
     const last = world.days.filter((d) => d.pains.length && d.day <= day).at(-1)!.day, until = addDays(last, 7), first = world.days.find((d) => d.day >= addDays(last, -6) && d.pains.length)!.day;
-    if (until >= day) for (const m of pain.muscles) out.push(make('hercules', 'forbidTag', { tag: `muscle:${m}` }, first, until, 1, 'pain', { where: pain.words.join(', '), muscle: m }, `Pain: ${pain.words.join(', ')}. No ${pain.muscles.join(', ')} until ${until}. See a doctor if it stays.`));
+    if (until >= day) for (const m of pain.muscles) out.push(make('hercules', 'forbidTag', { tag: `muscle:${m}` }, first, until, 1, 'pain', { where: pain.words.join(', '), muscle: m }, `Pain: ${pain.words.join(', ')}. No ${pain.muscles.join(', ')} until ${dayName(until)}. See a doctor if it stays.`));
   }
   if (body.jump > 1.6 && body.weekLoad > 1200) out.push(make('hercules', 'maxMinutes', { minutes: 40 }, day, addDays(day, 1), 1, 'load-jump', { jump: body.jump.toFixed(1) }, `${body.jump.toFixed(1)} times your usual week of training. 40 min at most.`));
   // --- 2. sleep ---

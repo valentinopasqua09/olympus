@@ -79,7 +79,7 @@ export function HomeScreen() {
         {d.after ? <Card title="Tomorrow" end={<Button kind="plain" to={`#/plan/${d.after.day}`}>Open</Button>}><Coming d={d.after} /></Card> : rest.length > 0 && <Card title={!d.told && d.next && rest.every((q) => q.start >= d.next!.line.start) ? 'Then' : 'Today'} end={<span class="small num">{d.done} of {d.asked} done</span>}><ul class="quests">{rest.map((q) => <QuestRow key={q.key} q={q} day={d.day} onOpen={setOpen} />)}{d.bed !== null && <li class="quest bed"><div class="open"><time class="num">{hhmm(d.bed)}</time><span class="dot-icon"><Icon name="moon" /></span><span class="main"><b>Lights out</b>{d.bedWhy && <small>{d.bedWhy}</small>}</span></div></li>}</ul></Card>}
         <Alert />{d.side && <Side s={d.side} day={d.day} />}
         {d.week.length > 0 && <Card title="Last 7 days" end={<a class="small" href="#/reports/week">See the week</a>}><Bars values height={124} max={20} tones={['zeus']} show={gradeText} bars={d.week.map((b) => ({ label: b.label, values: [b.grade], strong: b.today, to: () => go(`#/reports/day/${b.day}`) }))} /></Card>}
-        {!d.quests.length && d.ready && <Card>{d.night ? <Empty icon="moon" title="Time to sleep" text="Your next plan is ready when you wake up." /> : <Empty icon="sun" title="Free day" text="Nothing is planned." />}</Card>}
+        {!d.quests.length && d.ready && !(d.told && d.after) && <Card>{d.night ? <Empty icon="moon" title="Time to sleep" text="Your next plan is ready when you wake up." /> : <Empty icon="sun" title="Free day" text="Nothing is planned." />}</Card>}
       </div>
       <QuestSheet q={open && (d.quests.find((q) => q.key === open.key) ?? null)} day={d.day} onClose={() => setOpen(null)} />
     </div>;

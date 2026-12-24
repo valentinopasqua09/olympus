@@ -69,12 +69,14 @@ export function bodyOf(world: World): BodyState {
   });
 }
 
-/** One number per performance, comparable in time: best lift per exercise, speed brought back to 5 km. */
+/** The usual distance of each sport, in km: a speed is always brought back to it. Nobody swims 5 km. */
+export const USUAL_KM: Record<string, number> = { running: 5, trail: 5, cycling: 20, rowing: 2, swimming: 1 };
+/** One number per performance, comparable in time: best lift per exercise, speed brought back to one distance. */
 export function performances(world: World): Map<string, { day: Day; value: number }[]> {
   const out = new Map<string, { day: Day; value: number }[]>(), add = (k: string, day: Day, value: number) => { const l = out.get(k); if (l) l.push({ day, value }); else out.set(k, [{ day, value }]); };
   for (const s of bodyOf(world).sessions) {
     for (const l of s.lifts) if (l.max) add(l.exercise, s.day, l.max);
-    if (s.km && s.minutes >= 8 && ['running', 'cycling', 'swimming', 'rowing', 'trail'].includes(s.sport)) add(`${s.sport} speed`, s.day, 5 / (raceTime(s.minutes, s.km, 5) / 60));
+    const far = USUAL_KM[s.sport]; if (far && s.km && s.minutes >= 8) add(`${s.sport} speed`, s.day, far / (raceTime(s.minutes, s.km, far) / 60));
   }
   return out;
 }

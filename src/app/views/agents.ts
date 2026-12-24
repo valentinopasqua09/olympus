@@ -1,5 +1,5 @@
 // The four agents' screens: first the verdict and one advice, then everything behind it.
-import { bodyOf, performances, quality, sessionOf } from '../../agents/hercules/body.ts';
+import { bodyOf, performances, quality, sessionOf, USUAL_KM } from '../../agents/hercules/body.ts';
 import { bodyMap, health, hercules, mySports, nextLift, painful } from '../../agents/hercules/hercules.ts';
 import { hormoneIndex, WARNING } from '../../agents/hercules/index.ts';
 import { MUSCLES, SESSIONS, SPORTS, type Muscle } from '../../agents/hercules/sports.ts';
@@ -92,7 +92,7 @@ export function moneyView(app: Olympus, at: At): MoneyView {
 export interface HerculesView {
   head: Head; ready: number; /** Bedtime is near: advice is for tomorrow. */ late: boolean; sleep: number | null; fitness: number; fatigue: number; strength: number | null; slips: number; first: { code: string; text: string }; jump: number; body: Record<Muscle, { state: 'tired' | 'trained' | 'low' | 'neglected'; hours: number; since: number | null; sets: number }>; pain: { words: string[]; muscles: Muscle[] };
   sessions: { key: string; day: Day; when: string; sport: string; title: string; minutes: number; effort: number; quality: number; muscles: string[]; detail: string }[]; week: Point[]; form: { day: Day; fitness: number; fatigue: number }[]; index: { value: number; change: number | null; confidence: number; parts: Partial<Record<string, number>>; weakest: string | null; series: Point[] } | null; warning: string;
-  lifts: { name: string; unit: string; best: number; points: Point[]; next: string | null }[]; measures: { metric: string; unit: string; last: number; day: Day; points: Point[] }[]; sports: { id: string; name: string; active: boolean }[]; heightCm: number | null; today: Day; empty: boolean;
+  lifts: { name: string; unit: string; /** The distance a speed is brought back to, in km. */ over: number | null; best: number; points: Point[]; next: string | null }[]; measures: { metric: string; unit: string; last: number; day: Day; points: Point[] }[]; sports: { id: string; name: string; active: boolean }[]; heightCm: number | null; today: Day; empty: boolean;
 }
 export const FIELDS = (sport: string) => SPORTS[sport]?.fields ?? [];
 export function herculesView(app: Olympus, at: At): HerculesView {
@@ -106,7 +106,7 @@ export function herculesView(app: Olympus, at: At): HerculesView {
     sessions: all.slice(-20).reverse().map((s) => ({ key: s.block.key, day: s.day, when: sayDay(s.day, world.today), sport: s.sport, title: `${SPORTS[s.sport]?.name ?? 'Sport'}${s.block.details.session ? `, ${s.block.details.session}` : ''}`, minutes: s.minutes, effort: s.effort, quality: Math.round(quality(world, s)), muscles: MUSCLES.filter((m) => s.muscles[m] >= 0.5).slice(0, 4), detail: s.lifts.length ? s.lifts.slice(0, 3).map((l) => `${l.exercise} ${l.sets}×${l.reps} ${l.kg} kg`).join(', ') : s.km ? `${s.km} km` : '' })),
     week: days.map((day) => ({ day, value: all.filter((s) => s.day === day).reduce((s, x) => s + x.minutes, 0) })), form: b.curve.slice(-56),
     index: i ? { value: i.value, change: i.change, confidence: i.confidence, parts: i.parts, weakest: i.weakest, series: Array.from({ length: 12 }, (_, k) => addDays(world.today, -1 - 7 * (11 - k))).flatMap((d) => { const x = hormoneIndex(world, d); return x ? [{ day: d, value: x.value }] : []; }) } : null, warning: WARNING,
-    lifts: [...performances(world)].filter(([, p]) => p.length).map(([name, p]) => { const next = name.endsWith('speed') ? null : nextLift(world, name); return { name, unit: name.endsWith('speed') ? 'km/h' : 'kg', best: Math.round(Math.max(...p.map((x) => x.value)) * 10) / 10, points: p.slice(-24).map((x) => ({ day: x.day, value: Math.round(x.value * 10) / 10 })), next: next ? `${next.sets}×${next.reps} at ${next.kg} kg` : null }; }).sort((x, y) => y.points.length - x.points.length),
+    lifts: [...performances(world)].filter(([, p]) => p.length).map(([name, p]) => { const next = name.endsWith('speed') ? null : nextLift(world, name); return { name, unit: name.endsWith('speed') ? 'km/h' : 'kg', over: name.endsWith('speed') ? USUAL_KM[name.split(' ')[0]!] ?? 5 : null, best: Math.round(Math.max(...p.map((x) => x.value)) * 10) / 10, points: p.slice(-24).map((x) => ({ day: x.day, value: Math.round(x.value * 10) / 10 })), next: next ? `${next.sets}×${next.reps} at ${next.kg} kg` : null }; }).sort((x, y) => y.points.length - x.points.length),
     measures: [...measures].map(([metric, o]) => ({ metric, unit: o.unit, last: o.points.at(-1)!.value, day: o.points.at(-1)!.day, points: o.points.slice(-60) })), sports: Object.values(SPORTS).map((s) => ({ id: s.id, name: s.name, active: mySports(world).includes(s.id) })), heightCm: world.me.heightCm, today: world.today, empty: all.length === 0,
   };
 }

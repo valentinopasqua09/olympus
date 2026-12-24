@@ -4,7 +4,7 @@ import type { RowOf } from '../../core/model/kinds.ts';
 import { minutesOf, type World } from '../world.ts';
 import { clamp, mean, quantile, robustMean, slope } from '../stats.ts';
 import { Luck } from '../../core/luck.ts';
-import { euros } from '../words.ts';
+import { dayName, euros } from '../words.ts';
 
 export interface Totals { investment: number; cost: number; revenue: number; /** revenue - cost - investment, in cents. */ profit: number }
 type Entry = RowOf<'moneyEntry'>;
@@ -100,6 +100,6 @@ export function doubts(world: World): Doubt[] {
     if (gap > Math.max(20_000, 0.5 * Math.max(before.cents, c.cents))) add('cash-gap', c.key, `Your cash moved by ${euros(c.cents - before.cents)}, but your entries explain ${euros(expected - before.cents)}. Something missing?`);
   });
   for (const r of world.all('rejectedIdea')) { const b = all.find((x) => key(x.title) === key(r.idea) && x.status === 'active'); if (b) add('rejected-but-active', b.key, `${b.title} is active, but you rejected this idea.`); }
-  for (const d of world.days) { const m = d.blocks.filter((x) => x.activity === 'business').reduce((s, x) => s + minutesOf(x), 0); if (m > 960) add('too-many-hours', d.day, `${Math.round(m / 60)} h of business on ${d.day}. Is it right?`); }
+  for (const d of world.days) { const m = d.blocks.filter((x) => x.activity === 'business').reduce((s, x) => s + minutesOf(x), 0); if (m > 960) add('too-many-hours', d.day, `${Math.round(m / 60)} h of business on ${dayName(d.day)}. Is it right?`); }
   return out;
 }
