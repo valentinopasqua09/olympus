@@ -34,7 +34,12 @@ export function answer(u: Understood, q: Question, value: number | string | bool
     case 'minutes': { const b = u.blocks[q.block]; return b && typeof value === 'number' ? at(q.block, { end: b.start + value, said: { ...b.said, minutes: value } }) : u; }
     case 'activity': { const b = u.blocks[q.block]; return b ? fix(u, q.block, { activity: value as Right['activity'], subject: b.subject, sport: b.sport }) : u; }
     case 'subject': return at(q.block, { subject: value as Right['subject'] });
-    case 'slip': return value !== true ? u : q.block !== null && HABIT_BLOCKS.has(q.habit) && u.blocks[q.block] ? fix(u, q.block, { activity: q.habit as Right['activity'], subject: null, sport: null }) : { ...u, slips: { ...u.slips, [q.habit]: Math.max(1, u.slips[q.habit] ?? 0) } };
+    case 'slip': {
+      const b = q.block === null ? undefined : u.blocks[q.block], line = b?.activity === q.habit;
+      // The line is drawn already, but it was not counted. "Yes" counts it. "Not me": it was only a pause.
+      if (line) return value === true ? { ...u, slips: { ...u.slips, [q.habit]: (u.slips[q.habit] ?? 0) + 1 } } : at(q.block!, { activity: 'rest', title: 'rest' });
+      return value !== true ? u : q.block !== null && HABIT_BLOCKS.has(q.habit) && u.blocks[q.block] ? fix(u, q.block, { activity: q.habit as Right['activity'], subject: null, sport: null }) : { ...u, slips: { ...u.slips, [q.habit]: Math.max(1, u.slips[q.habit] ?? 0) } };
+    }
     case 'habit': return typeof value === 'number' && value > (u.slips[q.habit] ?? 0) ? { ...u, slips: { ...u.slips, [q.habit]: value } } : u;
     case 'done': {
       const part = Number(value); if (!(part > 0)) return { ...u, notDone: [...u.notDone, { activity: q.activity, subject: q.subject, sport: q.sport, why: 'denied' }] };

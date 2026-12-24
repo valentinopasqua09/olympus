@@ -46,9 +46,13 @@ export function questionsFor(world: World, day: Day, u: Understood): Question[] 
   const taps = world.day(day)?.slips ?? {}, tapped = Object.keys(taps).length > 0, heard = { ...u, slips: Object.fromEntries([...new Set([...Object.keys(u.slips), ...Object.keys(taps)])].map((h) => [h, Math.max(u.slips[h] ?? 0, taps[h] ?? 0)])) };
   for (const habit of Object.keys(world.severities).sort()) if (!habit.startsWith('late-') && !world.habitOff(habit) && !taps[habit] && !all.some((q) => q.ask === 'slip' && q.habit === habit) && !u.notDone.some((x) => x.activity === habit) && !told(habit)) { const from = heard.slips[habit] ?? 0; if (from < 3 && (from === 0 || habit !== 'alcohol')) all.push({ ask: 'habit', habit, options: habit === 'alcohol' ? [0, 1] : Array.from({ length: 4 - from }, (_, i) => from + i) }); }
   const value = (x: Understood) => gradeWith(world, plan, x).value;
-  return all.map((q, i) => {
+  const sorted = all.map((q, i) => {
     const list = possible(world, q, tapped).map(([v, p]) => [value(answer(heard, q, v)), p] as const), middle = list.reduce((s, [g, p]) => s + g * p, 0), moves = Math.sqrt(list.reduce((s, [g, p]) => s + p * (g - middle) ** 2, 0));
     // A word I may have misread comes a bit first: the answer also teaches it for good.
     return { q, i, moves: moves * (q.ask === 'slip' || q.ask === 'activity' ? 1.5 : 1) };
-  }).filter((x) => x.moves >= WORTH || x.q.ask === 'slip').sort((a, b) => b.moves - a.moves || a.i - b.i).slice(0, 3).map((x) => x.q);
+  }).filter((x) => x.moves >= WORTH || x.q.ask === 'slip').sort((a, b) => b.moves - a.moves || a.i - b.i).map((x) => x.q);
+  // A bad habit that is drawn on my day but not counted yet: the day contradicts itself until I answer. It always has one of the three places.
+  const first = sorted.slice(0, 3), drawn = (q: Question) => q.ask === 'slip' && q.block !== null && u.blocks[q.block]?.activity === q.habit;
+  const open = first.some(drawn) ? undefined : sorted.slice(3).find(drawn);
+  return open ? [...first.slice(0, 2), open] : first;
 }

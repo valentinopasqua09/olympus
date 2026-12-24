@@ -212,7 +212,8 @@ export class Olympus {
     if ('block' in q && q.block !== null && after.blocks[q.block] !== u.blocks[q.block]) {
       const b = after.blocks[q.block]!, o = u.blocks[q.block]!, same = b.activity === o.activity && b.subject === o.subject && b.sport === o.sport;
       out.push(this.#edit(day, anchors[q.block]!, { ...(same ? {} : { relabel: true, activity: b.activity, subject: b.subject, sport: b.sport }), ...(q.ask === 'minutes' ? { start: b.start, end: b.end } : {}) }));
-      if (!same) out.push(...this.#lesson(o, b));
+      if (q.ask === 'slip' && value !== true) out.push(this.#fix(day, { counts: { ...row(this.state, 'dayFix', day)?.counts, [q.habit]: u.slips[q.habit] ?? 0 } })); // it was never counted: nothing to take away
+      else if (!same) out.push(...this.#lesson(o, b));
     } else if (q.ask === 'done') { for (const b of after.blocks.slice(u.blocks.length)) out.push(this.#block(day, `a${q.start}`, { ...b, guessed: false, confidence: 0.8 })); }
     else if (q.ask === 'slip' || q.ask === 'habit') { const n = after.slips[q.habit] ?? 0; out.push(this.#fix(day, { counts: { ...row(this.state, 'dayFix', day)?.counts, [q.habit]: n } })); }
     else if (q.ask === 'wake' || q.ask === 'bed') out.push(this.#fix(day, { [q.ask]: value }));
@@ -224,7 +225,10 @@ export class Olympus {
     const out: Change[] = [], anchor = row(this.state, 'question', key)?.anchor ?? '', counts = { ...row(this.state, 'dayFix', day)?.counts };
     if (anchor && row(this.state, 'dayEdit', `${day}/${anchor}`)) out.push(this.#edit(day, anchor, q.ask === 'minutes' ? { start: null, end: null } : { relabel: false, activity: null, subject: null, sport: null }));
     if (q.ask === 'done' && row(this.state, 'block', `${day}/a${q.start}`)) out.push(remove('block', `${day}/a${q.start}`));
-    if ((q.ask === 'slip' || q.ask === 'habit') && q.habit in counts) { delete counts[q.habit]; out.push(this.#fix(day, { counts })); }
+    // A line drawn already counted for one, on its own: only this one goes back, the other lines keep their answers.
+    const raw = this.raw(day, at), line = q.ask === 'slip' && anchor && raw.u.blocks[raw.anchors.indexOf(anchor)]?.activity === q.habit;
+    if (line) { if (row(this.state, 'question', key)?.answer === 'true' && q.habit in counts) { counts[q.habit] = Math.max(0, counts[q.habit]! - 1); out.push(this.#fix(day, { counts })); } }
+    else if ((q.ask === 'slip' || q.ask === 'habit') && q.habit in counts) { delete counts[q.habit]; out.push(this.#fix(day, { counts })); }
     if (out.length) this.save(out, at);
   }
 

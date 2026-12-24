@@ -71,6 +71,24 @@ describe('telling my day', () => {
     }
     expect(pairs).toBeGreaterThan(30); expect(kinds.size, [...kinds].join()).toBeGreaterThanOrEqual(5);
   });
+  // Found by the first fresh round: my "Yes" changed nothing, so Zeus also believed the question was not worth asking.
+  it('"a bad habit?" about a line of my day: "Yes" counts it, "Not me" makes it a rest, and it is always asked', () => {
+    for (const [text, others] of [['révisé les maths 1h anki physique et après sur mon tel acheté une coque de téléphone', 0], ['scrolled from 14:00 to 15:00. maths 1h puis sur mon tel sorti avec les copains 1h30', 1]] as const) {
+      const start = () => { const app = student(); app.tell(TODAY, text, at(1290), true); return app; }, count = (app: Olympus) => day(app).slips.scrolling ?? 0, drawn = (app: Olympus) => lines(app).filter((b) => b.endsWith(' scrolling')).length, grade = (app: Olympus) => gradeDay(app.world(at(1300)), TODAY).grade!.value;
+      const yes = start(), no = start(), q = yes.questions(TODAY, at(1290)).find((x) => x.q.ask === 'slip')!; expect(q, text).toBeDefined(); expect(count(yes)).toBe(others); expect(drawn(yes)).toBe(others + 1);
+      yes.answer(TODAY, q.key, true, at(1291)); expect(count(yes)).toBe(others + 1); expect(drawn(yes)).toBe(others + 1);
+      no.answer(TODAY, q.key, false, at(1291)); expect(count(no)).toBe(others); expect(drawn(no)).toBe(others); expect(grade(yes)).toBeLessThan(grade(no));
+      expect(rows(no.state, 'learnedWord'), 'one "Not me" about my phone teaches nothing for the other days').toEqual([]);
+      yes.answer(TODAY, q.key, false, at(1292)); expect(count(yes)).toBe(others); expect(drawn(yes)).toBe(others); expect(grade(yes)).toBeCloseTo(grade(no));
+    }
+  });
+  it('two doubtful phone lines: each answer counts for itself, also when I change one, and a later sentence still counts', () => {
+    const start = () => { const app = student(); app.tell(TODAY, 'maths 1h puis sur mon tel sorti avec les copains 1h30. physique 1h et après sur mon tel acheté une coque', at(1290), true); return app; }, count = (app: Olympus) => day(app).slips.scrolling ?? 0;
+    const keys = (app: Olympus) => app.questions(TODAY, at(1290)).filter((x) => x.q.ask === 'slip').map((x) => x.key), one = start(); expect(count(one)).toBe(0); expect(keys(one).length).toBeGreaterThanOrEqual(1);
+    if (keys(one).length === 2) { const [a, b] = keys(one) as [string, string]; one.answer(TODAY, a, true, at(1291)); expect(count(one)).toBe(1); one.answer(TODAY, b, true, at(1292)); expect(count(one)).toBe(2); one.answer(TODAY, b, false, at(1293)); expect(count(one)).toBe(1); one.answer(TODAY, a, false, at(1294)); expect(count(one)).toBe(0); one.answer(TODAY, b, true, at(1295)); expect(count(one)).toBe(1); }
+    for (const [said, n] of [[false, 1], [true, 2]] as const) { const app = start(); app.answer(TODAY, keys(app)[0]!, said, at(1291)); app.tell(TODAY, 'tiktok from 21:00 to 21:20', at(1296)); expect(count(app), `${said}`).toBe(n); }
+    expect(keys(one)).toHaveLength(2);
+  });
   it('at most 3 questions about one day, whatever I write', () => {
     const app = student(); for (const [i, t] of ['did stuff', 'worked on physics', 'some sport', 'blorped a bit', 'saw people', 'studied'].entries()) { app.tell(TODAY, t, at(1250 + i)); const q = app.questions(TODAY, at(1250 + i)); expect(q.length).toBeLessThanOrEqual(3); const open = q.find((x) => x.answered === undefined); if (open) app.answer(TODAY, open.key, open.q.ask === 'activity' ? 'hobby' : open.q.ask === 'subject' ? 'maths' : open.q.ask === 'slip' ? false : 30, at(1250 + i)); }
     expect(app.questions(TODAY, at(1300)).length).toBeLessThanOrEqual(3);
