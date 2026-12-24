@@ -71,7 +71,8 @@ export function lexiconFor(context: ReadingContext): Lexicon {
     const w = words(l.word); mine.push(...w);
     const sense: Sense = { k: 'act', a: l.activity, id: `learned:${l.word}`, title: l.word, learned: true, ...(l.subject ? { subject: l.subject } : {}), ...(l.sport ? { sport: l.sport } : {}) };
     const known = match(DICTIONARY, w, 0);
-    if (known && known.words.length === w.length && known.sense.k === 'act') overrides.set(known.sense.id, { ...sense, title: known.sense.title });
+    // One word I called a bad habit is that word only: "gaming" said once as scrolling must not turn "the ps5" into scrolling.
+    if (known && known.words.length === w.length && known.sense.k === 'act' && (known.sense.a === l.activity || !SLIP_ACTS.has(l.activity))) overrides.set(known.sense.id, { ...sense, title: known.sense.title });
     own(w, sense);
   }
   const lexicon = { index, overrides, vocabulary: new Vocabulary(ORDINARY_WORDS, [...mine, ...DICTIONARY_WORDS, ...TIME_WORDS, ...NUMBER_WORDS, ...UNIT_WORDS], new Set([...RISKY_WORDS, ...NUMBER_WORDS])) };

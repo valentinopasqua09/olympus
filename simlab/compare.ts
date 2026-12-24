@@ -68,7 +68,7 @@ export async function everyone(jobs: Job[], file = import.meta.url): Promise<Lif
   await Promise.all(Array.from({ length: Math.min(order.length, Math.max(1, Number(process.env.WORKERS) || availableParallelism() - 2)) }, () => new Promise<void>((done, fail) => {
     const w = new Worker(new URL(file), { workerData: { zeus: true } }); let at = -1;
     const give = () => { if (next >= order.length) { void w.terminate(); done(); return; } at = order[next++]!; w.postMessage(jobs[at]); };
-    w.on('message', (r: LifeResult) => { out[at] = r; if (process.env.PROGRESS) appendFileSync(process.env.PROGRESS, `${new Date().toTimeString().slice(0, 8)} ${out.filter(Boolean).length} of ${jobs.length} lives\n`); give(); }); w.on('error', fail); give();
+    w.on('message', (r: LifeResult) => { out[at] = r; if (process.env.PROGRESS) appendFileSync(process.env.PROGRESS, `${out.filter(Boolean).length} of ${jobs.length} lives\n`); give(); }); w.on('error', fail); give();
   })));
   return out;
 }

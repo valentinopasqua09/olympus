@@ -11,7 +11,8 @@ export async function calm(page: Page, wait = 0): Promise<void> { const b = page
 export async function open(page: Page, life: Life = 'student', at = '16:40', hash = '#/'): Promise<string> {
   const day = lastDay(life);
   // The system font of a real iPhone is 17 points tall. The test browser runs on a computer, where it is 13.
-  await page.addInitScript(() => { if (matchMedia('(pointer: coarse)').matches) document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '17px'; }); });
+  // Asked once the page is there: before, the test browser does not know yet that it is a phone (it said no, and every iPhone test ran at 13 until 24 December).
+  await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { if (matchMedia('(pointer: coarse)').matches) document.documentElement.style.fontSize = '17px'; }); });
   await page.clock.install({ time: new Date(`${day}T${at}:00+01:00`) });
   if (life !== 'nobody') {
     await page.goto('#/settings/copy'); await page.locator('input[type=file]').setInputFiles(file(life));

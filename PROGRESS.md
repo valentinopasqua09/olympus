@@ -18,16 +18,16 @@
 - Ceiling of a perfect agent: about 73% with what I tell, 84% with every minute and chapter told, about 95% with the true weight and hours too (D77)
 - A perfect choice would add only +0.09 exam point (-0.02 to 0.19), D78. No new question kept: none helped (D71)
 
-## Step 5, running (D83-D140)
-- Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac. Three full days played by hand: every "no" fixed (D104-D140)
+## Step 5, running (D83-D142)
+- Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac. Three full days played by hand: every "no" fixed (D104-D142)
 - Tests of every screen, Mac + iPhone sizes, light + dark: 128 (`look`, `screens`, `shell`, `still`). Three years of data: opens in 0.84 s, tap 64 ms, plan 37 ms (`speed`)
 - Real-app lane (`tests/e2e/real.spec.ts`): the student opens the app every morning and tells every evening: the same lines, plans and grades as in SimLab (D127, D131)
 - Same 48 training lives on older code: c93e0f0 gives a right subject of 61.9%, 6ed1d0f 60.6%: only luck between them
 - Publishing is paused (`vars.PUBLISH`), because the old test page is still online: turn it on in step 7
 
 ## Exact next action
-1. Gate 5 is running in `.cache/gate` (a copy of the commit "Gate 5: new locked groups"): `sh .cache/gate.sh`, progress in `.cache/progress.txt`, results in `.cache/gate-*.txt`. If both groups pass: copy `.cache/gate/.cache/score-locked*.json` to `.cache/`, write SIM_REPORT.md, open the gate. If one fails: write why in DECISIONS, never touch the target
-   - Before it: two rehearsals of 60 training lives of a year: right subject 63.7% (± 2.4) and 64.1% (± 2.5), absurd plans 1 (fixed, D139) and 0. Real Safari passes on `macos-latest` (run 51493504859); the Intel Macs lose Safari by themselves
+1. Gate 5, second try, is running in `.cache/gate` (a copy of the commit "Gate 5, second try"): `sh .cache/gate.sh`, progress in `.cache/progress.txt`, results in `.cache/gate-*.txt`. Groups v9 and v10. If both pass: copy `.cache/gate/.cache/score-locked*.json` to `.cache/`, write SIM_REPORT.md, open the gate. If one fails: write why in DECISIONS, never touch the target
+   - First try (v7, v8): Zeus passed in both groups, the reading failed on 1 trap (D141, fixed: 0 false in 328,854 training texts). Real Safari passes on `macos-latest` (run 51493504859)
 2. Update REQUIREMENTS.md and SIM_REPORT.md, push, tell the owner. Step 6 only on their "go"
 
 ## Known bugs / risks

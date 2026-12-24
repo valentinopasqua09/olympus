@@ -155,6 +155,21 @@ describe('Zeus learns', () => {
     for (let past = 0; past < 3; past++) me.correct(me.tell('custom stickers from 3 to 4').blocks[0]!, { activity: 'scrolling', subject: null, sport: null }, past);
     expect(me.tell('custom stickers 1h').slips).toEqual({}); expect(me.tell('custom stickers 1h').blocks[0]!.business).toBe('b1');
   });
+  it('"posted about it", one letter short, is about my project; an evening on insta stays scrolling', () => {
+    const mine: ReadingContext = { ...CONTEXT, businesses: [{ id: 'b1', title: 'Phone cases' }] };
+    for (const text of ['bossé sur phone cases de 10h à 12h, posé dessus sur insta', "j'ai avancé sur phone cases de 10h à 11h. Posé dessus sur insta. Après maths 1h"]) { const u = tell(text, mine); expect(u.slips, text).toEqual({}); expect(u.blocks[0]!.business, text).toBe('b1'); }
+    for (const text of ['posé sur insta pendant 1h', "je me suis posé sur mon lit, sur insta pendant 1h", 'bossé sur phone cases de 10h à 12h, puis insta 30 min']) expect(tell(text, mine).slips, text).toEqual({ scrolling: 1 });
+  });
+  it('my project keeps its name with a letter more or less', () => {
+    for (const word of ['math tutoring', 'maths tutoring', 'maths tutorng', 'tutoring']) expect(lessonCounts({ word, activity: 'scrolling', times: 9 }, ['Maths tutoring']), word).toBe(false);
+    expect(lessonCounts({ word: 'zorgfeed', activity: 'scrolling', times: 1 }, ['Maths tutoring'])).toBe(true);
+  });
+  it('one word called a bad habit says nothing about the other words', () => {
+    const me = life(), scrolling = { activity: 'scrolling', subject: null, sport: null } as const;
+    for (let past = 0; past < 2; past++) me.correct({ ...me.tell('gaming from 3 to 4').blocks[0]!, words: 'gaming' }, scrolling, past);
+    expect(me.tell('gaming 1h').blocks[0]!.activity).toBe('scrolling');
+    for (const text of ['played on the ps5 for 1h', 'quelques games 1h']) expect(me.tell(text).blocks[0]!.activity, text).toBe('video-games');
+  });
   it('confirming a line teaches nothing', () => { const b = tell('maths 1h').blocks[0]!; expect(lessonFrom(b, { activity: b.activity, subject: b.subject, sport: b.sport })).toBeNull(); });
   it('my own habits and concepts are words too', () => {
     const mine: ReadingContext = { ...CONTEXT, habits: [{ key: 'gambling', words: ['poker'] }], concepts: [{ id: 'c1', subject: 'physics', title: 'Bernoulli principle' }] };

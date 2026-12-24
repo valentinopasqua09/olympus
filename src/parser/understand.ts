@@ -4,7 +4,7 @@ import { joinLifts, writeLifts } from '../core/model/lifts.ts';
 import { DICTIONARY, match, type Sense, type Tag } from './lexicon.ts';
 import { place, type Draft } from './place.ts';
 import { read, SLIP_ACTS, type Group, type Reading } from './read.ts';
-import { tokenize } from './text.ts';
+import { tokenize, typos } from './text.ts';
 import type { Time } from './times.ts';
 import type { DayText, NotDone, Question, ReadBlock, ReadingContext, Span, Understood } from './types.ts';
 
@@ -348,13 +348,15 @@ export function lessonFrom(block: ReadBlock, right: { activity: Activity; subjec
   if (!block.words || (block.activity === right.activity && block.subject === right.subject && block.sport === right.sport)) return null;
   return { word: block.words, ...right, times: past + 1 };
 }
+/** "Math tutoring" is my project "Maths tutoring". */
+const alike = (a: string, b: string): boolean => a === b || (Math.min(a.length, b.length) >= 4 && typos(a, b, 1) <= 1);
 /** Does Zeus believe this lesson? A new word: at once. A well-known word ("maths", "guitar"): only after the same correction twice, because
  * the mistake may be mine. And a well-known harmless word, or the name of one of my projects or concepts, never becomes a bad habit. */
 export function lessonCounts({ word, activity, times }: { word: string; activity: string; times: number }, names: readonly string[] = []): boolean {
   const w = word.split(' '), known = match(DICTIONARY, w, 0);
   const clear = known !== null && known.words.length === w.length && (known.sense.k === 'subject' || known.sense.k === 'concept' || (known.sense.k === 'act' && !known.sense.doubt) || (known.sense.k === 'tag' && known.sense.t !== 'neutral'));
   const whole = known !== null && known.words.length === w.length;
-  const mine = names.some((name) => { const n = tokenize(name).map((x) => x.w); return n.length > 0 && (n.every((x) => w.includes(x)) || w.every((x) => n.includes(x))); });
+  const mine = names.some((name) => { const n = tokenize(name).map((x) => x.w); return n.length > 0 && (n.every((x) => w.some((y) => alike(x, y))) || w.every((x) => n.some((y) => alike(x, y)))); });
   const harmless = mine || (whole && !(known.sense.k === 'act' && SLIP_ACTS.has(known.sense.a)));
   return harmless && SLIP_ACTS.has(activity as Activity) ? false : times >= (clear || mine ? 2 : 1);
 }
