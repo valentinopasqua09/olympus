@@ -321,7 +321,7 @@ export class Olympus {
   }
   #replace(world: World, given: Plan, fresh: DayPlan, at: At, changed: string): void {
     const orders = conditionsFor(world, world.today), rest = orders.some((c) => c.agent === 'hercules' && c.kind === 'requireRest'), light = fresh.fields.light;
-    const fields = merge(given, fresh.fields, world.minute, world.day(world.today)?.blocks ?? [], (b) => (rest && b.activity === 'sport') || (light && b.activity !== 'rest'));
+    const fields = merge(given, fresh.fields, world.minute, world.day(world.today)?.blocks ?? [], (b) => (rest && b.activity === 'sport') || (light && b.activity !== 'rest'), fresh.capacity);
     this.save([change('plan', world.today, { ...fields, changed } as never) as Change], at);
   }
   /** The day is told: Zeus gives tomorrow at once. If tomorrow has already begun, today's plan follows what I just told. */

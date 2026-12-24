@@ -121,6 +121,17 @@ describe('a plan that changes during the day', () => {
     const did = [{ start: 525, end: 555, activity: 'study', subject: 'cs', sport: null }] as never; expect(merge(given, plan(later, 240), 625, did).blocks[0]!.start).toBe(525);
     const eight = Array.from({ length: 8 }, (_, k) => line(640 + 40 * k, 30, k % 2 ? 'maths' : 'physics', 10)); expect(merge(given, plan(eight, null), 625, []).blocks).toHaveLength(8);
   });
+  it('a new plan at noon: one training in the day, and never more work than I manage', () => {
+    const line = (start: number, minutes: number, what: { subject?: 'maths' | 'cs'; sport?: string }, weight = 50) => ({ start, end: start + minutes, agent: what.sport ? 'hercules' as const : 'job' as const, title: what.sport ?? what.subject!, activity: what.sport ? 'sport' as const : 'study' as const, subject: what.subject ?? null, sport: what.sport ?? null, business: null, part: null, action: '', concepts: [], weight, rest: false });
+    const plan = (blocks: ReturnType<typeof line>[]) => ({ day: TODAY, madeAt: 0, blocks, advice: [], conditions: [], bed: null, light: false, basis: '', changed: '' }), names = (p: { blocks: { title: string }[] }) => p.blocks.map((b) => b.title);
+    const morning = plan([line(480, 45, { sport: 'running' }), line(540, 90, { subject: 'cs' }, 20)]);
+    // The run I missed gives its place to the gym, even a shorter one. Without any other training, it stays: a miss is never erased.
+    expect(names(merge(morning, plan([line(1080, 30, { sport: 'gym' })]), 700, []))).toEqual(['cs', 'gym']); expect(names(merge(morning, plan([line(1080, 60, { subject: 'maths' })]), 700, []))).toEqual(['running', 'cs', 'maths']);
+    // I manage 90 minutes: the afternoon holds them already, so the morning is forgiven. With room, it stays.
+    const after = plan([line(900, 90, { subject: 'maths' })]); expect(names(merge(morning, after, 700, [], undefined, 90))).toEqual(['maths']); expect(names(merge(morning, after, 700, [], undefined, 240))).toEqual(['running', 'cs', 'maths']);
+    // What I really did is never touched, and never counted against me.
+    const did = [{ start: 540, end: 630, activity: 'study', subject: 'cs', sport: null }] as never; expect(names(merge(morning, after, 700, did, undefined, 90))).toEqual(['cs', 'maths']);
+  });
   it('pressing it ten times changes nothing more', () => {
     const app = student(); app.replan(at(1000)); const once = plan(app).blocks; for (let i = 0; i < 10; i++) app.replan(at(1000)); expect(plan(app).blocks).toEqual(once);
   });

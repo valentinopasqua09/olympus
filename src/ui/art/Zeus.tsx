@@ -26,6 +26,8 @@ const mid = (p: [number, number], q: [number, number]): [number, number] => [(p[
 const pathOf = (l: [number, number][]): string => { const s = mid(l.at(-1)!, l[0]!); return `M${s[0].toFixed(1)} ${s[1].toFixed(1)}${l.map((p, i) => { const m = mid(p, l[(i + 1) % l.length]!); return `Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)}`; }).join('')}Z`; };
 
 /** The moving part. It sleeps when nobody looks, and stays still for people who asked for less motion. */
+/** The storm around Zeus, in milliseconds: how long it plays, the time between two pictures, and what "late" means. */
+const AWAKE = 12_000, STEP = 50, SLOW = 120;
 export function Lightning({ state = 'calm', size }: { state?: State; size: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -48,10 +50,15 @@ export function Lightning({ state = 'calm', size }: { state?: State; size: numbe
       for (let i = 0; i < 18; i++) { const p = (t * 0.12 * (1 + (i % 3) * 0.3) + i * 0.618) % 1, a = i * 2.399, far = 62 + 36 * p; ctx.globalAlpha = Math.sin(Math.PI * p) * 0.85; ctx.fillStyle = i % 3 ? mood.core : mood.bolts; ctx.beginPath(); ctx.arc(100 + Math.cos(a + p * 0.6) * far, 100 + Math.sin(a + p * 0.6) * far - 16 * p, 0.6 + (i % 3) * 0.4, 0, TAU); ctx.fill(); }
       ctx.globalAlpha = 1;
     };
-    const loop = (time: number) => { frame = requestAnimationFrame(loop); if (time - last < 32) return; last = time; draw(time); };
-    const start = () => { cancelAnimationFrame(frame); if (!still && seen && !document.hidden) frame = requestAnimationFrame(loop); };
-    draw(1430); const watch = new IntersectionObserver(([e]) => { seen = e!.isIntersecting; start(); }); watch.observe(canvas); document.addEventListener('visibilitychange', start); start();
-    return () => { cancelAnimationFrame(frame); watch.disconnect(); document.removeEventListener('visibilitychange', start); };
+    // The storm rests after a while and wakes at the next touch. A phone too slow for it (three late pictures in a row) keeps the last picture: my finger comes first.
+    let begun = 0, before = 0, late = 0;
+    const loop = (time: number) => {
+      begun ||= time; late = before && time - before > SLOW ? late + 1 : 0; before = time; if (time - begun > AWAKE || late >= 3) { frame = 0; return; }
+      frame = requestAnimationFrame(loop); if (time - last < STEP) return; last = time; draw(time);
+    };
+    const start = () => { cancelAnimationFrame(frame); frame = 0; if (late >= 3) return; begun = before = 0; if (!still && seen && !document.hidden) frame = requestAnimationFrame(loop); };
+    draw(1430); const watch = new IntersectionObserver(([e]) => { seen = e!.isIntersecting; start(); }); watch.observe(canvas); document.addEventListener('visibilitychange', start); const wake = () => { if (frame) begun = performance.now(); else start(); }; addEventListener('pointerdown', wake, { passive: true }); start();
+    return () => { cancelAnimationFrame(frame); watch.disconnect(); document.removeEventListener('visibilitychange', start); removeEventListener('pointerdown', wake); };
   }, [state, size]);
   return <canvas ref={ref} class="lightning" aria-hidden="true" />;
 }

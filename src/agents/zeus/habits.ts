@@ -6,7 +6,7 @@ import { clamp, mean, median, quantile } from '../stats.ts';
 import { doneOf } from './grade.ts';
 
 /** Tuned on training lives only. */
-export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6, most: 1.45, /** Minutes at most while I have told fewer than 5 days. */ unknown: 180, /** Minutes at most on the first days after being ill. */ easy: 120, /** Small steps: whoever leaves the plan aside gets this many minutes, plus this many for each minute of the plan they really did in a day. */ small: 60, ramp: 3, /** In the week before an exam, this much more. */ exam: 60, /** A list nobody follows gets shorter: this many things, and this many more when all is done. */ few: 2, more: 6 };
+export const PACE = { school: 130, free: 200, weight: 5, challenge: 1.12, share: 0.6, most: 1.45, /** Minutes at most while I have told fewer than 5 days. */ unknown: 180, /** Minutes at most on the first days after being ill, or when I hardly tell anything any more. */ easy: 120, /** Small steps: whoever leaves the plan aside gets this many minutes, plus this many for each minute of the plan they really did in a day. */ small: 60, ramp: 3, /** In the week before an exam, this much more. */ exam: 60, /** A list nobody follows gets shorter: this many things, and this many more when all is done. */ few: 2, more: 6 };
 export const USEFUL: readonly Activity[] = ['study', 'anki', 'sport', 'business'];
 export const usefulMinutes = (d: DayRecord): number => doneOf(d.blocks).filter((b) => USEFUL.includes(b.activity)).reduce((s, b) => s + b.minutes, 0);
 
@@ -34,6 +34,8 @@ export function lately(world: World, day: Day): number[] {
   for (let i = 32; i >= 1; i--) { const f = world.day(addDays(day, -i)); ill = f?.told ? (f.sick ? 4 : 0) : ill; if (i <= 28 && f?.told) out.push(usefulMinutes(f)); else if (i <= 28 && ill > 0) out.push(0); if (!f?.told) ill--; }
   return out.length >= 5 ? out : world.last(90).slice(-28).map(usefulMinutes);
 }
+/** Fewer than 5 days told in the last 28, and I am not new: what Zeus knows of me is old. */
+export const quiet = (world: World, day: Day): boolean => { let told = 0; for (let i = 1; i <= 28; i++) if (world.day(addDays(day, -i))?.told) told++; return told < 5 && [...world.plans.keys()].some((d) => d <= addDays(day, -14)); };
 /** Minutes of real work I can do on a day like this one. Classes take energy, so school days are counted apart. */
 export function capacity(world: World, day: Day): { minutes: number; usual: number; days: number; done: number | null } {
   const school = world.classesOn(day).length > 0, normal = world.last(42).filter((d) => !d.sick && !d.distress && !world.period(d.day, 'trip'));
@@ -47,7 +49,7 @@ export function capacity(world: World, day: Day): { minutes: number; usual: numb
   // Whatever the day, never close to twice what I usually manage.
   // Six hours of my own business say nothing about the studies I leave aside every day: the ask starts small, and grows with what I do of it.
   const lines = world.last(14).map((d) => kept(world, d.day)).filter((k) => k !== null), soon = world.exams.some((e) => e.grade === null && e.day > day && e.day <= addDays(day, 7)), small = lines.length >= 6 ? PACE.small + PACE.ramp * mean(lines.map((k) => k.done)) + (soon ? PACE.exam : 0) : Infinity;
-  const all = lately(world, day), most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown, top = Math.min(most, small, easing(world, day) ? PACE.easy : Infinity); // the planner may go 30 minutes over
+  const all = lately(world, day), most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown, top = Math.min(most, small, easing(world, day) || quiet(world, day) ? PACE.easy : Infinity); // the planner may go 30 minutes over
   return { minutes: clamp(usual * PACE.challenge * trust, 45, top), usual, days: like.length, done };
 }
 /** How many things in a day, from the share of my lists that I really do. */

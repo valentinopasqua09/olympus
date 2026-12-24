@@ -244,6 +244,12 @@ describe('a month with three illnesses', () => {
     expect(life(0, 3), 'one more hour in the week of an exam').toBe(life(0) + 60); expect(life(0, 12), 'not twelve days before').toBe(life(0));
   });
   it('never close to twice what I really managed: 150 minutes at most', () => { const w = month(bad, quiet); expect(capacity(w, TODAY).minutes).toBeLessThanOrEqual(120); const work = planDay(w, TODAY, 's').fields.blocks.filter((b) => !b.rest && ['study', 'anki', 'sport', 'business'].includes(b.activity)).reduce((s, b) => s + minutesOf(b), 0); expect(work).toBeLessThanOrEqual(150); });
+  it('hardly any news for a month: 2 hours at most until I am back; a new person is not a silent one', () => {
+    const plan = (d: Desk, i: number) => d.put('plan', ago(i), { day: ago(i), madeAt: 0, blocks: [], advice: [], conditions: [] });
+    // Busy days of 5 hours, long ago, and then only a few days told.
+    const life = (lately: number[], since = 60) => { const d = new Desk().me(); for (let i = since; i >= 1; i--) { plan(d, i); if (i > 28 || lately.includes(i)) d.told(ago(i)).block(ago(i), 'study', 800, { minutes: 300, subject: 'maths' }); } return capacity(d.world(), TODAY).minutes; };
+    expect(life([20, 11, 4])).toBeLessThanOrEqual(120); expect(life([])).toBeLessThanOrEqual(120); expect(life([20, 16, 11, 7, 4]), 'five days told: back to my usual').toBeGreaterThan(160); expect(life([5, 3], 6), 'a new person').toBeGreaterThan(120);
+  });
   it('almost no day told lately: what I told before still counts', () => { const l = lately(month([], Array.from({ length: 26 }, (_, i) => i + 1)), TODAY); expect(l).toHaveLength(28); expect(Math.max(...l)).toBeGreaterThanOrEqual(240); });
 });
 describe('questions', () => {

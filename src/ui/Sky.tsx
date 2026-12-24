@@ -4,7 +4,9 @@ const next = luck(4242), STARS = Array.from({ length: 170 }, () => ({ x: next() 
 const Cloud = ({ x, y, k }: { x: number; y: number; k: number }) => <g transform={`translate(${x} ${y}) scale(${k})`}><path class="cloud" d="M-120 30a34 34 0 0 1 8-67 58 58 0 0 1 108-20 44 44 0 0 1 78 22 34 34 0 0 1 24 65Z" /></g>;
 export const Sky = () => (
   <div class="sky" aria-hidden="true"><div class="glow" />
-    <svg class="stars" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">{STARS.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r} opacity={s.o} class={s.slow > 0.86 ? 'twinkle' : undefined} style={s.slow > 0.86 ? { animationDelay: `${(s.slow - 0.86) * 28}s` } : undefined} />)}</svg>
+    <svg class="stars" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">{STARS.filter((s) => s.slow <= 0.86).map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r} opacity={s.o} />)}</svg>
+    {/* A star that twinkles alone makes an iPhone draw the whole sky again, 60 times a second. So they breathe in two groups, each one a finished picture. */}
+    {[0, 1].map((n) => <svg key={n} class="stars twinkle" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">{STARS.filter((s, i) => s.slow > 0.86 && i % 2 === n).map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r} opacity={s.o} />)}</svg>)}
     <svg class="clouds drift" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">{CLOUDS.map(([x, y, k], i) => <Cloud key={i} x={x} y={y} k={k} />)}</svg>
   </div>
 );

@@ -92,7 +92,8 @@ const BUGS: Bug[] = [
   ['short nights never seen in the evening', 'src/agents/zeus/habits.ts', 'let i = world.sleep(day) === null ? 1 : 0', 'let i = 0', ZEUS],
   ['pain said with a verb is not heard', READ, ' || feels(w.slice(a.j, x.i))', '', PARSER],
   ['late sport after a short night', COND, "(const a of ['job', 'money', 'hercules'] as const)", "(const a of ['job', 'money'] as const)", ZEUS],
-  ['a full day right after the fever', HABITS, 'easing(world, day) ? PACE.easy : Infinity', 'Infinity', ZEUS],
+  ['a full day right after the fever', HABITS, 'easing(world, day) || quiet(world, day) ? PACE.easy', 'quiet(world, day) ? PACE.easy', ZEUS],
+  ['a month without news, then three hours of work', HABITS, 'easing(world, day) || quiet(world, day) ? PACE.easy', 'easing(world, day) ? PACE.easy', ZEUS],
   ['silence after the fever means healthy', HABITS, 'Math.min(3, ill.length) : 4)', 'Math.min(3, ill.length) : 0)', ZEUS],
   ['old healthy weeks hide a month of illness', 'src/agents/zeus/habits.ts', 'const all = lately(world, day), most', 'const all = world.last(90).slice(-28).map(usefulMinutes), most', ZEUS],
   ['ill days without news are forgotten', 'src/agents/zeus/habits.ts', 'i <= 28 && ill > 0', 'i <= 28 && ill > 9', ZEUS],
@@ -157,6 +158,8 @@ const BUGS: Bug[] = [
   ['one number in the verdict, another in the list', 'src/agents/hercules/hercules.ts', 'for (const d of world.last(7)) for (const [h, k]', 'for (const d of world.last(14)) for (const [h, k]', BODY],
   ['a wrong tap can never be repaired', OLY, 'if (found.answered !== undefined) this.#unanswer', 'if (false) this.#unanswer', ENGINE],
   ['numbers typed at 23:00 count the cards twice', 'src/ui/told.ts', "l.subject === x.subject", "l.subject !== x.subject", SCREENS],
+  ['a run in the morning and the gym in the evening', 'src/app/replan.ts', "k === 'sport' && later > 0 ? asked : ", '', ENGINE],
+  ['noon adds a second full day of work', 'src/app/replan.ts', '(work(b) && load() > room + OVER) || ', '', ENGINE],
   ['a task falls on me at 22:20', OLY, ' || world.minute > world.me.bed - DUSK', '', ENGINE],
   ['an exam about nothing', 'simlab/calendar.ts', 'if (final && mine.some((c) => c.taughtOn < final))', 'if (final)', LIFE],
 ];

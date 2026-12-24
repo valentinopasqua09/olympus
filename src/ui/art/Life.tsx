@@ -39,7 +39,7 @@ export function Life({ state = 'calm', size = 120, hour = 12, label, wide = fals
         <clipPath id={n('lake')}><rect x="0" y="188" width="400" height="112" /></clipPath>
       </defs>
       <rect width="400" height="300" fill={`url(#${n('sky')})`} />
-      {dark > 0 && <g fill="#fff" opacity={dark} class="stars">{STARS.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} class={i % 4 ? '' : 'twinkle'} />)}</g>}
+      {dark > 0 && <g fill="#fff" opacity={dark} class="stars">{STARS.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} />)}</g>}
       <circle cx={sx} cy={sy} r={day ? 92 : 62} fill={`url(#${n('sun')})`} />{day ? <circle cx={sx} cy={sy} r="13" fill={sun} /> : <g><circle cx={sx} cy={sy} r="12.500" fill="#f4f6ff" /><g fill="#cfd6ee"><circle cx={sx - 4} cy={sy - 3} r="2.600" /><circle cx={sx + 4} cy={sy + 3} r="3.200" /><circle cx={sx + 3} cy={sy - 6} r="1.400" /></g></g>}
       <g fill="#fff" opacity={dark ? 0.14 : 0.72} class="clouds"><path d="M52 62 q3-12 16-10 q8-14 24-8 q12-4 16 8 q14 0 14 10 z" /><path d="M262 44 q3-9 12-8 q7-11 20-6 q10-3 13 6 q11 0 11 8 z" /><path d="M176 82 q3-7 10-6 q6-8 15-4 q8-2 10 5 q8 0 8 5 z" opacity=".7" /></g>
       <path d={FAR} fill={`url(#${n('far')})`} /><path d={FAR_SNOW} fill="#fff" opacity={dark ? 0.35 : 0.85} />

@@ -1,0 +1,26 @@
+// A screen nobody touches must cost nothing: the battery, and the first tap on a slow phone, depend on it.
+import { expect, test, type Page } from '@playwright/test';
+import { open, visit } from './help.ts';
+
+test.use({ timezoneId: 'Europe/Paris', locale: 'en-GB', contextOptions: { reducedMotion: 'no-preference' } });
+/** What never stops moving. A part inside a drawing makes the phone draw the whole picture again each time, so only whole pictures may move. */
+const moving = (page: Page) => page.evaluate(() => document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations === Infinity).map((a) => { const e = (a.effect as KeyframeEffect).target!; return { name: (a as CSSAnimation).animationName, inside: e instanceof SVGElement && e.ownerSVGElement !== null }; }));
+const drawings = (page: Page) => page.evaluate(() => (window as unknown as { drawn: number }).drawn);
+const count = (page: Page) => page.addInitScript(() => { const w = window as unknown as { drawn: number }, p = CanvasRenderingContext2D.prototype, old = p.clearRect; w.drawn = 0; p.clearRect = function (...a) { w.drawn++; old.apply(this, a); }; });
+const during = async (page: Page, ms = 700) => { const a = await drawings(page); await page.waitForTimeout(ms); return await drawings(page) - a; };
+
+for (const look of ['light', 'dark'] as const) test(`${look}: a still screen is really still`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: look }); await open(page, 'student', '16:40');
+  for (const p of ['plan', 'tell', 'job', 'money', 'hercules', 'life', 'reports', 'inbox', 'settings']) { await visit(page, `#/${p}`); expect(await moving(page), p).toEqual([]); }
+  await visit(page, '#/'); const home = await moving(page); expect(home.filter((x) => x.inside)).toEqual([]); expect(home.length).toBeLessThanOrEqual(4);
+});
+test('the storm of Zeus plays, rests, and wakes when I touch', async ({ page }) => {
+  await count(page); await open(page, 'student', '16:40'); expect(await during(page)).toBeGreaterThan(2);
+  await page.clock.fastForward(13_000); await page.waitForTimeout(200); expect(await during(page)).toBe(0);
+  await page.locator('main h1').first().click(); expect(await during(page)).toBeGreaterThan(2);
+});
+test('on a phone too slow for the storm, it stops by itself and stays quiet', async ({ page }) => {
+  await count(page); await open(page, 'student', '16:40'); expect(await during(page)).toBeGreaterThan(2);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000)); for (let i = 0; i < 6; i++) await page.clock.fastForward(300); await page.clock.resume(); await page.waitForTimeout(100);
+  expect(await during(page)).toBe(0); await page.locator('main h1').first().click(); expect(await during(page)).toBe(0);
+});

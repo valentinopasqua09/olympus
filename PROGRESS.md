@@ -18,15 +18,15 @@
 - Ceiling of a perfect agent: about 73% with what I tell, 84% with every minute and chapter told, about 95% with the true weight and hours too (D77)
 - A perfect choice would add only +0.09 exam point (-0.02 to 0.19), D78. No new question kept: none helped (D71)
 
-## Step 5, running (D83-D135)
-- Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac. Three full days played by hand: every "no" fixed (D104-D135)
-- Tests of every screen, Mac + iPhone sizes, light + dark: 118 (`look`, `screens`, `shell`). Three years of data: opens in 0.84 s, tap 64 ms, plan 37 ms (`speed`)
+## Step 5, running (D83-D138)
+- Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac. Three full days played by hand: every "no" fixed (D104-D138)
+- Tests of every screen, Mac + iPhone sizes, light + dark: 126 (`look`, `screens`, `shell`, `still`). Three years of data: opens in 0.84 s, tap 64 ms, plan 37 ms (`speed`)
 - Real-app lane (`tests/e2e/real.spec.ts`): the student opens the app every morning and tells every evening: the same lines, plans and grades as in SimLab (D127, D131)
-- Training lives, 48 x 250 days, on 6ed1d0f: gain 0.380 / 0.245 / 0.219, right subject 60.6% (it was 63.4% on older code), exams inside 84%, fair grade 0.81, **7 absurd plans (0 allowed)**, 0 orders broken of 16,554
+- Training lives, 48 x 250 days, on 6ed1d0f: gain 0.380 / 0.245 / 0.219, right subject 60.6% (it was 63.4% on older code), exams inside 84%, fair grade 0.81, 7 absurd plans (fixed after, D136-D137), 0 orders broken of 16,554
 - Publishing is paused (`vars.PUBLISH`), because the old test page is still online: turn it on in step 7
 
 ## Exact next action
-1. Gate 5 is closed. Fix first: (a) absurd plans: rule 17 twice sport in one day (disciplined 2026-12-12, 2027-03-21), rule 30 over twice my usual (silent 2027-02-23, 24); (b) why the right subject fell: the same lives on c93e0f0 are in `.cache/train-c93e0f0.txt`; (c) the iPhone engine freezes on slow machines (GitHub run 51466681228 "Import" never tappable, real Safari 51462733223): find what repaints all the time. Then every test, training lives, new locked groups (versions 7 and 8), real Safari, GitHub green
+1. Gate 5 is closed. The three causes are fixed (D136 double training, D137 silent person, D138 still screens). Now: GitHub and real Safari on this commit, every test and planted bug on frozen code, 48 training lives (`CRITIC=1 WORKERS=5 caffeinate -i node scripts/sim-zeus.ts training 4 250`, 35 min), 0 absurd wanted, then new locked groups (raise the versions to 7 and 8 in `simlab/seeds.ts`)
 2. Update REQUIREMENTS.md and SIM_REPORT.md, push, tell the owner. Step 6 only on their "go"
 
 ## Known bugs / risks
@@ -44,7 +44,7 @@
 ## How to run
 `. .tools/env.sh` first, then:
 - `npm test` | `npm run test:real` | `npm run check` | `npm run build` | `npm run e2e` | `scripts/guard.sh`
-- `npx playwright test look screens shell` | `REAL_DAYS=9 REAL_WHO=athlete,founder npx playwright test real` | `OLYMPUS_LONG=1 npx playwright test speed --workers=1` (after `npm run build`)
+- `npx playwright test look screens shell still` | `REAL_DAYS=9 REAL_WHO=athlete,founder npx playwright test real` | `OLYMPUS_LONG=1 npx playwright test speed --workers=1` (after `npm run build`)
 - `node scripts/planted.ts [part of a name]` (tests the tests) | `node scripts/sim-report.ts` (writes SIM_REPORT.md)
 - `node scripts/read-check.ts <file of tests/parser>` | `node scripts/read-traps.ts <file>` | `node scripts/sim-read.ts [group] [seeds] [days]`
 - `CRITIC=1 SHORT=1 DICE=1 node scripts/sim-zeus.ts training 2 200` (Zeus against rivals; env: SEEDS, WHO, RIVALS, WORKERS, SAVE)

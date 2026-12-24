@@ -103,6 +103,7 @@ class Hands {
   async reply(q: Question, value: number | string | boolean, lines: Step['lines']): Promise<void> {
     const open = asked(this.page, q, lines), chip = (name: string) => button(open, name);
     const name = q.ask === 'minutes' ? spell(Number(value)) : q.ask === 'activity' ? activityName(value as never) : q.ask === 'subject' ? NAMES[value as 'maths'] : q.ask === 'slip' ? (value ? 'Yes' : 'Not me') : q.ask === 'done' ? (value === 1 ? 'Yes' : value ? 'Half' : 'No') : q.ask === 'habit' ? (value === 0 ? 'None' : value === q.options.at(-1) ? `${value} or more` : String(value)) : time(Number(value));
+    await expect(open).toBeVisible().catch(() => undefined); // a slow machine shows it later
     if (!(await chip(name).count())) { if (q.ask === 'wake' || q.ask === 'bed') { await chip('Other').click(); await open.locator('input[type=time]').fill(name); return; } if (q.ask === 'minutes' && (await open.count())) { await chip('Other').click(); await open.locator('input').fill(String(value)); await chip('OK').click(); return; } this.missing.push(`${q.ask === 'done' ? q.title : q.ask} ${name} (asked: ${(await this.page.locator('.ask p').allInnerTexts()).join(' / ') || 'nothing'})`); return; }
     await chip(name).click();
   }
@@ -117,6 +118,8 @@ const asked = (page: Page, q: Question, lines: Step['lines']): Locator => {
 async function calmGrade(page: Page): Promise<number | null> { const g = page.locator('.reveal .g b'); let old: string | null = ''; for (let i = 0; i < 20; i++) { const now = (await g.count()) ? await g.innerText() : null; if (now === old) break; old = now; await page.waitForTimeout(250); } return old === null ? null : Number(old); }
 /** How many there are, once the screen has finished changing. */
 async function settled(l: Locator): Promise<number> { let old = -1; for (let i = 0; i < 20; i++) { const n = await l.count(); if (n === old) return n; old = n; await new Promise((ok) => setTimeout(ok, 150)); } return old; }
+/** The same, on a machine so slow that the screen has not begun to change yet: waits for the number expected, then says what is really there. */
+async function reaches(l: Locator, n: number): Promise<number> { await expect(l).toHaveCount(n).catch(() => undefined); return settled(l); }
 test.use({ timezoneId: TZ, locale: 'en-GB', contextOptions: { reducedMotion: 'reduce' } });
 for (const who of (process.env.REAL_WHO ?? 'athlete,founder').split(',')) test(`${who}: ${DAYS} days in the real app end like the same days in SimLab`, async ({ page }, info) => {
   test.setTimeout(60_000 + DAYS * 25_000); page.setDefaultTimeout(8000); const faults = watch(page), person = PEOPLE.find((p) => p.id === who)!, engine = new Recorder(); simulate(person, seeds('training', 3)[2]!, START, DAYS, engine);
@@ -126,13 +129,13 @@ for (const who of (process.env.REAL_WHO ?? 'athlete,founder').split(',')) test(`
   const mornings: string[] = []; let read = 0;
   for (const { message: m, questions, lines: heard, morning } of engine.steps) {
     await at(m.now); if (first) { first = false; await hands.start(m.changes, m.day); continue; }
-    if (morning) { await page.reload(); await ready(page); await visit(page, '#/plan'); const planned = await settled(page.locator('.tt .col:not(.real) .tb')); read++; if (planned !== morning.length) mornings.push(`${m.day}: ${planned} planned, ${morning.length} in SimLab`); continue; }
+    if (morning) { await page.reload(); await ready(page); await visit(page, '#/plan'); const planned = await reaches(page.locator('.tt .col:not(.real) .tb'), morning.length); read++; if (planned !== morning.length) mornings.push(`${m.day}: ${planned} planned, ${morning.length} in SimLab`); continue; }
     // The app is closed between two moments of a day, like on a phone.
     if (m.text !== null || m.changes.length) { await page.reload(); await ready(page); await calm(page); }
     if (m.text === null && m.changes.length) { await hands.forms(m.changes, m.day); continue; }
     if (m.text !== null) {
       await hands.quick(m.changes, m.day); await visit(page, `#/tell/${m.day}`); await page.getByLabel('My day').fill(m.text); await button(main(page), 'Send').click(); await expect(page.getByLabel('My day')).toHaveValue('', { timeout: 8000 });
-      const shown = await settled(page.locator('.tt .real .tb')); lines += heard.length; if (shown !== heard.length) odd.push(`${m.day}: ${shown} lines, ${heard.length} in SimLab`); wrong += Math.abs(shown - heard.length); expect(await page.locator('.ask').count(), `${m.day}: at most 3 questions`).toBeLessThanOrEqual(3); for (const c of m.changes) if (c.kind === 'anki') await hands.cards(fieldsOf(c), c.key); continue;
+      const shown = await reaches(page.locator('.tt .real .tb'), heard.length); lines += heard.length; if (shown !== heard.length) odd.push(`${m.day}: ${shown} lines, ${heard.length} in SimLab`); wrong += Math.abs(shown - heard.length); expect(await page.locator('.ask').count(), `${m.day}: at most 3 questions`).toBeLessThanOrEqual(3); for (const c of m.changes) if (c.kind === 'anki') await hands.cards(fieldsOf(c), c.key); continue;
     }
     for (const f of m.fixes) { const l = heard[f.line]!, line = page.locator('.tt .real .tb').filter({ hasText: time(l.start) }).first(); await line.click(); const s = sheet(page); if (!(await button(s, activityName(f.activity)).isVisible())) await s.getByText('Something else').click(); await button(s, activityName(f.activity)).click(); if (f.subject && f.activity !== 'sport') await button(s, NAMES[f.subject]).click(); if (f.sport) await s.getByLabel('Which sport').selectOption(f.sport); await button(s, 'Save').click(); await shut(page); }
     for (const a of m.answers) await hands.reply(questions[a.question]!, a.value, heard);
