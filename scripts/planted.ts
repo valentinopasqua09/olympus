@@ -13,6 +13,8 @@ const MEMORIES = 'tests/unit/memory.test.ts', JUDGE = 'tests/sim/judge.test.ts',
 const READ = 'src/parser/read.ts', UNDERSTAND = 'src/parser/understand.ts';
 const ENGINE = 'tests/unit/app.test.ts', HEART = 'tests/unit/core.test.ts', OLY = 'src/app/olympus.ts', CORE = 'src/app/core.ts', GAME = 'src/app/game.ts', REPLAN = 'src/app/replan.ts', IMPORT = 'tests/unit/import.test.ts', SCREENS = 'tests/unit/views.test.ts';
 const TOUR = 'tests/unit/setup.test.ts', FIRST = 'tests/sim/start.test.ts', SETUP = 'src/app/setup.ts', WEEK = 'src/app/week.ts', UNITS = 'src/agents/hercules/units.ts', SECRET = 'src/core/secret.ts';
+const SYNC = 'tests/unit/sync.test.ts', CARE = 'tests/unit/care.test.ts', HARD = 'tests/server/disasters.test.ts', RULES = 'tests/server/backend.test.ts', QUEUE = 'tests/server/queue.test.ts', TAP = 'tests/unit/tap.test.ts';
+const EXCHANGE = 'src/core/exchange.ts', BETWEEN = 'src/app/between.ts', CALLS = 'src/app/calls.ts', CARES = 'src/app/care.ts', FAULTS = 'src/app/report.ts', SQL = 'supabase/migrations/0001_olympus.sql';
 const BUGS: Bug[] = [
   ['3:30 is cut in two', READ, "(w[k] === ':' && !(/^\\d+$/.test(w[k - 1] ?? '') && /^\\d/.test(w[k + 1] ?? '')))", "w[k] === ':'", PARSER],
   ['an impossible hour blocks the whole day', 'src/agents/zeus/timetable.ts', '...possibleHours(b.start, b.end)', 'start: b.start, end: Math.max(b.start, b.end)', PARSER],
@@ -131,7 +133,7 @@ const BUGS: Bug[] = [
   ['an illness breaks the streak', GAME, "world.period(d, 'sick') !== undefined", 'false', ENGINE],
   ['"saved" before it is written', CORE, 'try { await this.#disk.append(events); } catch (e) { await this.reload(); throw e; }', 'void this.#disk.append(events).catch(() => {});', HEART],
   ['undo does nothing', CORE, 'if (b) app.undo(b, at);', 'void b;', HEART],
-  ['a tap overtakes another one', CORE, 'const run = this.#line.then(() => this.#act(a, at));', 'const run = this.#act(a, at);', HEART],
+  ['a tap overtakes another one', CORE, 'return this.#next(() => this.#act(a, at));', 'return this.#act(a, at);', HEART],
   ['a backup is read, not added', CORE, 'app.adopt(missing); return', 'return', HEART],
   ['a subject without exam counts like an exam tomorrow', 'src/agents/job/job.ts', 'return JOB.far + (e ? (1 - JOB.far) * Math.exp(-Math.max(0, daysBetween(world.today, e.day) - 1) / JOB.near) : 0);', 'return e ? JOB.far + (1 - JOB.far) * Math.exp(-Math.max(0, daysBetween(world.today, e.day) - 1) / JOB.near) : 1;', ZEUS],
   ['a lesson name is cut at "and"', 'src/agents/job/import.ts', "while (j > i && !known.has(key(parts.slice(i, j + 1).join('')))) j -= 2;", 'j = i;', IMPORT],
@@ -185,6 +187,34 @@ const BUGS: Bug[] = [
   ['160 without a unit is believed', UNITS, "if (!unit && n >= 130) return { ask: 'In kilos? Write 140 kg, or 140 lb.' };", '', TOUR],
   ['easy secret words are accepted', SECRET, "kinds < 6 || [...rest].length < 10 ? 'easy' : 'ok'", "'ok'", TOUR],
   ['a capital letter locks me out of my days', SECRET, "' ').toLowerCase()", "' ')", TOUR],
+  // Step 7: two devices, calls, updates, self-check, disasters.
+  ['the number is kept before the entries are saved', BETWEEN, "case 'take': {", "case 'take': {\n        k.meta = { ...k.meta, cursor: q.cursor }; await this.#marks.meta(k.meta);", SYNC],
+  ['a pack is marked as sent before the server has it', EXCHANGE, 'await wire.push([{ id,', 'await shelf.sent(events.map((e) => e.id)); await wire.push([{ id,', SYNC],
+  ['one bad pack hides the next ones', EXCHANGE, "/* one bad pack must not hide the next ones */ trip.damaged++; }", 'throw e; }', SYNC],
+  ['a pack of a newer app is skipped for ever', EXCHANGE, 'if (e instanceof NewerFormatError) { trip.newer = true; return; }', '', SYNC],
+  ['the same pack gets a new name each time', EXCHANGE, "events.map((e) => e.id).sort().join(' ')", 'String(Math.random())', SYNC],
+  ['a pack can be put in the place of another', 'src/core/crypto.ts', "iv, additionalData: enc.encode(context) }, key, small)", "iv, additionalData: enc.encode('') }, key, small)", SYNC],
+  ['a pack is too big for the server', EXCHANGE, 'size + n > ROOM || out.length >= MANY', 'false', SYNC],
+  ['a day told on two devices is not read again', BETWEEN, "if (k.meta.touched.length) await this.#core.act({ do: 'mend', days: k.meta.touched }, at);", '', SYNC],
+  ['another space is thought to have everything', BETWEEN, 'this.#known = { meta, sent: new Set() }; }', 'this.#known = { meta, sent: this.#known!.sent }; }', SYNC],
+  ['what already rang is forgotten: more than four', CALLS, 'MOST - rang', 'MOST', SYNC],
+  ['a call for something already done', CALLS, '.filter((n) => useful(world, n))', '', SYNC],
+  ['old calls are used when my day changed meanwhile', CALLS, 'if (app.state.size !== size) return null;', '', SYNC],
+  ['a lost permission is not said', CARES, ': f.wasOn ? {', ': false ? {', CARE],
+  ['a week without exchange is only a note', CARES, 's.trouble && (since === null || since >= 3)', 'false && s.trouble', CARE],
+  ['entries that disappeared are not seen', CARES, 'Math.max(0, f.most - h.size)', '0', CARE],
+  ['the diagnostic repeats what I wrote', FAULTS, "text: e instanceof Error ? clean(e.message) : ''", "text: e instanceof Error ? e.message : ''", CARE],
+  ['the evening alarm rings once', 'src/app/alarm.ts', "'RRULE:FREQ=DAILY', ", '', CARE],
+  ['an impossible value is not repaired', OLY, "out.set(id, { kind: p.kind, key: p.key, fields: { ...old?.fields, [p.field]: v } } as Change)", 'void 0', CARE],
+  ['a day is no longer told when the clock goes back', OLY, "return row(this.state, 'dayFacts', day)?.told ?? false;", "return Boolean(this.state.size) && (rows(this.state, 'dayFacts').find((f) => f.day === day && f.day <= [...rows(this.state, 'setting')].find((x) => x.key === 'day-started')!.value)?.told ?? false);", HARD],
+  ['an answer that was lost makes the server hold it twice', SQL, "  select p_space, (i ->> 'id')::uuid, i ->> 'body' from jsonb_array_elements(p_items) i\n  on conflict do nothing;", "  select p_space, gen_random_uuid(), i ->> 'body' from jsonb_array_elements(p_items) i\n  on conflict do nothing;", RULES],
+  ['the server opens to wrong words', SQL, "and s.auth_hash = sha256(convert_to(p_token, 'UTF8'))", '', HARD],
+  ['the sender of the calls is open to everyone', SQL, 'to service_role;', 'to service_role, anon;', RULES],
+  ['calls that became useless stay in the queue', SQL, 'delete from private.push_queue q where q.space_id = p_space and q.sent_at is null;', '', QUEUE],
+  ['the first empty answer of a hotel counts as the server', 'src/core/backend.ts', "catch { throw new BackendError('offline', 'Something else answered in the place of the sync server.'); }", 'catch { return [] as T; }', HARD],
+  ['two quick taps count twice', 'src/ui/tap.ts', 'const QUICK = 350', 'const QUICK = 35', TAP],
+  ['a skipped evening leaves a day without a plan', OLY, "for (const next of [addDays(day, 1), addDays(day, 2)]) if", 'for (const next of [] as Day[]) if', ENGINE],
+  ['a plan made in advance replaces a real one', 'src/agents/world.ts', "[...this.all('draft').filter((p) => p.day < this.today), ...this.all('plan')]", "[...this.all('plan'), ...this.all('draft').filter((p) => p.day <= addDays(this.today, 1))]", ENGINE],
 ];
 const only = process.argv[2]; // part of a name, to run just that one
 const root = resolve('.');
@@ -194,7 +224,7 @@ const vitest = join(root, 'node_modules/vitest/vitest.mjs');
 const chosen = BUGS.filter(([name, , , , test]) => !only || name.includes(only) || test.includes(only));
 let missed = 0;
 /** One picture of the code, taken at the start: work can go on while the bugs run. */
-const clean = join(work, 'clean'); for (const d of ['src', 'simlab', 'scripts', 'tests', 'package.json', 'vite.config.ts', 'tsconfig.json']) cpSync(join(root, d), join(clean, d), { recursive: true });
+const clean = join(work, 'clean'); for (const d of ['src', 'simlab', 'scripts', 'tests', 'supabase', 'package.json', 'vite.config.ts', 'tsconfig.json']) cpSync(join(root, d), join(clean, d), { recursive: true });
 
 function run(bug: Bug, n: number): Promise<void> {
   const [name, file, good, bad, test] = bug;

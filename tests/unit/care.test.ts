@@ -1,10 +1,10 @@
 // The self-check: each rule, the file for the repairs, and the evening alarm.
 import * as fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { alarmFile } from '../../src/app/alarm.ts';
 import { checksOf, type Facts } from '../../src/app/care.ts';
 import { Core, type Disk } from '../../src/app/core.ts';
-import { clean, reportFile } from '../../src/app/report.ts';
+import { clean, faults, note, reportFile } from '../../src/app/report.ts';
 import type { SyncState } from '../../src/app/sync.ts';
 import type { HealthView } from '../../src/app/views/health.ts';
 import { readCode } from '../../src/app/link.ts';
@@ -49,6 +49,11 @@ describe('the file for the repairs', () => {
   it('never repeats what I wrote, even inside an error', () => {
     for (const [from, to] of [['Refused by the log: block.title (invalid): "Alma at 3"', 'Refused by the log…'], ['Cannot read “Kyoto trip” now', 'Cannot read … now'], ['Bad value {"text":"hello"}', 'Bad value …'], ["No entry 'dream/abc' 1700000000000", 'No entry … …'], ['été à Paris', 't  Paris']] as const) expect(clean(from)).toBe(to);
     return fc.assert(fc.property(fc.string({ minLength: 4, maxLength: 40 }).filter((s) => /^[a-zA-Z ]{4,}$/.test(s)), fc.constantFrom('"', '“', "'", ': ', '{', '('), (secret, open) => { expect(clean(`Fault ${open}${secret}`)).not.toContain(secret); }));
+  });
+  it('an error is kept without my words, and only the last thirty', () => {
+    const kept = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
+    try { for (let i = 0; i < 40; i++) note('screen', new Error(`Cannot save "dinner with Alma ${i}"`), NOW + i); note('promise', 'my secret evening', NOW + 41); const l = faults(); expect(l).toHaveLength(30); expect(l.at(-2)).toEqual({ at: NOW + 39, where: 'screen', name: 'Error', text: 'Cannot save …' }); expect(JSON.stringify([...kept])).not.toMatch(/Alma|dinner|secret/); }
+    finally { vi.unstubAllGlobals(); }
   });
   it('holds numbers and names of parts only', () => {
     const text = reportFile({ health, checks: checksOf(facts()), sync, damaged: 0, now: NOW, faults: [{ at: NOW - 3_600_000, where: 'screen', name: 'TypeError', text: clean('x is undefined') }], device: { version: 'abc', agent: 'Test', screen: '390x844@3', look: 'light', installed: true, online: true, tz: -60, room: 1 } }), all = JSON.parse(text) as { sync: object; checks: object };

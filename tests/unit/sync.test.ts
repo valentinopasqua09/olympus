@@ -5,7 +5,7 @@ import { callsOf } from '../../src/app/calls.ts';
 import { deriveKeys, openPack, sealPack } from '../../src/core/crypto.ts';
 import { nameOf, pack } from '../../src/core/exchange.ts';
 import type { LogEvent } from '../../src/core/log/event.ts';
-import { remove, rows } from '../../src/core/model/read.ts';
+import { change, remove, rows, type Change } from '../../src/core/model/read.ts';
 import { at, calm, DAY, Device, dream, keys, ME, Server, TZ } from './devices.ts';
 import { gradeDay } from '../../src/agents/zeus/grade.ts';
 
@@ -124,6 +124,11 @@ describe('what will ring', () => {
       const per = new Map<string, number>(); for (const c of calls) { const day = c.key.slice(0, 10); per.set(day, (per.get(day) ?? 0) + 1); expect(c.at).toBeGreaterThan(at(minute).now); expect(c.title.length + c.body.length).toBeGreaterThan(10); expect(c.to).toMatch(/^#\//); }
       const rang = rows(d.core.app.state, 'notice').filter((n) => n.key.startsWith(DAY)).length; expect(rang + (per.get(DAY) ?? 0)).toBeLessThanOrEqual(4); for (const [, n] of per) expect(n).toBeLessThanOrEqual(4);
     }
+  });
+  it('three messages already rang today: one is left, the bedtime; after four, nothing more today', async () => {
+    const d = await life(), rang = (n: number): Change => change('notice', `${DAY}/task/${n}`, { at: at(440 + n).now, title: `Message ${n}`, body: 'Rang this morning', read: false, code: 'task' }) as Change, today = async (m: number) => (await callsOf(d.core.app, at(m)))!.filter((c) => c.key.startsWith(DAY));
+    expect((await today(441)).length).toBeGreaterThan(1); const already = rows(d.core.app.state, 'notice').filter((n) => n.key.startsWith(DAY)).length; expect(already).toBeLessThan(3); await d.act({ do: 'form', changes: [1, 2, 3].slice(already).map(rang) }, 445); const left = await today(446); expect(left).toHaveLength(1); expect(left[0]!.title).toMatch(/^Bed at/);
+    await d.act({ do: 'form', changes: [rang(4)] }, 450); expect(await today(451)).toEqual([]);
   });
   it('what I already did does not ring any more, and the two devices prepare the same thing', async () => {
     const s = new Server(), mac = await Device.on('mac', s), phone = await Device.on('phone', s); await mac.act({ do: 'form', changes: ME }, 430); await mac.act({ do: 'open' }, 435); await calm(mac, phone);
