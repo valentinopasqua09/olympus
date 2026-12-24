@@ -32,7 +32,7 @@
 ## Exact next action
 1. Gate 6+7: when the run of `gate.yml` ends, `gh run download <id> -D .cache/gate-scores`, copy `score-locked*.json` to `.cache/`, `RUN="gate 7" OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`, `node scripts/lab.ts write "gate 7" locked,locked-b`, decision, commit, push. Red: fix the cause, raise the locked versions, again
 2. Then `PUBLISH = yes` (only if everything is green) and check the live page
-3. Step 8: `gh workflow run round.yml -f name=round-a` (fresh names), read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
+3. Step 8: first the seven reader faults of D186 (`.cache/step8-faults.txt`, answers already written). Then `gh workflow run round.yml -f name=round-a` (fresh names), read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
 4. MORNING.md and `review/` stay up to date (local only; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`). The owner asked on 24 December to go on without waiting
 ## Known bugs / risks
 - Run long things under `caffeinate -is` on the charger (`-i` alone is ignored once the Mac has slept)

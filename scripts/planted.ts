@@ -194,6 +194,7 @@ const BUGS: Bug[] = [
   ['three papers of an hour are one hour', 'src/parser/understand.ts', 'minutes: one.minutes * some', 'minutes: one.minutes', PARSER],
   ['the gym was closed, and the push-ups at home are lost', 'src/parser/read.ts', '(g.closed &&', '(false &&', PARSER],
   ['a nap at my desk becomes the end of the night', 'src/parser/understand.ts', 'if (dozed &&', 'if (false &&', PARSER],
+  ['a later exam loses its subject on the screen', 'src/app/views/day.ts', "w.activity === 'exam' ||", 'false ||', 'tests/unit/views.test.ts'],
   ['nothing for school, and still asked about it', 'src/parser/understand.ts', "wish.activity = 'study';", ';', PARSER],
   ['out until 1:30, up at 8', PLAN, 'if (!up) return 0;', 'if (night?.bed == null) return 0;', ZEUS],
   ['a date written like a computer', COND, 'dayName(until)', 'until', ZEUS],

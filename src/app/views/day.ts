@@ -59,11 +59,13 @@ export function dayView(app: Olympus, at: At, args: { day?: Day } = {}): DayView
   const aboutOf = (q: Question) => { const b = 'block' in q && q.block !== null ? u?.blocks[q.block] : undefined; return b ? { start: b.start, end: b.end, title: nameOf(now, b), words: b.words } : null; };
   const result = d?.told ? gradeDay(now, day) : null, soFar = !d?.told && plan && d && d.blocks.length && !future && !d.sick ? gradeWith(now, plan, d) : null, grade = result?.grade ?? soFar, next = now.plans.get(addDays(day, 1));
   const report = d?.told ? dayReport(now, day, next ?? null) : null, chips: string[] = [];
+  /** "Maths exam", "CS class": the subject counts as much as the word. */
+  const wishName = (w: { activity: Activity; subject: Subject | null; sport: string | null }) => (w.subject && (w.activity === 'exam' || w.activity === 'class') ? `${SUBJECT_NAME[w.subject]} ${w.activity}` : nameOf(now, w));
   if (u) {
     if (d?.wake != null) chips.push(`Up at ${clock(d.wake)}`); if (d?.bed != null) chips.push(`Bed at ${clock(d.bed)}`);
     for (const g of u.grades) chips.push(`${SUBJECT_NAME[g.subject]}: ${g.value}/20`); for (const m of u.money) chips.push(`${euros(m.cents)} ${m.type}`);
     if (u.weightKg !== null) chips.push(`${u.weightKg} kg`); for (const p of new Set(u.pains)) chips.push(`Pain: ${p}`); if (d?.sick) chips.push('Ill');
-    for (const w of u.tomorrow) chips.push(`${w.later ? 'Later' : 'Tomorrow'}: ${nameOf(now, w)}`); for (const n of u.notDone) if (n.why !== 'denied') chips.push(`Not done: ${nameOf(now, n)}`);
+    for (const w of u.tomorrow) chips.push(`${w.later ? 'Later' : 'Tomorrow'}: ${wishName(w)}`); for (const n of u.notDone) if (n.why !== 'denied') chips.push(`Not done: ${wishName(n)}`);
   }
   return {
     day, name: sayDay(day, now.today), date: longDate(day), today: now.today, future, minute: day === now.today ? now.minute : null, me: { wake: now.me.wake, bed: now.me.bed },

@@ -32,6 +32,12 @@ describe('every screen', () => {
     app.tell('2026-11-12', 'maths 5pm to 6pm, gym 6:30 to 7:30pm', a(0, 1350)); app.tell('2026-11-14', 'physics 2pm to 3pm', a(2, 1350));
     expect(show(app, 'week', a(3, 600)).missing).toBe(1); // only the Friday
   });
+  it('an exam I announce keeps its subject and its day, and Hercules never plans a session when I am ill (a founder, played by hand)', () => {
+    const app = new Olympus(), a = at('2026-11-12', 1360); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change], a);
+    app.tell('2026-11-12', "physics 1h, interro d'info vendredi", a); expect(show(app, 'day', a, { day: '2026-11-12' }).facts).toContain('Later: CS exam');
+    app.tell('2026-11-12', 'physics 1h, maths exam tomorrow', a); expect(show(app, 'day', a, { day: '2026-11-12' }).facts).toContain('Tomorrow: Maths exam');
+    expect(show(app, 'hercules', a).ill).toBe(false); app.tell('2026-11-12', 'fever, slept all day', a); expect(show(app, 'hercules', a).ill).toBe(true);
+  });
   it('no line shows an internal code, nor the same words twice, and a lesson I give counts for my business', () => {
     const app = new Olympus(), a = at('2026-11-12', 1360), id = '9c584d9d-7dff-40fd-90c9-72eeb805bb01'; app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('business', id, { title: 'Maths tutoring', type: 'service', status: 'active', budget: 5000 }) as Change], a);
     app.tell('2026-11-12', 'bossé sur maths tutoring 14h-15h30. donné un cours de maths à un élève de 17h à 18h, 20€', a); const d = show(app, 'day', a, { day: '2026-11-12' }), lines = d.real.filter((l) => l.activity === 'business');
