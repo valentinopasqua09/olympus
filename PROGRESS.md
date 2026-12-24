@@ -1,6 +1,6 @@
 # Progress
 
-**Step 5 of 9 finished.** Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145).
+**Step 5 of 9 finished.** Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145), on 5d39381, GitHub green. Real Safari passed on 7dd50ae; a run is asked for 5d39381 (51575925636): look at its result first.
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -30,10 +30,10 @@
 3. Before the next gate: raise the versions 9 and 10 in `simlab/seeds.ts`, then `sh .cache/gate.sh` on a frozen copy (3 h 20)
 
 ## Known bugs / risks
-- Tests fail at random when the Mac falls asleep in the middle (seen twice on 24 December): it also explains the one iPhone failure of that night
+- Tests fail at random when the Mac falls asleep in the middle (seen twice on 24 December): probably also the cause of the one iPhone failure of that night (not proven, not seen again)
 - Long runs stop when the Mac sleeps. Run under `caffeinate -is` on the charger (`-i` alone is ignored once the Mac has slept)
 - The night job can be red for the right subject: the true level is under the floor (D143). Never soften it
-- Fair grade 0.80 for a target of 0.80: no room to lose any
+- Fair grade 0.80 to 0.81 for a target of 0.80: almost no room to lose any
 - Tricky words: about 1 hard trap sentence in 20 can still fool Zeus. So a bad habit is shown with "not me" before it counts (D34)
 - "then my phone for an hour" is not understood: shown as unknown words. Supabase pause: should be prevented by the night job; confirm after 29 December 2026
 - The owner's iPhone keeps 1 test space on the server (cap 5): the real app must delete it and reuse the place
