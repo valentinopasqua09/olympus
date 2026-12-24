@@ -44,6 +44,6 @@ dialog.sheet::backdrop { background: rgb(5 8 32 / .5); transition: opacity .3s, 
 /* A small word that is a link or a button answers on a finger's width. */
 a.small, button.small { position: relative; z-index: 1; } a.small::after, button.small::after { content: ''; position: absolute; inset: -15px -10px; min-height: 44px; }
 /* Safari on the Mac writes a grey hour in an empty field: it looks like an answer. */
-.input.blank:not(:focus)::-webkit-datetime-edit { opacity: 0; }
+.input.blank:not(:focus)::-webkit-datetime-edit { opacity: 0; } .field:has(> .unset) > .input, .unset { grid-area: 2 / 1; } .unset { z-index: 1; padding: 0 .85rem; display: flex; align-items: center; justify-content: space-between; color: var(--ink3); pointer-events: none; } .input:focus + .unset { display: none; } .field:has(> .unset) .input::-webkit-calendar-picker-indicator { opacity: 0; }
 /* A message never stands between my finger and the line under it: only its button catches a tap. */
 .toast button { pointer-events: auto; }

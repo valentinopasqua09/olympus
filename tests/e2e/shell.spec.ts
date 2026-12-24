@@ -1,6 +1,6 @@
 // The app as a thing on the phone: complete without network, closed to every other server, asked to keep its data.
 import { expect, test, type Page } from '@playwright/test';
-import { calm, open, ready, visit, watch } from './help.ts';
+import { calm, open, ready, slowness, visit, watch } from './help.ts';
 
 test.use({ timezoneId: 'Europe/Paris', locale: 'en-GB', contextOptions: { reducedMotion: 'reduce' } });
 const cacheOf = (page: Page) => page.evaluate(async () => { const names = await caches.keys(); return { names, count: names.length ? (await (await caches.open(names[0]!)).keys()).length : 0 }; });
@@ -10,7 +10,7 @@ test('installs completely, then reopens with the network off, with my life insid
   const cached = await cacheOf(page); expect(cached.names.every((n) => n.startsWith('olympus-app-'))).toBe(true); expect(cached.count).toBeGreaterThan(5);
   // Playwright's WebKit cannot reload a service-worker page while "offline": real Safari covers it in the iPhone job.
   if (browserName !== 'webkit') {
-    await context.setOffline(true); const t0 = Date.now(); await page.reload(); await ready(page); expect(Date.now() - t0, 'opens in less than 2 seconds').toBeLessThan(2000); await calm(page);
+    const slow = await slowness(page); await context.setOffline(true); const t0 = Date.now(); await page.reload(); await ready(page); expect(Date.now() - t0, 'opens in less than 2 seconds').toBeLessThan(2000 * slow); await calm(page);
     // At 22:40 one thing counts, telling the day; and my last days are there.
     await expect(page.locator('main')).toContainText('Last 7 days'); await expect(page.locator('main').getByText('Tell my day', { exact: true })).toBeVisible();
     for (const to of ['#/plan', '#/job', '#/money', '#/hercules', '#/life', '#/reports', '#/settings']) await visit(page, to);

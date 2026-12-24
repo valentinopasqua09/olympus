@@ -17,7 +17,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R10 | Totals, possible investments, concrete history | same history as the event log | src/app/views/agents.ts | tests/unit/views.test.ts (same as the engines) | ✅ |
 | R11 | One general plan, separate from the businesses | still there after deleting a business | src/ui/screens/Money.tsx | tests/e2e/screens.spec.ts (a general plan that outlives) | ✅ |
 | R12 | Unspent money: general principles only | every possible text scanned for brand names | src/agents/money/money.ts | tests/unit/money.test.ts (never names something to buy) | ✅ |
-| R13 | Tasks, programme, target grades | in the tutorial and later | src/ui/screens/Job.tsx, Settings.tsx | tests/e2e/screens.spec.ts (job) | 🟡 the tutorial is step 6 |
+| R13 | Tasks, programme, target grades | in the tutorial and later | src/ui/screens/Start.tsx, Job.tsx, Settings.tsx | tests/e2e/start.spec.ts, screens.spec.ts (job) | ✅ |
 | R14 | Import concepts prepared by an outside AI | 15 answer formats | src/agents/job/import.ts | tests/unit/import.test.ts (15 formats and more), screens.spec.ts (copy and paste) | ✅ |
 | R15 | Estimates how long work takes | the lab's error target | src/agents/job/work.ts | tests/sim/zeus.test.ts | ✅ wrong by about 21% |
 | R16 | After each log: work more or switch subject | right-subject target of the lab | src/agents/job/job.ts, study.ts | tests/sim/zeus.test.ts | 🟠 about 64%: first targets (80%, 90%) not reached, floor of 66% accepted (D79, D81) |
@@ -57,8 +57,8 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R50 | Installable on Mac and iPhone, offline | airplane-mode journey | src/sw.ts, vite.config.ts | tests/e2e/shell.spec.ts, screens.spec.ts (no network); real iPhone and Mac Chrome, 22 Dec 2026 | 🟡 the real app goes online in step 7 |
 | R51 | Real notifications | one real push received | supabase/, src/core/note.ts, src/sw.ts | tests/unit/webpush, note; scripts/real-push.ts; real locked iPhone, 22 Dec 2026 | 🟡 proven, not planned by Zeus yet |
 | R52 | Inbox with a red dot | appears, disappears, offline | src/ui/screens/Inbox.tsx | tests/e2e/screens.spec.ts (inbox) | ✅ |
-| R53 | First-time tutorial | virtual beginner succeeds alone | src/ui/screens/Settings.tsx | tests/e2e/screens.spec.ts (a new person) | 🟡 one minute of questions; the tutorial is step 6 |
-| R54 | Tutorial collects all first information | no agent lacks required data |  |  | ⬜ |
+| R53 | First-time tutorial | virtual beginner succeeds alone | src/ui/screens/Start.tsx, src/app/setup.ts | tests/e2e/start.spec.ts (a beginner) | ✅ |
+| R54 | Tutorial collects all first information | no agent lacks required data | src/app/setup.ts (lacks) | tests/unit/setup.test.ts, tests/sim/start.test.ts | ✅ |
 | R55 | One finished delivery | one delivery only |  |  | ⬜ |
 | R56 | Work resumes after a stop | a new session resumes from PROGRESS.md | PROGRESS.md, CLAUDE.md |  | 🟡 |
 | R57 | Tested, checked, corrected | final checklist complete |  |  | ⬜ |

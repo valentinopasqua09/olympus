@@ -27,3 +27,5 @@ export async function visit(page: Page, hash: string): Promise<void> {
 }
 /** The data of the screen has arrived. */
 export async function ready(page: Page): Promise<void> { await expect(page.locator('main h1').first()).toBeVisible({ timeout: 15_000 }); await expect(page.locator('main [aria-busy=true]')).toHaveCount(0, { timeout: 15_000 }); }
+/** How much slower than a normal device this machine is right now: 1 on the owner's Mac (about 85 ms there), about 4 on a GitHub machine. The limits in seconds are for a real device. */
+export async function slowness(page: Page): Promise<number> { const ms = await page.evaluate(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x = (x * 31 + i) % 1000003; return performance.now() - t + (x < 0 ? 1 : 0); }); return Math.max(1, Math.min(6, ms / 120)); }

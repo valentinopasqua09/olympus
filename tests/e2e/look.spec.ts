@@ -1,10 +1,11 @@
 // Every screen, light and dark, phone and Mac: is it readable, touchable, complete?
 import { expect, test } from '@playwright/test';
+import { STEPS } from '../../src/app/setup.ts';
 import { audit } from './audit.ts';
 import { calm, open, ready, visit, watch } from './help.ts';
 
 test.use({ bypassCSP: true, contextOptions: { reducedMotion: 'reduce' }, timezoneId: 'Europe/Paris', locale: 'en-GB' });
-const PLACES = ['', 'tell', 'plan', 'job', 'job/maths', 'money', 'hercules', 'life', 'reports/day', 'reports/week', 'reports/month', 'inbox', 'settings', 'settings/me', 'settings/week', 'settings/subjects', 'settings/sports', 'settings/habits', 'settings/weights', 'settings/ideas', 'settings/words', 'settings/copy', 'settings/look'];
+const PLACES = ['', 'tell', 'plan', 'job', 'job/maths', 'money', 'hercules', 'life', 'reports/day', 'reports/week', 'reports/month', 'inbox', 'settings', 'settings/me', 'settings/week', 'settings/subjects', 'settings/sports', 'settings/habits', 'settings/weights', 'settings/ideas', 'settings/words', 'settings/copy', 'settings/look', 'settings/tour', ...STEPS.map((s) => `start/${s.id}`)];
 
 for (const colorScheme of ['light', 'dark'] as const) test.describe(colorScheme, () => {
   test.use({ colorScheme });

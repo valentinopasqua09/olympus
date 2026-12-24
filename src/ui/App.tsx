@@ -40,7 +40,7 @@ function Side({ here, home }: { here: string; home: ViewOf<'home'> | null }) {
 export function App() {
   const [here = '', ...rest] = useRoute(), wide = useWide(), online = useOnline(), home = useView('home').data;
   useEffect(() => { void client.act({ do: 'open' }); const wake = () => { if (!document.hidden) void client.act({ do: 'open' }).catch(() => undefined); }; document.addEventListener('visibilitychange', wake); return () => document.removeEventListener('visibilitychange', wake); }, []);
-  useEffect(() => { scrollTo(0, 0); document.getElementById('main')?.focus({ preventScroll: true }); }, [here, rest[0]]);
+  useEffect(() => { scrollTo(0, 0); /* A fast finger may already be in a field of the new screen: it keeps it. */ if (!document.activeElement?.closest('main input, main textarea')) document.getElementById('main')?.focus({ preventScroll: true }); }, [here, rest[0]]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.metaKey || e.ctrlKey || e.altKey || (e.target as Element).closest('input, textarea, select, dialog')) return; const to = { h: '#/', t: '#/tell', p: '#/plan', r: '#/reports', i: '#/inbox', ',': '#/settings' }[e.key]; if (to) { e.preventDefault(); go(to); } };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);

@@ -75,7 +75,7 @@ describe('my week, painted', () => {
     tap(M, 540); expect(l.map((c) => [c.start, c.end]).sort()).toEqual([[480, 540], [600, 660]]); tap(P, 480); expect(l.find((c) => c.start === 480)!.subject).toBe('physics'); expect(l).toHaveLength(2);
   });
   it('any taps, in any order: no two classes at once, and the last tap is what I see', () => {
-    fc.assert(fc.property(fc.array(fc.record({ b: fc.constantFrom(M, P), day: fc.integer({ min: 1, max: 2 }), from: fc.integer({ min: 16, max: 40 }).map((x) => x * 30) }), { maxLength: 40 }), (taps) => {
+    return fc.assert(fc.property(fc.array(fc.record({ b: fc.constantFrom(M, P), day: fc.integer({ min: 1, max: 2 }), from: fc.integer({ min: 16, max: 40 }).map((x) => x * 30) }), { maxLength: 40 }), (taps) => {
       let l: Class[] = [];
       for (const t of taps) { const was = paintedAt(l, t.day, t.from, t.from + 60), off = was !== null && was.subject === t.b.subject; l = apply(l, paint(l, t.b, t.day, t.from, t.from + 60, key)); const now = l.filter((c) => c.weekday === t.day && c.start < t.from + 60 && c.end > t.from); if (off) expect(now).toHaveLength(0); else { expect(now).toHaveLength(1); expect(now[0]!.subject).toBe(t.b.subject); expect(now[0]!.start <= t.from && now[0]!.end >= t.from + 60).toBe(true); } }
       expect(new Set(l.map((c) => c.key)).size).toBe(l.length); for (const c of l) { expect(c.end - c.start).toBeGreaterThanOrEqual(15); for (const o of l) if (o !== c && o.weekday === c.weekday) expect(o.end <= c.start || o.start >= c.end).toBe(true); }
@@ -89,7 +89,7 @@ describe('my height and my weight, as I write them', () => {
     expect(['72', '72.5', '72,5 kg', '160 lb', '160lbs', '72 kilos', '11 st'].map(w)).toEqual([72, 72.5, 72.5, 72.6, 72.6, 72, 69.9]);
   });
   it('asks when it is not sure, and never invents', () => { expect(['17', '1780', 'tall', '2.9', '78'].map(h)).toEqual(['ask', 'ask', 'ask', 'ask', 'ask']); expect(['7', '720', '160', 'heavy', '72 g', '-72'].map(w)).toEqual(['ask', 'ask', 'ask', 'ask', 'ask', 'ask']); expect(h('')).toBeNull(); expect(w(' ')).toBeNull(); });
-  it('whatever is typed: a possible number, a question or nothing', () => { fc.assert(fc.property(fc.string({ maxLength: 12 }), (s) => { const a = readHeight(s), b = readWeight(s); if (a && 'value' in a) expect(a.value >= 100 && a.value <= 230).toBe(true); if (b && 'value' in b) expect(b.value >= 30 && b.value <= 250).toBe(true); }), { seed: 6, numRuns: 2000 }); });
+  it('whatever is typed: a possible number, a question or nothing', () => fc.assert(fc.property(fc.string({ maxLength: 12 }), (s) => { const a = readHeight(s), b = readWeight(s); if (a && 'value' in a) expect(a.value >= 100 && a.value <= 230).toBe(true); if (b && 'value' in b) expect(b.value >= 30 && b.value <= 250).toBe(true); }), { seed: 6, numRuns: 2000 }));
 });
 describe('secret words', () => {
   it('256 different simple words, six at a time', () => { expect(SECRET_WORDS).toHaveLength(256); expect(new Set(SECRET_WORDS).size).toBe(256); const s = suggest(new Uint8Array([0, 1, 2, 3, 4, 255])); expect(s.split(' ')).toHaveLength(6); expect(judge(s)).toBe('ok'); });

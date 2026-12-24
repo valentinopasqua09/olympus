@@ -1,7 +1,7 @@
 // Each screen passes its own test: what a tired student must see and do, with real taps in the real app.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { calm, open, visit, watch } from './help.ts';
+import { calm, open, slowness, visit, watch } from './help.ts';
 
 test.use({ timezoneId: 'Europe/Paris', locale: 'en-GB', contextOptions: { reducedMotion: 'reduce' } });
 const faults = new WeakMap<Page, string[]>();
@@ -12,17 +12,6 @@ async function inSight(page: Page, what: Locator): Promise<void> { await expect(
 const said = (page: Page, text: string | RegExp) => expect(page.locator('.toast').filter({ hasText: text }).last()).toBeVisible();
 const mood = (page: Page, name: string) => page.getByRole('radio', { name }).first(), main = (page: Page) => page.locator('main'), sheet = (page: Page) => page.locator('dialog.sheet[open]');
 const button = (from: Page | Locator, name: string | RegExp) => from.getByRole('button', { name, exact: typeof name === 'string' });
-
-test('a new person: one minute, then the first plan', async ({ page }) => {
-  await open(page, 'nobody', '08:10'); await expect(main(page)).toContainText('I am Zeus'); await button(main(page), 'Start').click();
-  await expect(page.getByText('Who are you?')).toBeVisible(); await page.getByLabel('Birth date').fill('2006-03-14'); await page.getByLabel(/Height/).fill('178'); await page.getByLabel('I get up at').fill('07:30'); await button(main(page), 'Start').click();
-  /* Nothing lies over the very first plan, not even a word of welcome. */ await expect(page.getByRole('heading', { name: 'Good morning' })).toBeVisible(); await expect(page.locator('.toast')).toHaveCount(0); await expect(page.locator('.next')).toBeVisible();
-  await visit(page, '#/settings/me'); await expect(page.getByLabel('I get up at')).toHaveValue('07:30'); await expect(page.getByLabel('Birth date')).toHaveValue('2006-03-14');
-});
-test('a new person in the middle of the night: no work, and no word about a plan that is not there', async ({ page }) => {
-  await open(page, 'nobody', '01:40'); await button(main(page), 'Start').click(); await page.getByLabel('Birth date').fill('2006-03-14'); await button(main(page), 'Start').click();
-  await expect(main(page)).toContainText('Time to sleep'); await expect(main(page)).toContainText('when you wake up'); await expect(main(page)).not.toContainText('Your first plan is ready'); await expect(main(page)).not.toContainText('Free day'); await expect(page.locator('.next')).toHaveCount(0);
-});
 
 test.describe('home', () => {
   test('in one second: the grade, the next action, what is new', async ({ page }, info) => {
@@ -44,8 +33,8 @@ test.describe('tell my day', () => {
     await open(page, 'student', '22:40'); let taps = 0; const tap = async (l: Locator) => { taps++; await l.click(); };
     await tap(page.getByRole('link', { name: /^Tell/ }).first()); await expect(page.getByLabel('My day')).toBeVisible();
     // What a tired person dictates: about 8 seconds of speech.
-    await page.getByLabel('My day').fill('up at 8, chemistry from 4 to 5, gym 45 min, scrolled for an hour in bed'); const t0 = Date.now();
-    await tap(button(main(page), 'Send')); await expect(page.getByText('Bad habits I read')).toBeVisible(); await expect(page.locator('.tt .tb')).not.toHaveCount(0); expect(Date.now() - t0).toBeLessThan(2000);
+    await page.getByLabel('My day').fill('up at 8, chemistry from 4 to 5, gym 45 min, scrolled for an hour in bed'); const slow = await slowness(page), t0 = Date.now();
+    await tap(button(main(page), 'Send')); await expect(page.getByText('Bad habits I read')).toBeVisible(); await expect(page.locator('.tt .tb')).not.toHaveCount(0); expect(Date.now() - t0).toBeLessThan(2000 * slow);
     await tap(mood(page, 'Good')); await tap(button(main(page), /Grade me$/)); await expect(page.locator('.reveal .g')).toContainText('out of 20'); await calm(page);
     // Six taps and 8 seconds of dictation: well under 20 seconds.
     expect(taps).toBeLessThanOrEqual(5); const grade = Number((await page.locator('.reveal .g b').innerText())); expect(grade).toBeGreaterThanOrEqual(0); expect(grade).toBeLessThanOrEqual(20);

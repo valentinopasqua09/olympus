@@ -1,7 +1,7 @@
 // Groups of luck. Locked seeds open only at a gate, and are never used to tune anything (spec 14e).
 /** `locked-b`: a second locked group. A target counts only when it is reached on both. */
 export type Group = 'training' | 'validation' | 'locked' | 'locked-b' | 'night';
-const LOCKED_VERSION = { locked: 9, 'locked-b': 10 }; // raise them to throw the locked seeds away (3 and 4: opened on 23 December, a fault found, D80; 5 and 6: gate 4; 7 and 8: opened on 24 December, a false bad habit found, D141)
+const LOCKED_VERSION = { locked: 11, 'locked-b': 12 }; // raise them to throw the locked seeds away (9 and 10: gate 5; 3 and 4: opened on 23 December, a fault found, D80; 5 and 6: gate 4; 7 and 8: opened on 24 December, a false bad habit found, D141)
 const VALIDATION_VERSION = 2; // version 1 helped to find the fever mistake: it no longer proves anything
 export function seeds(group: Group, count: number, gate = process.env.OLYMPUS_GATE === '1', date = ''): string[] {
   const locked = group === 'locked' || group === 'locked-b';

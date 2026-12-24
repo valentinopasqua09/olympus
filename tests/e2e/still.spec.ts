@@ -20,7 +20,7 @@ test('a test waits for the new screen, even when it comes late', async ({ page }
 });
 test('the storm of Zeus plays, rests, and wakes when I touch', async ({ page }) => {
   await count(page); await open(page, 'student', '16:40'); expect(await during(page)).toBeGreaterThan(2);
-  await page.clock.fastForward(13_000); await page.waitForTimeout(200); expect(await during(page)).toBe(0);
+  await page.clock.fastForward(13_000); /* A slow machine needs a moment to see the new time. Far less than the 12 seconds of a storm that would start again. */ await expect.poll(() => during(page), { timeout: 5000 }).toBe(0);
   await page.locator('main h1').first().click(); expect(await during(page)).toBeGreaterThan(2);
 });
 test('on a phone too slow for the storm, it stops by itself and stays quiet', async ({ page }) => {

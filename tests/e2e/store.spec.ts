@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { slowness } from './help.ts';
 
 const PAGE = 'http://localhost:4174/olympus/tests/e2e/blank.html';
 type Store = typeof import('../../src/core/log/store.ts');
@@ -44,10 +45,10 @@ test('saves, saves twice, reloads 10,000 events quickly', async ({ page }) => {
   await page.goto(PAGE);
   expect((await save(page, 0, 500)).error).toBe('');
   await save(page, 0, 3);
-  await page.reload();
+  await page.reload(); const slow = await slowness(page);
   const { total, damaged, ms } = await load(page);
   expect([total, damaged]).toEqual([10_000, 0]);
-  expect(ms).toBeLessThan(1500);
+  expect(ms).toBeLessThan(1500 * slow);
 });
 
 test('the page is closed in the middle of saving: no half batch, nothing confirmed is lost', async ({ context }) => {

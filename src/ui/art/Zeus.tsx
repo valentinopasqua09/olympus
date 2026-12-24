@@ -57,7 +57,7 @@ export function Lightning({ state = 'calm', size }: { state?: State; size: numbe
       frame = requestAnimationFrame(loop); if (time - last < STEP) return; last = time; draw(time);
     };
     const start = () => { cancelAnimationFrame(frame); frame = 0; if (late >= 3) return; begun = before = 0; if (!still && seen && !document.hidden) frame = requestAnimationFrame(loop); };
-    draw(1430); const watch = new IntersectionObserver(([e]) => { seen = e!.isIntersecting; start(); }); watch.observe(canvas); document.addEventListener('visibilitychange', start); const wake = () => { if (frame) begun = performance.now(); else start(); }; addEventListener('pointerdown', wake, { passive: true }); start();
+    draw(1430); const watch = new IntersectionObserver(([e]) => { /* Only a real change counts: the first answer may come late, and it must not wake a storm at rest. */ if (seen !== e!.isIntersecting) { seen = e!.isIntersecting; start(); } }); watch.observe(canvas); document.addEventListener('visibilitychange', start); const wake = () => { if (frame) begun = performance.now(); else start(); }; addEventListener('pointerdown', wake, { passive: true }); start();
     return () => { cancelAnimationFrame(frame); watch.disconnect(); document.removeEventListener('visibilitychange', start); removeEventListener('pointerdown', wake); };
   }, [state, size]);
   return <canvas ref={ref} class="lightning" aria-hidden="true" />;

@@ -12,6 +12,7 @@ const G = 'src/agents/zeus/grade.ts', PLAN = 'src/agents/zeus/plan.ts', COND = '
 const MEMORIES = 'tests/unit/memory.test.ts', JUDGE = 'tests/sim/judge.test.ts', VERSIONS = 'src/agents/job/versions.ts';
 const READ = 'src/parser/read.ts', UNDERSTAND = 'src/parser/understand.ts';
 const ENGINE = 'tests/unit/app.test.ts', HEART = 'tests/unit/core.test.ts', OLY = 'src/app/olympus.ts', CORE = 'src/app/core.ts', GAME = 'src/app/game.ts', REPLAN = 'src/app/replan.ts', IMPORT = 'tests/unit/import.test.ts', SCREENS = 'tests/unit/views.test.ts';
+const TOUR = 'tests/unit/setup.test.ts', FIRST = 'tests/sim/start.test.ts', SETUP = 'src/app/setup.ts', WEEK = 'src/app/week.ts', UNITS = 'src/agents/hercules/units.ts', SECRET = 'src/core/secret.ts';
 const BUGS: Bug[] = [
   ['3:30 is cut in two', READ, "(w[k] === ':' && !(/^\\d+$/.test(w[k - 1] ?? '') && /^\\d/.test(w[k + 1] ?? '')))", "w[k] === ':'", PARSER],
   ['an impossible hour blocks the whole day', 'src/agents/zeus/timetable.ts', '...possibleHours(b.start, b.end)', 'start: b.start, end: Math.max(b.start, b.end)', PARSER],
@@ -167,6 +168,23 @@ const BUGS: Bug[] = [
   ['noon adds a second full day of work', 'src/app/replan.ts', '(work(b) && load() > room + OVER) || ', '', ENGINE],
   ['a task falls on me at 22:20', OLY, ' || world.minute > world.me.bed - DUSK', '', ENGINE],
   ['an exam about nothing', 'simlab/calendar.ts', 'if (final && mine.some((c) => c.taughtOn < final))', 'if (final)', LIFE],
+  // Step 6: the tour
+  ['the tour forgets where I stopped', SETUP, "s.state === 'new' && s.id !== 'plan'", "s.id !== 'plan'", TOUR],
+  ['a skipped screen never comes back', SETUP, 'FIRST.filter((id) => open.has(id))', 'FIRST.filter(() => false)', TOUR],
+  ['the same side quest every day', SETUP, '% list.length]!', '* 0]!', TOUR],
+  ['"not now" is not heard', SETUP, 'if (quiet && world.today <= quiet) return null;', '', TOUR],
+  ['a side quest on the evening of the tour', SETUP, 's.ended >= world.today', 's.ended > world.today', TOUR],
+  ['an agent lacks something and nobody says it', SETUP, "s.who === who && s.state !== 'done'", "s.who === who && s.state === 'new'", TOUR],
+  ['the tour ends without a plan for tomorrow', OLY, 'this.#tomorrow(at, false);', '', TOUR],
+  ['the first plan is a thing of the past', OLY, "this.planFor(next, at).fields as never) as Change]), at);\n  }", "this.planFor(world.today, at).fields as never) as Change]), at);\n  }", FIRST],
+  ['played again, the tour replaces my plan', OLY, 'world.plans.has(next) !== again', 'false', TOUR],
+  ['what I add after the tour changes nothing', OLY, 'as never) as Change], at); this.#tomorrow(at, true); }', 'as never) as Change], at); }', TOUR],
+  ['two classes at the same hour', WEEK, 'if (c.end <= from || c.start >= to) continue;', 'continue;', TOUR],
+  ['1m8 is one metre eight', UNITS, 'm[2]!.length === 1 ? Number(m[2]) * 10 : Number(m[2])', 'Number(m[2])', TOUR],
+  ['pounds are taken for kilos', UNITS, 'n * 0.45359237', 'n', TOUR],
+  ['160 without a unit is believed', UNITS, "if (!unit && n >= 130) return { ask: 'In kilos? Write 140 kg, or 140 lb.' };", '', TOUR],
+  ['easy secret words are accepted', SECRET, "kinds < 6 || [...rest].length < 10 ? 'easy' : 'ok'", "'ok'", TOUR],
+  ['a capital letter locks me out of my days', SECRET, "' ').toLowerCase()", "' ')", TOUR],
 ];
 const only = process.argv[2]; // part of a name, to run just that one
 const root = resolve('.');
