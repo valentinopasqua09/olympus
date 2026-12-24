@@ -24,7 +24,7 @@ export function merge(given: PlanFields, fresh: PlanFields, minute: number, did:
   }
   // The latest lines move first: they are the ones I had no time for.
   for (const b of [...past].reverse()) {
-    if (b.rest) { kept.push(b); continue; }
+    if (b.rest) { if (b.end - b.start >= SMALL) kept.push(b); continue; } // five minutes of a rest cut by a new plan are not a line
     const k = key(b), length = b.end - b.start, away = Math.min(length, missing.get(k)!, moved.get(k)!), stays = length - away;
     missing.set(k, missing.get(k)! - away); moved.set(k, moved.get(k)! - away);
     if (forbidden(b) && missing.get(k)! >= stays - SMALL) continue;

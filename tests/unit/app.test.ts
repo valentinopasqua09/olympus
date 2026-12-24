@@ -112,6 +112,15 @@ describe('a plan that changes during the day', () => {
     const same = student(); for (const a of [app, same]) { a.tell(TODAY, 'stayed home, scrolled from 21 to 22', at(1320)); a.seal(TODAY, at(1321)); } const g = (a: Olympus) => gradeDay(a.world(at(1322)), TODAY).grade!.value;
     expect(g(app)).toBeLessThanOrEqual(g(same) + 0.3);
   });
+  // Found by gate 6, once in 60 years of life: a stretch begun five minutes before a new plan stayed as a rest of five minutes.
+  it('a plan changed at any minute never leaves a line under ten minutes, not even a rest', () => {
+    const line = (start: number, minutes: number, rest: boolean) => ({ start, end: start + minutes, agent: rest ? 'hercules' as const : 'job' as const, title: rest ? 'Recovery' : 'CS', activity: rest ? 'rest' as const : 'study' as const, subject: rest ? null : 'cs' as const, sport: null, business: null, part: null, action: '', concepts: [], weight: 30, rest });
+    const plan = (blocks: ReturnType<typeof line>[]) => ({ day: TODAY, madeAt: 0, blocks, advice: [], conditions: [], bed: null, light: false, basis: '', changed: '' });
+    return fc.assert(fc.property(fc.integer({ min: 0, max: 100 }), fc.integer({ min: 1, max: 6 }), fc.integer({ min: 1, max: 6 }), fc.boolean(), fc.boolean(), (into, a, b, first, second) => {
+      const given = plan([line(480, 15 * a, first), line(600, 15 * b, second)]);
+      for (const minute of [480 + into, 600 + into]) for (const x of merge(given, plan([line(minute + 30, 30, false)]), minute, []).blocks) expect(x.end - x.start).toBeGreaterThanOrEqual(10);
+    }));
+  });
   it('a missed quest is forgiven before an order of Zeus is broken, and before a ninth thing', () => {
     const line = (start: number, minutes: number, subject: 'maths' | 'cs' | 'physics', weight: number) => ({ start, end: start + minutes, agent: 'job' as const, title: subject, activity: 'study' as const, subject, sport: null, business: null, part: null, action: '', concepts: [], weight, rest: false });
     const plan = (blocks: ReturnType<typeof line>[], most: number | null) => ({ day: TODAY, madeAt: 0, blocks, advice: [], conditions: most === null ? [] : [{ agent: 'job' as const, kind: 'maxMinutes' as const, from: TODAY, until: TODAY, code: 'overwork', data: { minutes: most } }], bed: null, light: false, basis: '', changed: '' });

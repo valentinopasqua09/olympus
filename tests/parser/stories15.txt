@@ -29,3 +29,5 @@ appele papa => family
 eu ma mere au telephone 15 min => family 15m
 mum called me at 7pm for half an hour => family 19:00-19:30
 called the dentist => chores
+sold 2 lessons today => 
+vendu 2 cours, maths de 14h a 15h => study:maths 14:00-15:00

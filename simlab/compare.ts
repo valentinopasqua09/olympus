@@ -28,6 +28,8 @@ export const RIVALS = ['none', 'equal', 'deadline', 'zeus'] as const;
 /** `dice`: Zeus with a random training plan, to prove Hercules. Not one of the three rivals. */
 export type Name = (typeof RIVALS)[number] | 'dice';
 export interface LifeResult { person: string; seed: string; who: Name; out: Outcome; /** Grade given, true quality. */ grades: [number, number][]; /** The day of each grade. */ graded: string[]; right: [same: number, days: number, near: number, share: number, /** Exam points lost, all choices together. */ lost: number]; did: Record<string, number>; asked: Record<string, number>; plan: { ms: number; most: number }; predicted: [error: number, inside: number, share: number, before: number][]; trust: number; /** Work time: how many times I told study in that subject, minutes expected, true minutes, inside the range. */ tasks: [logs: number, expected: number, truth: number, inside: number][]; /** Fitness believed, hidden strength and heart. */ fitness: [number, number][]; faults: Fault[]; checks: number; broken: string[]; orders: number }
+/** Milliseconds this thread has really calculated. A clock on the wall also counts the sleep of the computer (17 minutes inside one plan, on 24 December) and the other threads. The real app has its own test, with a real clock. */
+const working = (): number => { const c = process.threadCpuUsage(); return (c.user + c.system) / 1000; };
 interface Job { critic?: boolean; person: string; seed: string; who: Name; days: number; sets: string[] }
 
 function run({ person, seed, who, days, sets, critic }: Job): LifeResult {
@@ -35,7 +37,7 @@ function run({ person, seed, who, days, sets, critic }: Job): LifeResult {
   const p = PEOPLE.find((x) => x.id === person)!, app: AppUnderTest = who === 'none' ? nobody : who === 'equal' ? new EqualTime() : who === 'deadline' ? new NearestDeadline() : who === 'dice' ? new RandomTraining() : critic ? new Watched(p) : new Olympus();
   const asked: Record<string, number> = {}, did: Record<string, number> = {}, right: [number, number, number, number, number] = [0, 0, 0, 0, 0]; let ms = 0, most = 0, n = 0;
   const guide = app.guide.bind(app);
-  app.guide = (now, tz, day) => { const a = performance.now(), g = guide(now, tz, day), t = performance.now() - a; ms += t; most = Math.max(most, t); n++; for (const i of g.items) asked[i.activity] = (asked[i.activity] ?? 0) + i.minutes; return g; };
+  app.guide = (now, tz, day) => { const a = working(), g = guide(now, tz, day), t = working() - a; ms += t; most = Math.max(most, t); n++; for (const i of g.items) asked[i.activity] = (asked[i.activity] ?? 0) + i.minutes; return g; };
   const fitness: [number, number][] = [], tasks: LifeResult['tasks'] = [], timed = new Set<string>();
   const r = simulate(p, seed, '2026-09-07', days, app, who !== 'zeus' ? undefined : (life) => {
     if (app instanceof Watched) app.life = life;
