@@ -69,7 +69,8 @@ export class World {
   get winding(): boolean { return this.minute >= this.me.bed - 90; }
   get knowsWeek(): boolean { return this.last(7).length >= 5; }
   last(n: number): DayRecord[] { const from = addDays(this.today, -n); return this.days.filter((d) => d.day >= from && d.day < this.today && d.told); }
-  get plans(): Map<Day, Plan> { return this.once('plans', () => new Map(this.all('plan').map((p) => [p.day, p]))); }
+  /** A past day that never got its plan (evening skipped, app not opened) has the one made in advance. */
+  get plans(): Map<Day, Plan> { return this.once('plans', () => new Map([...this.all('draft').filter((p) => p.day < this.today), ...this.all('plan')].map((p) => [p.day, p]))); }
   get severities(): Record<string, Severity> { return this.once('severities', () => ({ ...FIRST_SEVERITY, ...Object.fromEntries(this.all('habit').filter((h) => h.active).map((h) => [h.key, h.severity])) })); }
   habitOff(key: string): boolean { return this.all('habit').some((h) => h.key === key && !h.active); }
 

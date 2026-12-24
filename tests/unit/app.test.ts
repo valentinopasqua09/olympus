@@ -150,6 +150,22 @@ describe('a plan that changes during the day', () => {
     const app = student(); app.tell(TODAY, "hier maths de 14h à 15h", at(450, NEXT)); expect(lines(app)).toEqual(['840-900 study maths']);
     const evening = student(); evening.tell(TODAY, "hier maths de 14h à 15h", at(1300)); expect(lines(evening)).toEqual([]);
   });
+  it('an evening skipped and a morning without opening: the day still has the plan made in advance, and a grade', () => {
+    const LATER = addDays(TODAY, 2), text = 'maths from 9 to 11, gym from 18 to 19, up at 7, bed at 23h', read = (app: Olympus, d: string, when: At) => app.world(when).plans.get(d);
+    const app = student(); expect(read(app, NEXT, at(1300))).toBeUndefined(); const draft = rows(app.state, 'draft'); expect(draft.map((d) => d.day)).toEqual([NEXT, LATER]); for (const d of draft) expect(d.blocks.length).toBeGreaterThan(0);
+    // Opened again only in the evening, to tell the day.
+    app.open(at(1290, NEXT)); expect(read(app, NEXT, at(1290, NEXT))!.blocks).toEqual(draft[0]!.blocks); app.tell(NEXT, text, at(1295, NEXT)); app.seal(NEXT, at(1296, NEXT)); expect(gradeDay(app.world(at(1300, NEXT)), NEXT).grade).not.toBeNull();
+    // Not opened at all: told two days later.
+    const away = student(); away.open(at(480, LATER)); away.tell(NEXT, text, at(485, LATER)); away.seal(NEXT, at(486, LATER)); expect(gradeDay(away.world(at(490, LATER)), NEXT).grade).not.toBeNull();
+    // Opened at noon: a plan for the hours left, never a line of this morning.
+    const noon = student(); noon.open(at(720, NEXT)); expect(read(noon, NEXT, at(720, NEXT))!.blocks.every((b) => b.start >= 720)).toBe(true);
+  });
+  it('a plan made in advance on one device never replaces the real plan of the other', () => {
+    const mac = student(), phone = new Olympus(new LogState(), () => `p${Math.random()}`, 'phone'); for (const e of mac.state.events()) phone.state.apply(e);
+    phone.tell(TODAY, 'maths from 9 to 11, up at 7', at(1290)); phone.seal(TODAY, at(1291)); const real = phone.world(at(1300)).plans.get(NEXT)!;
+    const late = new Olympus(new LogState(), () => `m${Math.random()}`, 'mac2'); for (const e of mac.state.events()) if (e.type !== 'draft') late.state.apply(e); late.save([change('setting', 'day-started', { value: '' }) as Change], at(1310)); late.open(at(1320)); expect(rows(late.state, 'draft').length).toBeGreaterThan(0);
+    for (const e of late.state.events()) phone.state.apply(e); expect(phone.world(at(1330)).plans.get(NEXT)!.blocks).toEqual(real.blocks);
+  });
   it('yesterday told only this morning: today follows it, once, and never after I started', () => {
     const next = (minute: number) => at(minute, NEXT), read = (app: Olympus, minute = 700) => app.world(next(minute)).plans.get(NEXT)!, text = 'gym from 18 to 19:30, bench 5x8 at 70 kilos, squats 5x8 at 90, deadlift 4x6 at 100';
     const app = student(); app.open(next(440)); const blind = read(app); app.tell(TODAY, text, next(450)); app.seal(TODAY, next(452)); const known = read(app);

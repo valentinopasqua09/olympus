@@ -5,7 +5,7 @@ import { questionsFor } from '../agents/zeus/ask.ts';
 import { conditionsFor } from '../agents/zeus/conditions.ts';
 import { usualLength } from '../agents/zeus/habits.ts';
 import { noticesOf, useful } from '../agents/zeus/notices.ts';
-import { morningPlan, planDay, whyChange, type DayPlan } from '../agents/zeus/plan.ts';
+import { basisOf, morningPlan, planDay, whyChange, type DayPlan } from '../agents/zeus/plan.ts';
 import { answer, confirm, fix, settle } from '../agents/zeus/timetable.ts';
 import { frozen } from '../agents/zeus/zeus.ts';
 import { addDays, dayOf, dayStart, momentOf, weekday, type Day } from '../core/day.ts';
@@ -32,6 +32,7 @@ const EVENING = 240;
 const NEXT_MORNING = 28 * 60;
 /** The last three hours before bed. */
 const DUSK = 180;
+const without = <T extends { key: string }>({ key: _, ...fields }: T): Omit<T, 'key'> => fields;
 /** Why today's plan is new when yesterday is told this morning. */
 const FOLLOWS = 'it follows what you did yesterday';
 /** Questions about one day, at most. */
@@ -311,10 +312,11 @@ export class Olympus {
       // A day I told and did not look at again: what Zeus understood is taken as right.
       for (const f of rows(this.state, 'dayFacts')) if (f.told && !f.confirmed && f.day < day) { this.save([change('dayFacts', f.day, { confirmed: true }) as Change], at); for (const [k, p] of Object.entries(this.#award(f.day, at)) as [Player, number][]) won[k] = (won[k] ?? 0) + p; }
       out.push(...frozen(world, day, SEED), change('setting', 'day-started', { value: day }) as Change);
-      const given = world.plans.get(day), first = given?.blocks[0]?.start ?? 9999;
-      // Early enough, or the evening's plan still holds: the word of the evening is kept. Opened late without any plan: only the hours left.
-      const made = world.minute <= Math.min(world.me.wake + 60, first) ? morningPlan(world, day, SEED) : given ? null : planDay(world, day, SEED, { from: Math.max(world.minute + 5, world.me.wake) });
+      const given = world.plans.get(day), first = given?.blocks[0]?.start ?? 9999, draft = world.minute > world.me.bed - DUSK ? row(this.state, 'draft', day) : undefined;
+      // Early enough, or the evening's plan still holds: the word of the evening is kept. Opened late without any plan: only the hours left. In the evening nothing is left: the day keeps the plan made in advance.
+      const made = world.minute <= Math.min(world.me.wake + 60, first) ? morningPlan(world, day, SEED) : given ? null : draft ? { fields: without(draft) } : planDay(world, day, SEED, { from: Math.max(world.minute + 5, world.me.wake) });
       if (made) out.push(change('plan', day, made.fields as never) as Change);
+      for (const next of [addDays(day, 1), addDays(day, 2)]) if (!world.plans.has(next) && row(this.state, 'draft', next)?.basis !== basisOf(this.#dawn(next, at), next)) out.push(change('draft', next, this.planFor(next, at).fields as never) as Change);
       this.save(out, at);
     }
     if (started || out.length) this.adapt(at);
@@ -364,7 +366,8 @@ export class Olympus {
     this.#replace(world, given, planDay(world, world.today, SEED, { from: Math.max(world.minute + 5, world.me.wake) }), at, FOLLOWS);
   }
   /** The plan of a day to come, seen from its own morning. */
-  planFor(day: Day, at: At): DayPlan { const morning = momentOf(day, 300, at.tz); return planDay(new World(this.state, morning, at.tz, day), day, SEED, { now: at.now }); }
+  planFor(day: Day, at: At): DayPlan { return planDay(this.#dawn(day, at), day, SEED, { now: at.now }); }
+  #dawn(day: Day, at: At): World { return new World(this.state, momentOf(day, 300, at.tz), at.tz, day); }
   /** "That was all": the day can be graded even if I told it early. */
   close(day: Day, at: At): void { this.save([change('dayFacts', day, { day, told: true }) as Change], at); this.#ask(day, true, at); this.reread(day, at, true); this.#next(day, at); }
   /** "That's right": I agree with the timetable, the grade can be shown. */

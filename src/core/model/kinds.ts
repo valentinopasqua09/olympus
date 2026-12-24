@@ -26,6 +26,15 @@ const title = text(300);
 const oneNumberOrText: Field<number | string> = { ok: (v) => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 300), fallback: undefined };
 const DAY_MINUTES = 24 * 60;
 
+const PLAN = {
+  day: day(), madeAt: number(0, 1e15),
+  blocks: list(object({ start: clockMinutes(), end: clockMinutes(), agent: maybe(oneOf(AGENTS)), title, activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''), concepts: list(id, 50), weight: number(0, 1e6, 1), rest: flag(false) }), 100),
+  advice: list(object({ agent: oneOf(AGENTS), title, priority: integer(1, 5), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), minutes: maybe(integer(0, DAY_MINUTES)), code: text(60, ''), data: record(oneNumberOrText) }), 20),
+  /** What Zeus imposed on the agents that day. */
+  conditions: list(object({ agent: oneOf(AGENTS), kind: text(40), from: day(), until: day(), code: text(60), data: record(oneNumberOrText) }), 40),
+  bed: maybe(clockMinutes()), light: flag(false), /** A mark of what the plan was built on. */ basis: text(100, ''), /** Why it is not the plan of the evening before. */ changed: text(60, ''),
+};
+
 export const KINDS = {
   // --- me ---
   profile: {
@@ -96,14 +105,9 @@ export const KINDS = {
   learnedWord: { word: text(100), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), times: integer(1, 1e6, 1) },
   // --- zeus ---
   /** Frozen when given: a day is graded against the plan I really received. */
-  plan: {
-    day: day(), madeAt: number(0, 1e15),
-    blocks: list(object({ start: clockMinutes(), end: clockMinutes(), agent: maybe(oneOf(AGENTS)), title, activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), business: idOrNone, part: maybe(oneOf(PARTS)), action: text(60, ''), concepts: list(id, 50), weight: number(0, 1e6, 1), rest: flag(false) }), 100),
-    advice: list(object({ agent: oneOf(AGENTS), title, priority: integer(1, 5), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), minutes: maybe(integer(0, DAY_MINUTES)), code: text(60, ''), data: record(oneNumberOrText) }), 20),
-    /** What Zeus imposed on the agents that day. */
-    conditions: list(object({ agent: oneOf(AGENTS), kind: text(40), from: day(), until: day(), code: text(60), data: record(oneNumberOrText) }), 40),
-    bed: maybe(clockMinutes()), light: flag(false), /** A mark of what the plan was built on. */ basis: text(100, ''), /** Why it is not the plan of the evening before. */ changed: text(60, ''),
-  },
+  plan: PLAN,
+  /** The plans of the next two days, made in advance. They count only for a day that never got a real plan. Kept apart, so that a second device can never put one over a real plan. */
+  draft: PLAN,
   notice: { at: number(0, 1e15), title, body: text(1000, ''), read: flag(false), code: text(60, '') },
   /** Experience. One row per amount, so points can only go up, even when two devices disagree. */
   xp: { day: day(), agent: oneOf([...AGENTS, 'zeus']), points: integer(0, 1e6) },
