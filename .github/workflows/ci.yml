@@ -1,6 +1,8 @@
 name: Test and publish
 on:
   push: { branches: [main] }
+  # A green night can open the lock of the page online (job "lab").
+  workflow_run: { workflows: [Night], types: [completed] }
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: publish, cancel-in-progress: false }
@@ -48,10 +50,22 @@ jobs:
       # The same screens with a nervous finger: every tap is a double tap.
       - run: NERVOUS=1 npx playwright test screens start link --project=${{ matrix.device }}
         env: { HOME: /root }
+  lab:
+    # Has the whole lab passed on exactly these engines, at a gate or at night? If not, the version online stays, and this update waits.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { passed: '${{ steps.look.outputs.passed }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: git fetch -q origin night-report && git show FETCH_HEAD:LAB.json > .night-lab.json || rm -f .night-lab.json
+      - id: look
+        run: node scripts/lab.ts check .night-lab.json
   publish:
-    # Paused until the whole app is finished: the page online stays the last test page. Turned on again in step 7 (repository variable PUBLISH = yes).
-    if: vars.PUBLISH == 'yes'
-    needs: [guard, browser]
+    # Turned on with the repository variable PUBLISH = yes.
+    if: vars.PUBLISH == 'yes' && needs.lab.outputs.passed == 'yes'
+    needs: [guard, browser, lab]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: { pages: write, id-token: write }

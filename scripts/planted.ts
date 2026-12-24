@@ -187,6 +187,9 @@ const BUGS: Bug[] = [
   ['160 without a unit is believed', UNITS, "if (!unit && n >= 130) return { ask: 'In kilos? Write 140 kg, or 140 lb.' };", '', TOUR],
   ['easy secret words are accepted', SECRET, "kinds < 6 || [...rest].length < 10 ? 'easy' : 'ok'", "'ok'", TOUR],
   ['a capital letter locks me out of my days', SECRET, "' ').toLowerCase()", "' ')", TOUR],
+  // The lock of the page online.
+  ['an engine can change without closing the page', 'scripts/lab.ts', "todo.push(normalize(join(dirname(f), m[1]!)))", "f === start && todo.push(normalize(join(dirname(f), m[1]!)))", 'tests/unit/lab.test.ts'],
+  ['a gain that is only luck opens the page', 'scripts/lab.ts', '?? -1) > 0', '?? -1) > -9', 'tests/unit/lab.test.ts'],
   // Step 7: two devices, calls, updates, self-check, disasters.
   ['the number is kept before the entries are saved', BETWEEN, "case 'take': {", "case 'take': {\n        k.meta = { ...k.meta, cursor: q.cursor }; await this.#marks.meta(k.meta);", SYNC],
   ['a pack is marked as sent before the server has it', EXCHANGE, 'await wire.push([{ id,', 'await shelf.sent(events.map((e) => e.id)); await wire.push([{ id,', SYNC],

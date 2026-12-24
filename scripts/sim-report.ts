@@ -1,4 +1,5 @@
 // Writes SIM_REPORT.md, one page. Run: node scripts/sim-report.ts [group, or several: locked,locked-b] [seeds per person] [date]
+// RUN="gate 7" gives this run a name: it is then kept in SIM_HISTORY.json, and compared with the run before.
 // It reads the result of the last whole comparison of each group from .cache/score-<group>.json (written by the gate, or by scripts/sim-zeus.ts with SAVE=1). Without it, those lines stay ⚪.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { RIGHT_FLOOR, rightEnough, type Score } from '../simlab/compare.ts';
@@ -6,6 +7,7 @@ import { describeLife } from '../simlab/look.ts';
 import { PARAMS } from '../simlab/params.ts';
 import { PEOPLE } from '../simlab/people.ts';
 import { seeds, type Group } from '../simlab/seeds.ts';
+import { add, runOf, trend, type Run } from '../simlab/history.ts';
 import { Reader } from '../simlab/reader.ts';
 import { emptyScore, scoreText, summary } from '../simlab/score.ts';
 import { simulate } from '../simlab/window.ts';
@@ -29,11 +31,11 @@ const DONE = [
   `${mark(s.slipRecall >= 0.9)} Real bad habits seen: ${(s.slipRecall * 100).toFixed(0)}% · ${s.questionsPerText.toFixed(1)} quick questions per text`,
 ];
 interface Saved { group: string; seeds: number; days: number; score: Score }
-const pc = (x: number) => `${Math.round(x * 100)}%`;
+const pc = (x: number) => `${Math.round(x * 100)}%`, kept: Score[] = [];
 const zeusOf = (g: string): { title: string; lines: string[] } => {
 const file = `.cache/score-${g}.json`, saved = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Saved) : null, z = saved?.score ?? null;
 const vs = (w: 'none' | 'equal' | 'deadline' | 'dice') => { const v = z!.versus[w]!; return `${v.mean >= 0 ? '+' : ''}${v.mean.toFixed(2)} (95%: ${v.low.toFixed(2)} to ${v.high.toFixed(2)})`; };
-const worst = z ? { sleep: Math.min(0, ...z.harmed.map((h) => h.sleep)), mood: Math.min(0, ...z.harmed.map((h) => h.mood)) } : { sleep: 0, mood: 0 };
+if (z) kept.push(z); const worst = z ? { sleep: Math.min(0, ...z.harmed.map((h) => h.sleep)), mood: Math.min(0, ...z.harmed.map((h) => h.mood)) } : { sleep: 0, mood: 0 };
 const lines = !z ? ['Fair grade', 'Predicts exam grades', 'Estimates work time', 'Chooses the right subject', 'Zeus is useful', 'Nobody harmed', 'No absurd advice', 'Notifications', 'Orders obeyed'].map((x) => `⚪ ${x}`) : [
   `${mark(z.fair >= 0.8)} Fair grade: ${z.fair.toFixed(2)} rank correlation with the true day (target 0.80), ${z.days.toLocaleString('en')} days`,
   `${mark(z.exams.inside >= 0.7 && z.exams.inside <= 0.9)} Exam range holds the real grade ${pc(z.exams.inside)} of the time (target 70–90%), wrong by ${z.exams.error.toFixed(1)} points (median)`,
@@ -50,6 +52,10 @@ const lines = !z ? ['Fair grade', 'Predicts exam grades', 'Estimates work time',
 ];
 return { title: z ? `### Zeus on group ${g}: ${saved!.days} days, ${saved!.seeds} sets of luck per person` : `### Zeus on group ${g}: ⚪ not measured yet`, lines };
 };
+const zeus = groups.map(zeusOf), HISTORY = 'SIM_HISTORY.json', old = existsSync(HISTORY) ? (JSON.parse(readFileSync(HISTORY, 'utf8')) as Run[]) : [];
+const runs = process.env.RUN && kept.length === groups.length ? add(old, runOf(process.env.RUN, new Date().toISOString().slice(0, 10), kept, { f1: s.f1, falseSlips: s.falseSlips })) : old; if (runs !== old) writeFileSync(HISTORY, `[\n${runs.map((r) => ` ${JSON.stringify(r)}`).join(',\n')}\n]\n`);
+// The furthest from what they deserved, over all groups.
+const worstOf = kept.flatMap((z) => z.worst ?? []).sort((a, b) => Math.abs(b.given - b.deserved) - Math.abs(a.given - a.deserved)).slice(0, 5), named = (id: string) => PEOPLE.find((p) => p.id === id)?.label ?? id;
 writeFileSync('SIM_REPORT.md', `# SimLab report
 
 Seeds: **${group}** · ${PEOPLE.length} people × ${list.length} · ${days.toLocaleString('en')} virtual days
@@ -61,7 +67,16 @@ A gain of 1 = the usual gap between two people who live without any app (exams 4
 
 ${DONE.map((x) => `- ${x}`).join('\n')}
 
-${groups.map(zeusOf).map((z) => `${z.title}\n\n${z.lines.map((x) => `- ${x}`).join('\n')}`).join('\n\n')}
+${zeus.map((z) => `${z.title}\n\n${z.lines.map((x) => `- ${x}`).join('\n')}`).join('\n\n')}
+
+## Better or worse than the run before?
+
+${trend(runs) || 'No run has been kept yet.'}
+
+## The five worst days
+The days whose grade is the furthest from the one they deserved, if the truth were known.
+
+${worstOf.length ? `| Person | Luck | Day | Grade given | Deserved about |\n|---|---|---|---|---|\n${worstOf.map((w) => `| ${named(w.person)} | ${w.seed} | ${w.day} | ${w.given.toFixed(1)} | ${w.deserved.toFixed(1)} |`).join('\n')}` : '⚪ Not measured in this run.'}
 
 ## Do the virtual people look real?
 They live here **without any app**.

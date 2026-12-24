@@ -27,7 +27,7 @@ import { nobody, simulate, type AppUnderTest } from './window.ts';
 export const RIVALS = ['none', 'equal', 'deadline', 'zeus'] as const;
 /** `dice`: Zeus with a random training plan, to prove Hercules. Not one of the three rivals. */
 export type Name = (typeof RIVALS)[number] | 'dice';
-export interface LifeResult { person: string; seed: string; who: Name; out: Outcome; /** Grade given, true quality. */ grades: [number, number][]; right: [same: number, days: number, near: number, share: number, /** Exam points lost, all choices together. */ lost: number]; did: Record<string, number>; asked: Record<string, number>; plan: { ms: number; most: number }; predicted: [error: number, inside: number, share: number, before: number][]; trust: number; /** Work time: how many times I told study in that subject, minutes expected, true minutes, inside the range. */ tasks: [logs: number, expected: number, truth: number, inside: number][]; /** Fitness believed, hidden strength and heart. */ fitness: [number, number][]; faults: Fault[]; checks: number; broken: string[]; orders: number }
+export interface LifeResult { person: string; seed: string; who: Name; out: Outcome; /** Grade given, true quality. */ grades: [number, number][]; /** The day of each grade. */ graded: string[]; right: [same: number, days: number, near: number, share: number, /** Exam points lost, all choices together. */ lost: number]; did: Record<string, number>; asked: Record<string, number>; plan: { ms: number; most: number }; predicted: [error: number, inside: number, share: number, before: number][]; trust: number; /** Work time: how many times I told study in that subject, minutes expected, true minutes, inside the range. */ tasks: [logs: number, expected: number, truth: number, inside: number][]; /** Fitness believed, hidden strength and heart. */ fitness: [number, number][]; faults: Fault[]; checks: number; broken: string[]; orders: number }
 interface Job { critic?: boolean; person: string; seed: string; who: Name; days: number; sets: string[] }
 
 function run({ person, seed, who, days, sets, critic }: Job): LifeResult {
@@ -54,14 +54,14 @@ function run({ person, seed, who, days, sets, critic }: Job): LifeResult {
     right[0] += Number(lost <= 1e-9); right[1]++; right[2] += Number(lost < 0.25); right[3] += 1 - lost / truth[0]![1]; right[4] += lost;
   });
   for (const d of r.days) for (const b of d.truth.blocks) did[b.activity] = (did[b.activity] ?? 0) + b.end - b.start;
-  const grades: [number, number][] = [], predicted: LifeResult['predicted'] = [];
+  const grades: [number, number][] = [], graded: string[] = [], predicted: LifeResult['predicted'] = [];
   if (app instanceof Olympus && who === 'zeus') {
     const last = r.days.at(-1)!, world = app.world(Date.parse(`${last.truth.day}T21:00:00Z`), 'Europe/Paris', last.truth.day);
-    for (const d of r.days) { const g = gradeDay(world, d.truth.day).grade, q = trueQuality(d.truth, d.guidance.items, p); if (g && q !== null) grades.push([g.value, q]); }
+    for (const d of r.days) { const g = gradeDay(world, d.truth.day).grade, q = trueQuality(d.truth, d.guidance.items, p); if (g && q !== null) { grades.push([g.value, q]); graded.push(d.truth.day); } }
     for (const e of world.exams) if (e.grade !== null && e.predicted !== null) predicted.push([Math.abs(e.grade - e.predicted), Number(e.grade >= e.predictedLow! && e.grade <= e.predictedHigh!), Math.abs(e.grade - e.predicted) / Math.max(0.1, e.grade > e.predicted ? e.predictedHigh! - e.predicted : e.predicted - e.predictedLow!), world.exams.filter((x) => x.grade !== null && x.day < e.day).length]);
   }
   const per = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v / days)]));
-  return { person, seed, who, out: outcome(r.life), grades, right, did: per(did), asked: per(asked), plan: { ms: ms / n, most }, predicted, fitness, tasks, faults: app instanceof Watched ? app.critic.faults : [], checks: app instanceof Watched ? app.critic.checks : 0, broken: app instanceof Watched ? app.broken : [], orders: app instanceof Watched ? app.orders : 0, trust: r.days.reduce((s, d) => s + d.truth.trust, 0) / days };
+  return { person, seed, who, out: outcome(r.life), grades, graded, right, did: per(did), asked: per(asked), plan: { ms: ms / n, most }, predicted, fitness, tasks, faults: app instanceof Watched ? app.critic.faults : [], checks: app instanceof Watched ? app.critic.checks : 0, broken: app instanceof Watched ? app.broken : [], orders: app instanceof Watched ? app.orders : 0, trust: r.days.reduce((s, d) => s + d.truth.trust, 0) / days };
 }
 export async function everyone(jobs: Job[], file = import.meta.url): Promise<LifeResult[]> {
   const out: LifeResult[] = new Array(jobs.length), order = jobs.map((_, i) => i).sort((a, b) => Number(jobs[a]!.who === 'none') - Number(jobs[b]!.who === 'none')); let next = 0;
@@ -87,6 +87,12 @@ export interface Score {
   exams: { error: number; inside: number; count: number; within: number }; right: { same: number; /** The same people make all these choices, so the luck is counted by life, not by choice: same ± wide, 95%. */ wide: number; near: number; share: number; count: number; /** Exam points lost on average by a wrong choice. */ lost: number }; plan: { ms: number; most: number }; average: number;
   faults: (Fault & { person: string })[]; checks: number; broken: string[]; orders: number;
   /** People who sleep less or feel worse than in the same life without the app, on average over the seeds. */ harmed: { person: string; mood: number; sleep: number }[];
+  /** The days whose grade is the furthest from the one they deserved, at most one per life. */ worst?: WorstDay[];
+}
+export interface WorstDay { person: string; seed: string; day: string; given: number; /** The grade at the same rank as the true quality of this day. */ deserved: number }
+export function worstDays(lives: readonly Pick<LifeResult, 'person' | 'seed' | 'grades' | 'graded'>[], most = 5): WorstDay[] {
+  const all = lives.flatMap((x) => x.grades.map(([given, truth], i) => ({ person: x.person, seed: x.seed, day: x.graded[i]!, given, truth }))), sorted = all.map((x) => x.given).sort((a, b) => a - b), place = ranks(all.map((x) => x.truth)), seen = new Set<string>();
+  return all.map(({ truth: _, ...x }, i) => ({ ...x, deserved: sorted[Math.round(place[i]!)]! })).sort((a, b) => Math.abs(b.given - b.deserved) - Math.abs(a.given - a.deserved) || (a.seed + a.day < b.seed + b.day ? -1 : 1)).filter((x) => { const life = `${x.person}/${x.seed}`; return !seen.has(life) && Boolean(seen.add(life)); }).slice(0, most);
 }
 const middle = (l: number[]) => (l.length ? l.sort((a, b) => a - b)[l.length >> 1]! : NaN);
 function workOf(l: LifeResult['tasks']): Score['work'] { const off = (x: LifeResult['tasks'][number]) => Math.abs(x[1] / x[2] - 1), late = l.filter((x) => x[0] >= 20); return { error: middle(late.map(off)), inside: avg(late.map((x) => x[3])), count: late.length, early: middle(l.filter((x) => x[0] < 20).map(off)) }; }
@@ -105,7 +111,7 @@ export function score(all: readonly LifeResult[]): Score {
     versus, work: workOf(z.flatMap((x) => x.tasks)), fitness: rankCorrelation(z.flatMap((x) => x.fitness)), fair: rankCorrelation(pairs), fairPerLife: avg(z.map((x) => (x.grades.length >= 20 ? rankCorrelation(x.grades) : NaN)).filter(Number.isFinite)), days: pairs.length,
     exams: { error: pred[pred.length >> 1]?.[0] ?? NaN, inside: avg(pred.map((p) => p[1])), count: pred.length, within: [...pred].sort((a, b) => a[2] - b[2])[Math.floor(0.8 * pred.length)]?.[2] ?? NaN },
     right: { same: tot(0) / tot(1), wide: (1.96 * Math.sqrt(z.reduce((s, x) => s + (x.right[0] - (tot(0) / tot(1)) * x.right[1]) ** 2, 0))) / tot(1), near: tot(2) / tot(1), share: tot(3) / tot(1), count: tot(1), lost: tot(4) / Math.max(1, tot(1) - tot(0)) }, plan: { ms: avg(z.map((x) => x.plan.ms)), most: Math.max(...z.map((x) => x.plan.most)) }, average: avg(pairs.map((p) => p[0])),
-    faults: z.flatMap((x) => x.faults.map((f) => ({ ...f, person: x.person }))), checks: z.reduce((s, x) => s + x.checks, 0), broken: z.flatMap((x) => x.broken.map((b) => `${x.person} ${b}`)), orders: z.reduce((s, x) => s + x.orders, 0), harmed,
+    faults: z.flatMap((x) => x.faults.map((f) => ({ ...f, person: x.person }))), checks: z.reduce((s, x) => s + x.checks, 0), broken: z.flatMap((x) => x.broken.map((b) => `${x.person} ${b}`)), orders: z.reduce((s, x) => s + x.orders, 0), harmed, worst: worstDays(z),
   };
 }
 /** The owner's floor for the right subject (D79). The score is one draw of luck: it fails when even its lucky side stays under the floor. */

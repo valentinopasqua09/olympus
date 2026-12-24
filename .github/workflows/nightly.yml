@@ -33,3 +33,30 @@ jobs:
       # Also keeps the free Supabase project active: it pauses after a week without use.
       - run: npm run test:real
         if: ${{ !cancelled() }}
+  report:
+    # The page of the night, on its own branch: https://github.com/valentinopasqua09/olympus/blob/night-report/SIM_REPORT.md
+    needs: night
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { name: night-scores, path: .cache }
+      - run: git fetch -q origin night-report && git show FETCH_HEAD:SIM_HISTORY.json > SIM_HISTORY.json || true
+      - run: RUN="night of $(date -u +%F)" node scripts/sim-report.ts night 5 $(date -u +%F)
+      # A green night opens the lock of the page online for these engines (scripts/lab.ts).
+      - if: needs.night.result == 'success'
+        run: node scripts/lab.ts write "night of $(date -u +%F)" night
+      - name: Keep the page
+        env: { RESULT: '${{ needs.night.result }}' }
+        run: |
+          mkdir .page && cp SIM_REPORT.md SIM_HISTORY.json .page/ && if [ "$RESULT" = success ]; then cp LAB.json .page/; fi
+          { [ "$RESULT" = success ] && echo "# 🟢 The night of $(date -u +%F) is green" || echo "# 🔴 Something failed in the night of $(date -u +%F): see the tab Actions, Night"; echo; cat SIM_REPORT.md; } > .page/SIM_REPORT.md
+          cat .page/SIM_REPORT.md >> "$GITHUB_STEP_SUMMARY"
+          cd .page && git init -q -b night-report && git add . && git -c user.name=Olympus -c user.email=olympus@olympus.invalid commit -q -m "Night of $(date -u +%F)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" night-report
