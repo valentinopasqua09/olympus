@@ -2,7 +2,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { bodyOf, musclesOf, oneRepMax, performances, raceTime } from '../../src/agents/hercules/body.ts';
-import { health, hercules, nextLift, options } from '../../src/agents/hercules/hercules.ts';
+import { health, hercules, nextLift, options, painful } from '../../src/agents/hercules/hercules.ts';
 import { hormoneIndex, WARNING } from '../../src/agents/hercules/index.ts';
 import type { Muscle } from '../../src/agents/hercules/sports.ts';
 import { conditionsFor } from '../../src/agents/zeus/conditions.ts';
@@ -44,6 +44,13 @@ describe('numbers', () => {
   });
 });
 describe('what Hercules never does', () => {
+  it('never says a painful muscle is forgotten, nor that anything is forgotten after three days', () => {
+    const says = (days: number, pains: string[]) => { const d = new Desk().me().put('mySport', 'cycling', { sport: 'cycling' }); for (let i = days; i >= 1; i--) { d.told(ago(i), { pains: i <= 3 ? pains : [] }); if (i % 2) d.block(ago(i), 'sport', 1080, { sport: 'cycling', minutes: 45, effort: 5 }); } return hercules.assess(d.world(), { from: ago(6), until: ago(1) }, 's').advice; };
+    const calm = says(29, []); expect(calm).toMatch(/^Forgotten: /);
+    let same = 0; for (const where of ['shoulder', 'back', 'elbow', 'neck', 'wrist', 'hip', 'knee']) { const sore = says(29, [where]); for (const m of painful(new Desk().usual(3).told(ago(1), { pains: [where] }).world()).muscles) { expect(sore, where).not.toMatch(new RegExp(`(: |and )${m}\\b`)); if (new RegExp(`(: |and )${m}\\b`).test(calm)) same++; } }
+    expect(same).toBeGreaterThan(0); // at least one of them was named before it hurt
+    expect(says(3, [])).not.toMatch(/Forgotten/);
+  });
   const muscle = (o: { tags: string[] }) => o.tags.filter((t) => t.startsWith('muscle:')).map((t) => t.slice(7));
   it('nothing heavy on what worked hard yesterday', () => {
     const d = new Desk().usual(30).put('mySport', 'swimming', { sport: 'swimming' }); d.block(ago(1), 'sport', 1080, { sport: 'gym', minutes: 75, effort: 8, details: { session: 'legs' } });

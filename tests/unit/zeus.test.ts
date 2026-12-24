@@ -210,6 +210,10 @@ describe('words', () => {
       expect(dayReport(w, ago(1), null).result.grade === null).toBe(holes.includes(1));
     }
   });
+  it('a pain told again: the week shows its new end, once', () => {
+    const d = new Desk().usual(3), put = (n: number, why: string) => d.put('plan', ago(n), { ...planDay(d.world(300, ago(n)), ago(n), 's').fields, conditions: [{ agent: 'hercules', kind: 'forbidTag', params: { tag: 'muscle:chest' }, from: ago(3), until: ago(0), rank: 1, code: 'pain', data: { why } }] } as never);
+    put(2, 'until 19'); put(1, 'until 20'); expect(weekReport(d.world(), TODAY, 's').conditions.map((c) => c.why)).toEqual(['until 20']);
+  });
   it('the first week: the days before I started are not days I forgot', () => {
     const w = new Desk().usual(3).world(), week = weekReport(w, ago(1), 's'); expect(week.grades.length).toBe(7); expect(week.missing).toBe(0); expect(week.lines.join(' ')).not.toMatch(/not told/);
     const d = new Desk().usual(5); d.put('dayFacts', ago(2), { told: false }); expect(weekReport(d.world(), ago(1), 's').missing).toBe(1);

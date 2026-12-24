@@ -104,7 +104,8 @@ export function painful(world: World): { muscles: Muscle[]; words: string[] } {
 function assess(world: World, period: Period, _seed: string): AgentReport {
   const h = health(world), b = bodyOf(world), inside = b.sessions.filter((s) => s.day >= period.from && s.day <= period.until), told = world.last(28).length;
   const rates = [...performances(world).values()].map((p) => progress(p, period.until)).filter((r) => r !== null), rate = rates.length ? median(rates) : null, index = hormoneIndex(world, period.until);
-  const neglected = Object.entries(bodyMap(world)).filter(([, s]) => s === 'neglected').map(([m]) => m), known: Knowledge = told >= 20 ? 3 : told >= 7 ? 2 : 1;
+  // Never a muscle that hurts, and never "forgotten" when I have known this person for three days only.
+  const hurts = new Set<string>(painful(world).muscles), neglected = told < 14 ? [] : Object.entries(bodyMap(world)).filter(([m, s]) => s === 'neglected' && !hurts.has(m)).map(([m]) => m), known: Knowledge = told >= 20 ? 3 : told >= 7 ? 2 : 1;
   const trend: Trend = rate === null ? 'unknown' : rate > 0.5 ? 'up' : rate < -0.5 ? 'down' : 'flat', per7 = (7 * inside.length) / Math.max(1, world.days.filter((d) => d.told && d.day >= period.from && d.day <= period.until).length);
   return {
     score: Math.round(100 * (0.35 * clamp(((h.sleep ?? 7) - 5) / 3) + 0.35 * clamp(per7 / 3.5) + 0.2 * (h.readiness / 100) + 0.1 * clamp(1 - h.slipsPerWeek / 10))), trend, confidence: known / 3, knowledge: known,
