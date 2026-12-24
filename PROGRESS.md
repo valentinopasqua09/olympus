@@ -22,15 +22,14 @@
 - Done: one engine for the app and SimLab (`src/app/olympus.ts`), the data of every screen (`src/app/views`), five characters (`src/ui/art`), every screen (`src/ui/screens`), light and dark, phone and Mac. Three full days played by hand: every "no" fixed (D104-D135)
 - Tests of every screen, Mac + iPhone sizes, light + dark: 118 (`look`, `screens`, `shell`). Three years of data: opens in 0.84 s, tap 64 ms, plan 37 ms (`speed`)
 - Real-app lane (`tests/e2e/real.spec.ts`): the student opens the app every morning and tells every evening: the same lines, plans and grades as in SimLab (D127, D131)
-- Training lives, 48 x 250 days, on older code: gain 0.386, right subject 63.4%, exams inside the range 83% (D125). To redo on the last commit
+- Training lives, 48 x 250 days, on 6ed1d0f: gain 0.380 / 0.245 / 0.219, right subject 60.6% (it was 63.4% on older code), exams inside 84%, fair grade 0.81, **7 absurd plans (0 allowed)**, 0 orders broken of 16,554
 - Publishing is paused (`vars.PUBLISH`), because the old test page is still online: turn it on in step 7
 
 ## Exact next action
-1. Gate 5: every test, all planted bugs, training lives on the final code, then new locked groups (versions 7 and 8 in `simlab/seeds.ts`), real Safari (`iphone.yml`), GitHub green
+1. Gate 5 is closed. Fix first: (a) absurd plans: rule 17 twice sport in one day (disciplined 2026-12-12, 2027-03-21), rule 30 over twice my usual (silent 2027-02-23, 24); (b) why the right subject fell: the same lives on c93e0f0 are in `.cache/train-c93e0f0.txt`; (c) the iPhone engine freezes on slow machines (GitHub run 51466681228 "Import" never tappable, real Safari 51462733223): find what repaints all the time. Then every test, training lives, new locked groups (versions 7 and 8), real Safari, GitHub green
 2. Update REQUIREMENTS.md and SIM_REPORT.md, push, tell the owner. Step 6 only on their "go"
 
 ## Known bugs / risks
-- Real Safari (GitHub run 51462733223, on f43b526): the page opens, then the simulator freezes over a minute at the first tap ("Start"). Slow machine or heavy page: not known yet. Do not just raise the limit
 - One iPhone run of the real-app lane failed once ("toBeVisible", 24 December, just after the Mac woke up, all cores busy). Not seen again in 57 runs. Cause not proven: if it returns, keep `test-results`
 - Long runs stop when the Mac sleeps (battery at 1% on 23 December). Check `pmset -g batt`, run under `caffeinate -i`
 - False bad habits in ordinary texts: 3 in group v5, exactly the most allowed. Look for the cause on training lives in step 8
