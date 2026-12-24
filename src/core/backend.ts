@@ -14,21 +14,24 @@ export interface QueueItem { id: string; send_at: string; body: string }
 export interface SealedMessage { id: string; body: string }
 interface Access { spaceId: string; authToken: string }
 
-async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
-  let response: Response;
+async function rpc<T>(name: string, args: Record<string, unknown> = {}, ms = 15_000): Promise<T> {
+  let response: Response, text: string;
   try {
     response = await fetch(`${BACKEND_URL}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: { apikey: BACKEND_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(args),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(ms),
       cache: 'no-store',
     });
+    text = await response.text(); // the connection can also stop in the middle of the answer
   } catch {
     throw new BackendError('offline', 'The sync server cannot be reached.');
   }
-  const text = await response.text();
-  if (response.ok) return (text ? JSON.parse(text) : undefined) as T;
+  if (response.ok) {
+    // The login page of a station or a hotel also answers "OK".
+    try { return (text ? JSON.parse(text) : undefined) as T; } catch { throw new BackendError('offline', 'Something else answered in the place of the sync server.'); }
+  }
   if (text.includes('wrong_passphrase')) throw new BackendError('wrong_passphrase', 'Wrong passphrase.');
   if (text.includes('spaces_full')) throw new BackendError('spaces_full', 'No free sync space.');
   throw new BackendError('server', `Sync server error ${response.status}.`);
@@ -42,11 +45,13 @@ export const findSpace = async (code: string) =>
   (await rpc<{ id: string; salt: string }[]>('find_space', { p_code: code }))[0];
 export const deleteSpace = (a: Access) => rpc<void>('delete_space', access(a));
 export const pushMessages = (a: Access, items: SealedMessage[]) =>
-  rpc<number>('push_messages', { ...access(a), p_items: items });
+  rpc<number>('push_messages', { ...access(a), p_items: items }, 60_000);
 export const pullMessages = (a: Access, after: number) =>
-  rpc<(SealedMessage & { seq: number })[]>('pull_messages', { ...access(a), p_after: after });
+  rpc<(SealedMessage & { seq: number })[]>('pull_messages', { ...access(a), p_after: after }, 60_000);
 export const vapidPublicKey = () => rpc<string | null>('vapid_public_key');
 export const replaceQueue = (a: Access, items: QueueItem[]) =>
   rpc<void>('replace_queue', { ...access(a), p_items: items });
 export const savePushSub = (a: Access & { deviceId: string }, s: { endpoint: string; p256dh: string; auth: string }) =>
   rpc<void>('save_push_sub', { ...access(a), p_device: a.deviceId, p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth });
+export const dropPushSub = (a: Access & { deviceId: string }) =>
+  rpc<void>('delete_push_sub', { ...access(a), p_device: a.deviceId });

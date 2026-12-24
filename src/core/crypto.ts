@@ -76,3 +76,25 @@ export async function open(key: CryptoKey, sealed: string, context: string): Pro
   }
   return JSON.parse(dec.decode(plain));
 }
+
+// --- a pack of entries: made small first, then locked ---
+const through = async (bytes: Bytes, how: CompressionStream | DecompressionStream): Promise<Bytes> =>
+  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(how as unknown as ReadableWritablePair<Uint8Array, Uint8Array>)).arrayBuffer());
+
+/** Written by a newer Olympus: this version cannot read it, the next one will. */
+export class NewerFormatError extends Error { constructor() { super('Written by a newer Olympus.'); this.name = 'NewerFormatError'; } }
+
+export async function sealPack(key: CryptoKey, value: unknown, context: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), small = await through(enc.encode(JSON.stringify(value)), new CompressionStream('deflate-raw'));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(context) }, key, small);
+  return `v2.${toBase64Url(iv)}.${toBase64Url(new Uint8Array(data))}`;
+}
+export async function openPack(key: CryptoKey, sealed: string, context: string): Promise<unknown> {
+  const [version, iv, data] = sealed.split('.');
+  if (version === 'v1') return open(key, sealed, context);
+  if (version !== 'v2' && /^v\d+$/.test(version ?? '')) throw new NewerFormatError();
+  if (version !== 'v2' || !iv || !data) throw new Error('Unknown encrypted format.');
+  let small: ArrayBuffer;
+  try { small = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64Url(iv), additionalData: enc.encode(context) }, key, fromBase64Url(data)); } catch { throw new WrongPassphraseError(); }
+  return JSON.parse(dec.decode(await through(new Uint8Array(small), new DecompressionStream('deflate-raw'))));
+}

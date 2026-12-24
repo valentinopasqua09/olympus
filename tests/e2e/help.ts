@@ -8,8 +8,7 @@ export type Life = keyof typeof WHO | 'nobody';
 export function lastDay(life: Life): string { if (life === 'nobody') return '2026-11-12'; const all = (JSON.parse(readFileSync(file(life), 'utf8')) as { events: { at: number }[] }).events; let at = 0; for (const e of all) at = Math.max(at, e.at); return new Date(at + 3600e3).toISOString().slice(0, 10); }
 export const watch = (page: Page): string[] => { const faults: string[] = []; page.on('pageerror', (e) => faults.push(`error: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') faults.push(`console: ${m.text()}`); }); return faults; };
 export async function calm(page: Page, wait = 0): Promise<void> { const b = page.locator('.levelup[open] .btn'); if (wait) await b.waitFor({ timeout: wait }).catch(() => undefined); for (let i = 0; i < 3 && (await b.count()); i++) { await b.click(); await page.waitForTimeout(120); } }
-export async function open(page: Page, life: Life = 'student', at = '16:40', hash = '#/'): Promise<string> {
-  const day = lastDay(life);
+export async function open(page: Page, life: Life = 'student', at = '16:40', hash = '#/', day = lastDay(life)): Promise<string> {
   // The system font of a real iPhone is 17 points tall. The test browser runs on a computer, where it is 13.
   // Asked once the page is there: before, the test browser does not know yet that it is a phone (it said no, and every iPhone test ran at 13 until 24 December).
   await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { if (matchMedia('(pointer: coarse)').matches) document.documentElement.style.fontSize = '17px'; }); });

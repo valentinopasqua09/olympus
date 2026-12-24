@@ -1,6 +1,6 @@
 # Progress
 
-**Step 5 of 9 finished.** Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145), on 5d39381, GitHub green. Real Safari passed on 7dd50ae; no free Mac at GitHub for 5d39381; asked again on 24 December (51629206003).
+**Step 5 of 9 finished, step 6 built, gate 6 is running** (frozen copy of 761e818, locked v11/v12, started 24 December about 18:25, ends about 21:45; log `.cache/gate-log.txt`). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since (3 tries).
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -24,10 +24,15 @@
 - Real-app lane (`tests/e2e/real.spec.ts`): the student opens the app every morning and tells every evening: the same lines, plans and grades as in SimLab (D127, D131)
 - Publishing is paused (`vars.PUBLISH`), because the old test page is still online: turn it on in step 7
 
+## Step 6, built (D147-D152)
+- The tour: `src/app/setup.ts` (logic), `src/ui/screens/Start.tsx` (20 screens), `src/app/week.ts` (painted timetable), `src/core/secret.ts` + `src/app/link.ts` (secret words, keys made offline)
+- Tests: `tests/e2e/start.spec.ts` (robot beginner: 6 to 7 minutes), `tests/unit/setup.test.ts`, `tests/sim/start.test.ts` (first plan judged by the critic), 16 planted bugs
+
 ## Exact next action
-1. Step 6, the tutorial: read section 12 of the specification and the lines of step 6. The owner asked on 24 December to go from one step to the next without waiting
-2. After each step: MORNING.md up to date (local only, with `review/`; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`)
-3. Before the next gate: raise the versions 9 and 10 in `simlab/seeds.ts`, then `sh .cache/gate.sh` on a frozen copy (3 h 20)
+1. When gate 6 ends: read `.cache/gate-log.txt`, copy the scores, `sim-report`, write D153 (gate 6), commit, push
+2. Step 7 (section 14g and step 7 of the specification): sync, push planned by Zeus, asked updates, self-check, app online. Prepare plans two days ahead (D126)
+3. After each step: MORNING.md up to date (local only, with `review/`; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`)
+4. The owner asked on 24 December to go from one step to the next without waiting
 
 ## Known bugs / risks
 - Tests fail at random when the Mac falls asleep in the middle (seen twice on 24 December): probably also the cause of the one iPhone failure of that night (not proven, not seen again)

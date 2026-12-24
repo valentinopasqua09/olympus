@@ -13,5 +13,9 @@ export async function showFile(file: File): Promise<void> {
   if (standalone && touch && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }).catch(() => undefined); return; }
   const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-/** Gives a text file to keep somewhere else. */
-export function giveFile(name: string, text: string): void { const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }
+/** Gives a text file to keep somewhere else. An installed iPhone app has no downloads: the share sheet takes its place. */
+export async function giveFile(name: string, text: string, type = 'application/json'): Promise<void> {
+  const file = new File([text], name, { type });
+  if (matchMedia('(display-mode: standalone)').matches && matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; /* refused: the usual way */ }
+  const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

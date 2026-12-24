@@ -3,6 +3,9 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Player } from '../../app/game.ts';
 import { linkOf, prepareLink, type Link } from '../../app/link.ts';
+import { askCalls, callState } from '../../app/push.ts';
+import { sync } from '../../app/sync.ts';
+import { Install, JoinForm } from './Care.tsx';
 import { MARK, STEPS, type StepId } from '../../app/setup.ts';
 import type { StartView } from '../../app/views/start.ts';
 import { paint, paintedAt, type Brush } from '../../app/week.ts';
@@ -56,7 +59,7 @@ function Hello({ d, next }: P) {
   const look = async () => { if (d.known || (await save([make('profile', 'me', {}), make('setting', MARK('hello'), { value: 'done' })]))) { go('#/'); void act({ do: 'open' }); } };
   return <section class="scene hello t-zeus"><div class="olympians" aria-hidden="true"><Mountain /><div class="mid-zeus"><Portrait who="zeus" state="speaking" size="100%" /></div>{AGENTS.map((a, i) => <span key={a} class={`friend f${i}`}><Medal who={a} size={74} state="proud" /></span>)}</div>
     <div class="ask-card"><h1>I am Zeus.</h1><p class="mid">I organise your days. Four others help me.</p><p class="sub">Ten minutes together. Then your first plan.</p><div class="foot"><Button kind="primary" tone="zeus" large wide onClick={() => void next()}>{d.tour.ended ? 'Play it again' : 'Begin'}</Button>{!d.tour.ended && <div class="line wrap centre"><Button kind="plain" onClick={() => setOld(true)}>I already use Olympus</Button><Button kind="plain" onClick={() => void look()}>Look around first</Button></div>}</div></div>
-    <Sheet open={old} onClose={() => setOld(false)} title="Welcome back"><div class="stack"><p>Bring the copy you saved on your other device. Everything comes back.</p><label class="btn primary t-zeus large wide file"><input type="file" accept="application/json,.json" class="hide" disabled={busy} onChange={(e) => { void up(e.currentTarget.files); e.currentTarget.value = ''; }} /><Icon name="upload" size={20} />Choose the copy</label></div></Sheet></section>;
+    <Sheet open={old} onClose={() => setOld(false)} title="Welcome back"><div class="stack"><JoinForm onDone={() => go('#/')} /><p class="or"><span>or</span></p><label class="btn soft wide file"><input type="file" accept="application/json,.json" class="hide" disabled={busy} onChange={(e) => { void up(e.currentTarget.files); e.currentTarget.value = ''; }} /><Icon name="upload" size={20} />Bring a saved copy</label></div></Sheet></section>;
 }
 const yearsAt = (birth: string, day: string): number => Number(day.slice(0, 4)) - Number(birth.slice(0, 4)) - Number(day.slice(5) < birth.slice(5));
 function Birth({ d, next }: P) {
@@ -200,7 +203,7 @@ function Practice({ d, next }: P) {
 const secret = (see: boolean) => ({ type: (see ? 'text' : 'password') as 'password', autoComplete: 'new-password', autoCapitalize: 'off', autoCorrect: 'off', spellcheck: false } as const);
 function Safe({ next }: P) {
   const [link, setLink] = useState<Link | null | undefined>(undefined), [one, setOne] = useState(''), [two, setTwo] = useState(''), [see, setSee] = useState(false), [busy, setBusy] = useState(false); useEffect(() => { void linkOf().then(setLink, () => setLink(null)); }, []);
-  const j = judge(one), same = tidy(one) === tidy(two), lock = async () => { setBusy(true); try { setLink(await prepareLink(one)); setOne(''); setTwo(''); } catch { toast('This browser refused to keep the key. Try again.', { bad: true }); } setBusy(false); };
+  const j = judge(one), same = tidy(one) === tidy(two), lock = async () => { setBusy(true); try { setLink(await prepareLink(one)); setOne(''); setTwo(''); void sync.look().then(() => sync.now()); } catch { toast('This browser refused to keep the key. Try again.', { bad: true }); } setBusy(false); };
   if (link) return <Scene who="zeus" name="Your days are locked" words="Only your devices can open them. Not even I can read them for somebody else." foot={<Foot next={next} last />}><div class="code"><small>Code of your space</small><b class="num">{link.code}</b></div><Note>On your other device: this code, then your secret words. You find the code again in Settings.</Note></Scene>;
   return <Scene who="zeus" name="Your secret words" words="They lock your days before they travel between your phone and your Mac." foot={<div class="foot"><Button kind="primary" tone="zeus" large wide busy={busy} disabled={j !== 'ok' || !same} onClick={() => void lock()}>Lock my days</Button><div class="line"><span class="grow" /><Button kind="plain" onClick={() => void next([], 'later')}>Later</Button></div></div>}>
     <form class="stack" onSubmit={(e) => { e.preventDefault(); if (j === 'ok' && same) void lock(); }}><input class="hide" type="text" autoComplete="username" value="Olympus" readOnly tabIndex={-1} aria-hidden="true" />
@@ -209,15 +212,9 @@ function Safe({ next }: P) {
     <div class="line wrap"><Button icon="spark" onClick={() => { const s = suggest(crypto.getRandomValues(new Uint8Array(6))); setOne(s); setTwo(s); setSee(true); }}>Choose for me</Button><Button kind="plain" onClick={() => setSee(!see)}>{see ? 'Hide' : 'Show'}</Button></div>
     {j === 'short' ? <Note bad>A little longer: 12 letters at least.</Note> : j === 'easy' ? <Note bad>Too easy to guess. Add two words.</Note> : j === 'ok' && !same && two ? <Note bad>The two lines are different.</Note> : j === 'ok' && same ? <Note><b>Write them on paper now.</b> Nobody can give them back to you, not even me.</Note> : <Note>If you lose them, your days stay safe on this device. Only the link between your devices must be made again.</Note>}</Scene>;
 }
-/** What this device can do about calls. An iPhone only allows them for an app on the Home Screen. */
-export function callState(): 'yes' | 'no' | 'ask' | 'install' | 'never' {
-  const iphone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-  if (iphone && !installed) return 'install'; if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) return 'never'; return { granted: 'yes', denied: 'no', default: 'ask' }[Notification.permission] as 'yes' | 'no' | 'ask';
-}
-export const Install = () => <ol class="how install"><li><b class="num">1</b><p>In Safari, tap <span class="key"><Icon name="upload" size={18} /></span> at the bottom.</p></li><li><b class="num">2</b><p>Choose <b>Add to Home Screen</b>.</p></li><li><b class="num">3</b><p>Open Olympus from its new icon.</p></li></ol>;
 const CALLS: [IconName, Tone, string, string][] = [['sun', 'zeus', 'Your day is ready', 'Three things. Physics first, at 17:00.'], ['book', 'job', 'Physics, 45 min', '6 h left before your exam, 4 days.'], ['moon', 'zeus', 'Bed at 23:30', '30 min to slow down.']];
 function Notices({ next }: P) {
-  const [state, set] = useState(callState); const ask = async () => { try { await Notification.requestPermission(); } catch { /* old browser */ } set(callState()); };
+  const [state, set] = useState(callState); const ask = async () => { set(await askCalls()); void sync.now(); };
   return <Scene who="zeus" name="May I call you?" words={state === 'yes' ? 'Good. I will be short.' : 'Four times a day at most. Never while you sleep.'} foot={state === 'ask' ? <div class="foot"><Button kind="primary" tone="zeus" large wide icon="bell" onClick={() => void ask()}>Yes, call me</Button><div class="line"><span class="grow" /><Button kind="plain" onClick={() => void next([], 'later')}>Later</Button></div></div> : <Foot next={(c) => next(c, state === 'yes' ? 'done' : 'later')} last />}>
     <ul class="calls" aria-label="For example">{CALLS.map(([icon, tone, title, body]) => <li key={title} class={`line t-${tone}`}><span class="dot-icon"><Icon name={icon} /></span><span class="grow"><b>{title}</b><small>{body}</small></span></li>)}</ul>
     {state === 'install' ? <><Note>On an iPhone, Olympus must be on the Home Screen first. It opens faster there too.</Note><Install /></> : state === 'no' ? <Note>Your device says no for now. You can change it in its settings, under Notifications.</Note> : state === 'never' ? <Note>This browser cannot do it.</Note> : null}

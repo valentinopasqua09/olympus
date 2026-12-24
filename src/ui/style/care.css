@@ -1,0 +1,12 @@
+/* --- my devices, the calls, the health of the app --- */
+.alarmed { --c: var(--alarm); --ci: var(--alarm); --cd: var(--alarm-deep); --cs: var(--alarm-soft); } .alarmed .dot-icon { background: var(--alarm-soft); color: var(--alarm); }
+.checks > li { display: flex; align-items: center; gap: .85rem; padding: .8rem 0; } .checks > li + li { box-shadow: 0 -1px 0 var(--line); } .checks b { font-weight: 640; } .checks .sub { line-height: 1.35; } .checks .btn { flex: none; } .checks .right { display: grid; justify-items: end; flex: none; } .checks .right small { color: var(--ink2); }
+.checks > li.bad .dot-icon { background: var(--alarm-soft); color: var(--alarm); }
+.or { display: flex; align-items: center; gap: .8rem; color: var(--ink2); } .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.code-in { text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.file-in { max-height: 15rem; overflow: auto; padding: .8rem; border-radius: var(--r2); background: var(--well); font: 500 .76rem/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gear { position: relative; } .gear .red { top: 4px; right: 4px; } .notice > .line { align-items: flex-start; padding: .7rem .2rem; }
+a.row .red, .row .red { position: static; flex: none; }
+@container page (max-width: 24rem) { .checks > li { flex-wrap: wrap; } .checks > li > .btn { width: 100%; } }
+.airy > * + * { margin-top: .85rem; } .airy > h2 + *, .airy > .head + * { margin-top: 0; }
+.side-quest.alert { flex-wrap: wrap; } .side-quest.alert .grow { flex: 1 1 0; min-width: 8rem; } .side-quest.alert small { line-height: 1.35; margin-top: .1rem; } .side-quest.alert .round { order: 1; } .side-quest.alert .btn { order: 2; width: 100%; }

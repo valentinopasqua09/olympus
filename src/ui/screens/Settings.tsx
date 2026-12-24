@@ -7,9 +7,11 @@ import { AGENTS, SEVERITIES, type Agent, type Severity, type Subject } from '../
 import { SUBJECT_NAME } from '../../agents/words.ts';
 import { client } from '../../app/client.ts';
 import { giveFile } from '../../app/files.ts';
-import { act, go, toast, useOnline, useView, useWide } from '../hooks.ts';
+import { act, go, toast, useOnline, useSignal, useView, useWide } from '../hooks.ts';
 import { addDay, erase, make, newKey, save, SUBJECT_LIST } from '../forms.ts';
 import { Button, Card, Chip, DayField, Empty, hhmm, Icon, NAME, NumberField, Ready, Round, Row, Segmented, SelectField, Sheet, Stepper, Tag, TextField, TimeField, Toggle, type IconName, type Tone } from '../kit/index.tsx';
+import { Calls, Devices, Health, useSync } from './Care.tsx';
+import { alerts, checks } from '../care.ts';
 import { cap } from './Money.tsx';
 import { EventForm } from './Plan.tsx';
 import { SportsPick } from './Hercules.tsx';
@@ -69,11 +71,11 @@ function Ideas({ d }: P) {
 }
 function Words({ d }: P) { return <Card title="Words I taught you">{d.words.length ? <div class="list">{d.words.map((w) => <div key={w.key} class="line"><Row icon="quote" title={`“${w.word}”`} sub={`means ${w.means}`} /><Gone what={w.word} onClick={() => void erase('learnedWord', w.key)} /></div>)}</div> : <p class="sub">When you repair a line of your day, I remember the word for next time.</p>}</Card>; }
 function Copy({ d }: P) {
-  const [busy, set] = useState(false), online = useOnline(), [room, setRoom] = useState<string | null>(null), last = d.lastBackup;
+  const [busy, set] = useState(false), online = useOnline(), linked = useSync().link !== null, [room, setRoom] = useState<string | null>(null), last = d.lastBackup;
   useEffect(() => { void navigator.storage?.estimate?.().then((e) => e.usage && setRoom(e.usage > 1e6 ? `${(e.usage / 1e6).toFixed(1)} MB` : `${Math.round(e.usage / 1000)} KB`)); }, [d.size]);
-  const down = async () => { set(true); try { giveFile(`olympus-${d.today}.json`, await client.backup()); toast('Copy ready. Keep it somewhere safe.'); } catch { toast('The copy could not be made. Try again.', { bad: true }); } set(false); };
+  const down = async () => { set(true); try { await giveFile(`olympus-${d.today}.json`, await client.backup()); toast('Copy ready. Keep it somewhere safe.'); } catch { toast('The copy could not be made. Try again.', { bad: true }); } set(false); };
   const up = async (l: FileList | null) => { const f = l?.[0]; if (!f) return; set(true); const x = await f.text().then((text) => act({ do: 'restore', text })); set(false); if (x) toast(x.added ? `${x.added} things are back.${x.damaged ? ` ${x.damaged} were damaged and left out.` : ''}` : 'Everything in this copy is already here.'); };
-  return <><Card title="This device"><div class="list"><Row icon={online ? 'cloud' : 'nocloud'} tone="zeus" title="Saved on this device only" sub="Nothing leaves it. It works without internet." /><Row icon="doc" title={`${d.size} things kept, ${d.days} days told`} {...(room ? { sub: `${room} on this device` } : {})} /></div></Card>
+  return <><Card title="This device"><div class="list"><Row icon={online ? 'cloud' : 'nocloud'} tone="zeus" title={linked ? 'Saved here first' : 'Saved on this device only'} sub={linked ? 'Then locked, and sent to your other devices.' : 'Nothing leaves it. It works without internet.'} /><Row icon="doc" title={`${d.size} things kept, ${d.days} days told`} {...(room ? { sub: `${room} on this device` } : {})} /></div></Card>
     <Card title="A copy of everything"><p class="sub">{last ? `Last copy: ${last === d.today ? 'today' : last.split('-').reverse().join('/')}.` : 'No copy yet. Make one now and then.'}</p><div class="stack"><Button kind="primary" tone="zeus" large wide icon="download" busy={busy} onClick={() => void down()}>Save a copy</Button><label class="btn soft wide file"><input type="file" accept="application/json,.json" class="hide" disabled={busy} onChange={(e) => { void up(e.currentTarget.files); e.currentTarget.value = ''; }} /><Icon name="upload" size={20} />Bring a copy back</label><p class="small">It adds what is missing. Nothing is erased. PDFs are not in the copy.</p></div></Card></>;
 }
 type Look = 'auto' | 'light' | 'dark';
@@ -91,13 +93,13 @@ function Tour() {
 const Sports = ({ d }: P) => <Card title="My sports"><SportsPick sports={d.sports} /></Card>;
 const PAGES: Record<string, [name: string, icon: IconName, tone: Tone, show: (p: P) => ComponentChildren]> = {
   me: ['Me and my hours', 'sun', 'zeus', (p) => <><Me {...p} />{p.d.size > 0 && <Ill {...p} />}</>], week: ['Classes, holidays, appointments', 'plan', 'zeus', (p) => <Week {...p} />], subjects: ['Subjects and targets', 'target', 'job', (p) => <Subjects {...p} />], sports: ['Sports', 'dumbbell', 'hercules', (p) => <Sports {...p} />], habits: ['Bad habits', 'alert', 'bad', (p) => <Habits {...p} />],
-  weights: ['What counts most', 'scale', 'zeus', (p) => <Weights {...p} />], ideas: ['Business ideas', 'idea', 'money', (p) => <Ideas {...p} />], words: ['Words I taught you', 'quote', 'plain', (p) => <Words {...p} />], copy: ['Copy and devices', 'cloud', 'zeus', (p) => <Copy {...p} />], tour: ['The tour with Zeus', 'spark', 'zeus', () => <Tour />], look: ['Look', 'moon', 'plain', () => <Looks />],
+  weights: ['What counts most', 'scale', 'zeus', (p) => <Weights {...p} />], ideas: ['Business ideas', 'idea', 'money', (p) => <Ideas {...p} />], words: ['Words I taught you', 'quote', 'plain', (p) => <Words {...p} />], devices: ['My devices', 'cloud', 'zeus', () => <Devices />], calls: ['Calls from Zeus', 'bell', 'zeus', (p) => <Calls {...p} />], copy: ['A copy of everything', 'download', 'zeus', (p) => <Copy {...p} />], care: ['Health of Olympus', 'heart', 'life', () => <Health />], tour: ['The tour with Zeus', 'spark', 'zeus', () => <Tour />], look: ['Look', 'moon', 'plain', () => <Looks />],
 };
 export function SettingsScreen({ page }: { page?: string | undefined }) {
-  const v = useView('settings'), wide = useWide();
+  const v = useView('settings'), wide = useWide(), bad = alerts(useSignal(checks)).length;
   return <Ready of={v}>{(d) => {
     const here = page && PAGES[page] ? page : wide ? 'me' : null, p = here ? PAGES[here]! : null;
-    const list = <Card flat><nav class="list" aria-label="Settings">{Object.entries(PAGES).map(([k, [name, icon, tone]]) => <a key={k} class="row" href={`#/settings/${k}`} aria-current={k === here ? 'page' : undefined}><span class={`dot-icon t-${tone}`}><Icon name={icon} /></span><div class="main"><b>{name}</b></div>{k === 'me' && d.sick && <Tag tone="hercules">Ill</Tag>}<Icon name="right" size={18} class="go" /></a>)}</nav></Card>;
+    const list = <Card flat><nav class="list" aria-label="Settings">{Object.entries(PAGES).map(([k, [name, icon, tone]]) => <a key={k} class="row" href={`#/settings/${k}`} aria-current={k === here ? 'page' : undefined}><span class={`dot-icon t-${tone}`}><Icon name={icon} /></span><div class="main"><b>{name}</b></div>{k === 'me' && d.sick && <Tag tone="hercules">Ill</Tag>}{k === 'care' && bad > 0 && <i class="red" role="status"><span class="hide">{bad} to look at</span></i>}<Icon name="right" size={18} class="go" /></a>)}</nav></Card>;
     return wide ? <><header class="top"><div><h1>Settings</h1></div></header><div class="panes">{list}<div class="stack">{p?.[3]({ d })}</div></div></> : p ? <><header class="top"><Round icon="left" label="Back to settings" to="#/settings" /><div><h1 class="mid">{p[0]}</h1></div></header><div class="stack">{p[3]({ d })}</div></> : <><header class="top"><Round icon="left" label="Back" to="#/" /><div><h1>Settings</h1></div></header>{list}</>;
   }}</Ready>;
 }

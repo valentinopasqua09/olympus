@@ -2,6 +2,7 @@
 import { deviceId } from '../core/device.ts';
 import { keepForever } from '../core/log/store.ts';
 import type { Action, Answer, Ask, Done, News } from './protocol.ts';
+import type { Step } from './between.ts';
 import type { At } from './olympus.ts';
 import type { ArgsOf, ViewName, ViewOf } from './views/index.ts';
 
@@ -24,6 +25,10 @@ class Client {
   #ask<T>(q: Omit<Ask, 'id' | 'at'>): Promise<T> { if (this.#broken) return Promise.reject(this.#broken); return new Promise<T>((ok, no) => { const id = ++this.#n; this.#wait.set(id, { ok: ok as never, no }); this.#worker.postMessage({ ...q, id, at: clock() }); }); }
   view<N extends ViewName>(view: N, args?: ArgsOf<N>): Promise<ViewOf<N>> { return this.#ask({ view, args } as never); }
   async act(act: Action): Promise<Done> { const done = await this.#ask<Done>({ act } as never); this.changed(); if (act.do !== 'open' && !this.#kept) { this.#kept = true; /* My life is here now: the browser is asked never to clean it by itself. */ void keepForever().catch(() => false); } return done; }
+  /** The same file, made before an update. It does not count as a copy of mine. */
+  safety(): Promise<string> { return this.#ask<string>({ backup: true, quiet: true } as never); }
+  /** The exchange between my devices, step by step. */
+  between<T>(between: Step): Promise<T> { return this.#ask<T>({ between } as never); }
   async backup(): Promise<string> { const file = await this.#ask<string>({ backup: true } as never); this.changed(); return file; }
   changed(): void { this.version++; for (const f of this.#listeners) f(); }
   listen(f: () => void): () => void { this.#listeners.add(f); return () => this.#listeners.delete(f); }

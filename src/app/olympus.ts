@@ -12,7 +12,7 @@ import { addDays, dayOf, dayStart, momentOf, weekday, type Day } from '../core/d
 import { createEvent, DELETED, type Json, type LogEvent } from '../core/log/event.ts';
 import { LogState } from '../core/log/state.ts';
 import type { Activity, FieldsOf, RowOf, Subject } from '../core/model/kinds.ts';
-import { blank, change, checkFields, remove, row, rows, type Change, usualValue } from '../core/model/read.ts';
+import { blank, change, checkFields, problems, remove, row, rows, type Change, usualValue } from '../core/model/read.ts';
 import { contextOf } from '../parser/context.ts';
 import type { Question, ReadBlock, Understood } from '../parser/types.ts';
 import { lessonFrom, understand } from '../parser/understand.ts';
@@ -131,6 +131,20 @@ export class Olympus {
     u = { ...u, slips, questions, blocks: keep(u.blocks), wake: fixed?.wake ?? u.wake, bed: fixed?.bed ?? u.bed, mood: fixed?.mood ?? u.mood, drinks: fixed?.drinks ?? u.drinks, sick: fixed?.sick ?? u.sick };
     if (fixed?.drinks === 0) delete u.slips.alcohol; else if (fixed?.drinks) u.slips.alcohol = Math.max(1, u.slips.alcohol ?? 0);
     return { u, anchors: keep(raw.anchors), texts: raw.texts };
+  }
+  /** Days I wrote on two devices: read again as one. Nothing is written when nothing changes, so two devices never answer each other for ever. */
+  mend(days: readonly Day[], at: At): void {
+    for (const day of days) {
+      if (!row(this.state, 'dayFacts', day) && !rows(this.state, 'dayText').some((t) => t.day === day)) continue;
+      const size = this.state.size; this.reread(day, at); if (this.state.size === size) continue;
+      const told = this.world(at).day(day)?.told ?? false; this.#ask(day, told, at); if (told) this.#next(day, at); else if (day === this.world(at).today) this.adapt(at);
+    }
+  }
+  /** Impossible values get their usual one back. An entry that makes no sense without it is erased, and "Undo" brings it back. */
+  repair(at: At): void {
+    const out = new Map<string, Change>();
+    for (const p of problems(this.state)) { const id = `${p.kind}/${p.key}`, v = usualValue(p.kind, p.field), old = out.get(id); if (v === undefined) out.set(id, remove(p.kind, p.key)); else if (!old || !(DELETED in old.fields)) out.set(id, { kind: p.kind, key: p.key, fields: { ...old?.fields, [p.field]: v } } as Change); }
+    this.save([...out.values()], at);
   }
   /** Reads the day again and writes the facts. */
   reread(day: Day, at: At, closes = this.world(at).day(day)?.told ?? false): void {

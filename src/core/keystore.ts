@@ -2,9 +2,11 @@
 import { fromBase64Url, toBase64Url, type Bytes } from './crypto.ts';
 
 export interface Membership {
+  /** 1: made by the app, with my secret words. Missing: left by the first test page. */
+  app?: 1;
   /** Empty: chosen on this device, not created on the server yet. */
   spaceId: string;
-  /** Kept until the space exists on the server. */
+  /** Not secret: with the secret words, it gives the keys. */
   salt?: string;
   code: string;
   deviceId: string;
@@ -48,6 +50,9 @@ export async function saveMembership(m: Membership, noteKey: Bytes): Promise<voi
 
 export const noteFromBox = (): Promise<NoteAccess | undefined> =>
   run('readonly', (s) => s.get('note') as IDBRequest<NoteAccess | undefined>);
+
+/** Whichever copy can be read. */
+export const loadNote = async (): Promise<NoteAccess | undefined> => (await noteFromBox().catch(() => undefined)) ?? noteFromCache().catch(() => undefined);
 
 export async function noteFromCache(): Promise<NoteAccess | undefined> {
   const hit = await (await caches.open(NOTE_CACHE)).match(NOTE_URL);

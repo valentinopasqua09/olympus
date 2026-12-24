@@ -2,7 +2,7 @@
 import { importNoteKey, open } from './crypto.ts';
 import type { NoteAccess } from './keystore.ts';
 
-export interface Note { title: string; body: string }
+export interface Note { title: string; body: string; /** The screen it opens. */ to?: string }
 export type Source = [name: string, read: () => Promise<NoteAccess | undefined>];
 
 /** A locked phone may leave a read hanging for ever. A push must never wait for it. */
