@@ -23,6 +23,10 @@ jobs:
       - run: SIM_GROUP=night SIM_SEEDS=4 SIM_DAYS=365 SIM_DATE=$(date -u +%F) npx vitest run tests/sim/reading.test.ts
       # Zeus against his rivals, on whole lives never seen before. As many lives as at a gate: with fewer, luck decides (D143).
       - run: SIM_GROUP=night SIM_SEEDS=5 SIM_DAYS=365 ZEUS_FULL=1 SIM_DATE=$(date -u +%F) npx vitest run tests/sim/zeus.test.ts
+      # The right subject has its own check, "Right subject" (D146). It starts when this job ends and reads these scores.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: night-scores, path: .cache/score-night.json, include-hidden-files: true, if-no-files-found: ignore }
       # The next two run even after a red test: the last one is what keeps Supabase awake.
       - run: node scripts/planted.ts
         if: ${{ !cancelled() }}

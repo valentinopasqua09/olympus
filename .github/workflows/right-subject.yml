@@ -1,0 +1,18 @@
+# One question alone: does Zeus choose the truly best subject? (D146)
+# It reads the lives played by the night job, so its result never hides another failure, and no other failure hides it.
+name: Right subject
+on:
+  workflow_run: { workflows: [Night], types: [completed] }
+permissions: { contents: read, actions: read }
+jobs:
+  right-subject:
+    if: github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v8
+        with: { name: night-scores, path: .cache, run-id: '${{ github.event.workflow_run.id }}', github-token: '${{ github.token }}' }
+      - run: node scripts/right-subject.ts night

@@ -1,6 +1,6 @@
 # Progress
 
-**Step 5 of 9 finished.** Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145), on 5d39381, GitHub green. Real Safari passed on 7dd50ae; a run is asked for 5d39381 (51575925636): look at its result first.
+**Step 5 of 9 finished.** Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145), on 5d39381, GitHub green. Real Safari passed on 7dd50ae; no free Mac at GitHub for 5d39381; asked again on 24 December (51629206003).
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -32,7 +32,7 @@
 ## Known bugs / risks
 - Tests fail at random when the Mac falls asleep in the middle (seen twice on 24 December): probably also the cause of the one iPhone failure of that night (not proven, not seen again)
 - Long runs stop when the Mac sleeps. Run under `caffeinate -is` on the charger (`-i` alone is ignored once the Mac has slept)
-- The night job can be red for the right subject: the true level is under the floor (D143). Never soften it
+- The right subject has its own check on GitHub, "Right subject", after each night (D146). It can be red: the true level is under the floor. Never soften it
 - Fair grade 0.80 to 0.81 for a target of 0.80: almost no room to lose any
 - Tricky words: about 1 hard trap sentence in 20 can still fool Zeus. So a bad habit is shown with "not me" before it counts (D34)
 - "then my phone for an hour" is not understood: shown as unknown words. Supabase pause: should be prevented by the night job; confirm after 29 December 2026
@@ -50,7 +50,7 @@
 - `CRITIC=1 SHORT=1 DICE=1 node scripts/sim-zeus.ts training 2 200` (Zeus against rivals; env: SEEDS, WHO, RIVALS, WORKERS, SAVE)
 - `node scripts/record-lives.ts` then `node scripts/tune-choice.ts` (how often the best subject is chosen, on training lives) | `node scripts/sim-look.ts look <person> <day> <days>` (read a hidden life) | `node scripts/sim-obey.ts` (who follows advice)
 - Gate only, 3 h 20: `OLYMPUS_GATE=1 SIM_GROUP=locked SIM_SEEDS=5 SIM_DAYS=365 npx vitest run tests/sim`, then `locked-b`, then `OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`
-- `gh workflow run iphone.yml` (Apple Silicon since 24 December). Check that the run uses the latest commit
+- `node scripts/right-subject.ts locked,locked-b` (the right subject alone, from the saved scores) | `gh workflow run iphone.yml` (Apple Silicon since 24 December). Check that the run uses the latest commit
 
 ## Last simulation scores (locked v9 / v10, 120 lives of a year). See SIM_REPORT.md
 Reading 98.5% (target 90%), 0 false bad habits in 33,568 texts, 4,960 of them traps, 96% of real ones seen.
