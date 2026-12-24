@@ -26,7 +26,8 @@
 - Publishing is paused (`vars.PUBLISH`), because the old test page is still online: turn it on in step 7
 
 ## Exact next action
-1. Gate 5 is closed, but near. GitHub's tests are green since 1e9e485. First rehearsal (training seeds 1-5, a year, on d7a54aa): right subject 63.7% (± 2.4), so 66.1% with its margin; 1 absurd plan (same gym session twice, fixed, D139). Now: a second rehearsal on training seeds 6-10 (`.cache/rehearsal2.txt`), then real Safari (time zone fixed, D140), then raise the versions to 7 and 8 in `simlab/seeds.ts` and run the gate
+1. Gate 5 is running in `.cache/gate` (a copy of the commit "Gate 5: new locked groups"): `sh .cache/gate.sh`, progress in `.cache/progress.txt`, results in `.cache/gate-*.txt`. If both groups pass: copy `.cache/gate/.cache/score-locked*.json` to `.cache/`, write SIM_REPORT.md, open the gate. If one fails: write why in DECISIONS, never touch the target
+   - Before it: two rehearsals of 60 training lives of a year: right subject 63.7% (± 2.4) and 64.1% (± 2.5), absurd plans 1 (fixed, D139) and 0. Real Safari passes on `macos-latest` (run 51493504859); the Intel Macs lose Safari by themselves
 2. Update REQUIREMENTS.md and SIM_REPORT.md, push, tell the owner. Step 6 only on their "go"
 
 ## Known bugs / risks
@@ -50,7 +51,7 @@
 - `CRITIC=1 SHORT=1 DICE=1 node scripts/sim-zeus.ts training 2 200` (Zeus against rivals; env: SEEDS, WHO, RIVALS, WORKERS, SAVE)
 - `node scripts/record-lives.ts` then `node scripts/tune-choice.ts` (how often the best subject is chosen, on training lives) | `node scripts/sim-look.ts look <person> <day> <days>` (read a hidden life) | `node scripts/sim-obey.ts` (who follows advice)
 - Gate only, about 1 h: `OLYMPUS_GATE=1 SIM_GROUP=locked SIM_SEEDS=5 SIM_DAYS=365 npx vitest run tests/sim`, then `locked-b`, then `OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`
-- `gh workflow run iphone.yml -f runner=macos-15-intel` (Intel: Apple Silicon Macs were never free). Check that the run uses the latest commit
+- `gh workflow run iphone.yml` (Apple Silicon since 24 December). Check that the run uses the latest commit
 
 ## Last simulation scores (locked v5 / v6, 120 lives of a year). See SIM_REPORT.md
 Reading 98.5% (target 90%), 0 false bad habits on traps, 3 in 33,578 texts, 96% of real ones seen.

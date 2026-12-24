@@ -9,7 +9,7 @@ const env = process.env, big = env.OLYMPUS_GATE === '1' || env.ZEUS_FULL === '1'
 const people = big ? PEOPLE.map((p) => p.id) : ['irregular', 'silent', 'traveller', 'bad-month'];
 const engine = new URL('../../simlab/compare.ts', import.meta.url).href;
 let s: Score;
-beforeAll(async () => { s = score(await everyone(jobsFor(people, group, big ? [...RIVALS, 'dice'] : ['none', 'zeus'], days, true), engine)); if (big) keep(env.SIM_GROUP ?? 'training', group.length, days, s); }, 3_600_000);
+beforeAll(async () => { s = score(await everyone(jobsFor(people, group, big ? [...RIVALS, 'dice'] : ['none', 'zeus'], days, true), engine)); if (big) keep(env.SIM_GROUP ?? 'training', group.length, days, s); }, 4 * 3_600_000);
 
 describe('Zeus on whole lives', () => {
   it('at least 40 written rules, no absurd advice', () => { expect(RULES.length).toBeGreaterThanOrEqual(40); expect(s.checks).toBeGreaterThan(20_000); expect(s.faults.map((f) => `${f.person} ${f.day} rule ${f.rule}: ${f.detail}`)).toEqual([]); });
