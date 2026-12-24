@@ -1,0 +1,20 @@
+# One improvement round (step 8): lives never seen before, then the five worst days in full, in the log and as a file.
+#   gh workflow run round.yml -f name=round-a
+name: Round
+on: { workflow_dispatch: { inputs: { name: { description: 'A name never used before', required: true }, seeds: { default: '5' }, days: { default: '365' } } } }
+permissions: { contents: read }
+concurrency: { group: heavy, cancel-in-progress: false }
+jobs:
+  round:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: { NAME: '${{ inputs.name }}', SEEDS: '${{ inputs.seeds }}', DAYS: '${{ inputs.days }}', WORKERS: '4' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: mkdir -p .cache && set -o pipefail && node scripts/round.ts "$NAME" "$SEEDS" "$DAYS" | tee .cache/round.txt
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: round, path: '.cache/round*', include-hidden-files: true }

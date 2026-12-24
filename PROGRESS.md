@@ -1,6 +1,6 @@
 # Progress
 
-**Step 5 of 9 finished, step 6 built, its gate is running, step 7 built** (frozen copy of 761e818, locked v11/v12, started 24 December 18:25, ends about 1:00; log `.cache/gate-log.txt`). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since (3 tries).
+**Step 5 of 9 finished. Steps 6 and 7 are built; one joint gate judges them** (first try refused, D153; locked v13/v14, on GitHub: `gh run list --workflow gate.yml`, D178). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -23,17 +23,17 @@
 ## Step 6, built (D147-D152)
 - The tour: `src/app/setup.ts` (logic), `src/ui/screens/Start.tsx` (20 screens), `src/app/week.ts`, `src/core/secret.ts`, `src/app/link.ts`. Tests: `tests/e2e/start.spec.ts` (robot beginner: 6 to 7 minutes), `tests/unit/setup.test.ts`, `tests/sim/start.test.ts`
 
-## Step 7, built, gate not run yet (D154-D172)
+## Step 7, built, waiting for the gate (D154-D178)
 - Two devices: `src/core/exchange.ts`, `src/app/between.ts` (worker), `src/app/sync.ts` (screen side), `src/app/link.ts`. Calls: `src/app/calls.ts`, `src/app/push.ts`. Updates: `src/app/update.ts`, `src/sw.ts`. Self-check: `src/app/care.ts`, `src/ui/care.ts`, `src/ui/screens/Care.tsx`
 - The lock of the page online: `scripts/lab.ts`, `LAB.json`. History of the scores: `SIM_HISTORY.json`. Three days played again on 24 December: 7 faults fixed (D170-D172)
 - The server's own database code runs in the tests (`tests/server/local.ts`, PGlite). The 16 disasters are listed in `tests/unit/disasters.test.ts`. `NERVOUS=1` doubles every tap of the screen tests
 - **The real sync server is full** (5 spaces of 5, made by my own tests, D160). The owner pastes `supabase/cleanup-2026-12-24.sql` once in the project olympus; then `npm run test:real` and the two-device test on the real server
 
 ## Exact next action
-1. When gate 6 ends: read `.cache/gate-log.txt`, copy the scores, `sim-report`, write D153 (gate 6), commit, push
-2. End of step 7: whole test set, `speed`, then gate 7 on a frozen copy with new locked versions (13 and 14), then `PUBLISH = yes` and check the live page
-3. After each step: MORNING.md up to date (local only, with `review/`; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`)
-4. The owner asked on 24 December to go from one step to the next without waiting
+1. Gate 6+7: when the run of `gate.yml` ends, `gh run download <id> -D .cache/gate-scores`, copy `score-locked*.json` to `.cache/`, `RUN="gate 7" OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`, `node scripts/lab.ts write "gate 7" locked,locked-b`, decision, commit, push. Red: fix the cause, raise the locked versions, again
+2. Then `PUBLISH = yes` (only if everything is green) and check the live page
+3. Step 8: `gh workflow run round.yml -f name=round-a` (fresh names), read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
+4. MORNING.md and `review/` stay up to date (local only; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`). The owner asked on 24 December to go on without waiting
 ## Known bugs / risks
 - Run long things under `caffeinate -is` on the charger (`-i` alone is ignored once the Mac has slept)
 - The right subject has its own check on GitHub, "Right subject", after each night (D146). It can be red: the true level is under the floor. Never soften it

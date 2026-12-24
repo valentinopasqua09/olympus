@@ -1,0 +1,52 @@
+# The gate, on a machine that never sleeps (D178). Started by hand, on one commit that nobody edits:
+#   gh workflow run gate.yml
+# The second locked group opens only when the first one is green. The scores are kept as files of the run.
+name: Gate
+on: { workflow_dispatch: }
+permissions: { contents: read }
+concurrency: { group: heavy, cancel-in-progress: false }
+env: { OLYMPUS_GATE: '1', SIM_SEEDS: '5', SIM_DAYS: '365', WORKERS: '4' }
+jobs:
+  light:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit -p . && npx tsc --noEmit -p tsconfig.sw.json
+      - run: npx vitest run tests/unit tests/server
+      - run: WORKERS=3 node scripts/planted.ts
+        if: ${{ !cancelled() }}
+  locked:
+    needs: light
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: { SIM_GROUP: locked }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # A first look at what is quick, then the whole lives with all the rivals.
+      - run: npx vitest run tests/sim/reading.test.ts tests/sim/wall.test.ts tests/sim/life.test.ts tests/sim/judge.test.ts tests/sim/start.test.ts
+      - run: npx vitest run tests/sim/zeus.test.ts
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'gate-${{ github.job }}', path: '.cache/score-*.json', include-hidden-files: true, if-no-files-found: ignore }
+  locked-b:
+    needs: locked
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: { SIM_GROUP: locked-b }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx vitest run tests/sim/reading.test.ts tests/sim/wall.test.ts tests/sim/life.test.ts tests/sim/judge.test.ts tests/sim/start.test.ts
+      - run: npx vitest run tests/sim/zeus.test.ts
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'gate-${{ github.job }}', path: '.cache/score-*.json', include-hidden-files: true, if-no-files-found: ignore }

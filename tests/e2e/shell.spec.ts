@@ -33,3 +33,7 @@ test('once my life is inside, the browser is asked never to clean it', async ({ 
   await page.goto(''); await ready(page); const asked = () => page.evaluate(() => (window as unknown as { asked: number }).asked); expect(await asked()).toBe(0);
   await open(page, 'student', '22:40', '#/tell'); await page.getByLabel('My day').fill('maths from 4 to 5'); await page.getByRole('button', { name: 'Send', exact: true }).click(); await expect(page.locator('.tt .tb')).not.toHaveCount(0); expect(await asked()).toBe(1);
 });
+test('a browser that is too old says so in one clear sentence, and nothing else is broken', async ({ page }) => {
+  await page.addInitScript(() => { const real = CSS.supports.bind(CSS); CSS.supports = ((a: string, b?: string) => !`${a}${b ?? ''}`.includes('light-dark') && (b === undefined ? real(a) : real(a, b))) as typeof CSS.supports; });
+  await page.goto(''); await expect(page.getByRole('heading', { name: 'This device needs an update' })).toBeVisible(); await expect(page.getByText('iOS 17.5')).toBeVisible(); await expect(page.locator('nav')).toHaveCount(0); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+});

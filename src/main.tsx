@@ -17,4 +17,6 @@ try { const look = localStorage.getItem('olympus/look'); if (look === 'light' ||
 addEventListener('error', (e) => note('screen', e.error ?? new Error(e.message), Date.now())); addEventListener('unhandledrejection', (e) => note('promise', e.reason, Date.now()));
 if (import.meta.env.PROD) void updates.start(`${import.meta.env.BASE_URL}sw.js`, import.meta.env.BASE_URL).catch((e: unknown) => note('update', e, Date.now()));
 countOnce(document);
-render(<App />, document.getElementById('app')!);
+// A browser from before May 2024 knows neither my colours nor the compression of the sync: one clear sentence instead of an ugly, half broken screen.
+const able = CSS.supports('color', 'light-dark(#fff, #000)') && 'CompressionStream' in window;
+render(able ? <App /> : <main class="tooold"><h1>This device needs an update</h1><p>Olympus needs iOS 17.5, macOS Sonoma 14.5, or newer. Open Settings, General, Software Update.</p><p>Nothing you wrote here is lost.</p></main>, document.getElementById('app')!);

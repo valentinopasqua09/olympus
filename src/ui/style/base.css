@@ -51,3 +51,6 @@ b, strong { font-weight: 650; } svg { display: block; flex: none; } [hidden] { d
 /* Only on Home, and only whole pictures: everywhere else the sky is still, and a still screen costs nothing. */
 body:has(main.p-home) .twinkle { animation: twinkle 5s ease-in-out infinite; will-change: opacity; } body:has(main.p-home) .twinkle + .twinkle { animation-delay: -2.5s; } .drift { animation: drift 60s ease-in-out infinite alternate; will-change: translate; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+/* Plain colours only: this is what an old browser shows. */
+.tooold { max-width: 26rem; margin: 0 auto; padding: 20vh 24px 0; color: #14183a; font: 17px/1.5 system-ui, sans-serif; } .tooold h1 { font-size: 26px; line-height: 1.2; } .tooold p { margin-top: 12px; }
+html:has(.tooold), html:has(.tooold) body { background: #fff; }
