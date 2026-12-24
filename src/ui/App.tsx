@@ -16,6 +16,7 @@ import { InboxScreen } from './screens/Inbox.tsx';
 import { PlanScreen } from './screens/Plan.tsx';
 import { ReportsScreen } from './screens/Reports.tsx';
 import { SettingsScreen } from './screens/Settings.tsx';
+import { StartScreen } from './screens/Start.tsx';
 import { TellScreen } from './screens/Tell.tsx';
 
 const TABS: [to: string, name: string, icon: IconName, places: string[]][] = [['#/', 'Home', 'home', ['', 'job', 'money', 'hercules', 'life', 'settings']], ['#/plan', 'Plan', 'plan', ['plan']], ['#/tell', 'Tell', 'spark', ['tell']], ['#/reports', 'Reports', 'chart', ['reports']], ['#/inbox', 'Inbox', 'bell', ['inbox']]];
@@ -44,6 +45,7 @@ export function App() {
     const key = (e: KeyboardEvent) => { if (e.metaKey || e.ctrlKey || e.altKey || (e.target as Element).closest('input, textarea, select, dialog')) return; const to = { h: '#/', t: '#/tell', p: '#/plan', r: '#/reports', i: '#/inbox', ',': '#/settings' }[e.key]; if (to) { e.preventDefault(); go(to); } };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, []);
-  const screen = here === 'plan' ? <PlanScreen day={rest[0]} /> : here === 'tell' ? <TellScreen day={rest[0]} /> : here === 'job' ? <JobScreen subject={rest[0]} /> : here === 'money' ? <MoneyScreen business={rest[0]} /> : here === 'hercules' ? <HerculesScreen /> : here === 'life' ? <LifeScreen /> : here === 'reports' ? <ReportsScreen span={rest[0]} at={rest[1]} /> : here === 'inbox' ? <InboxScreen /> : here === 'settings' ? <SettingsScreen page={rest[0]} /> : <HomeScreen />;
-  return <><Sky />{wide && <Side here={here} home={home} />}<main id="main" tabIndex={-1} class={`page p-${here || 'home'}`}>{!online && <p class="offline"><Icon name="nocloud" size={18} />Offline. Everything still works and is saved here.</p>}{screen}</main>{!wide && <Tabs here={here} home={home} />}<Toasts /><LevelUps /></>;
+  /** The tutorial has the whole screen. It opens by itself when nobody has told me who they are yet. */ const scene = here === 'start' || (here === '' && home !== null && !home.ready);
+  const screen = scene ? <StartScreen step={rest[0]} alone={rest[1] === 'one'} /> : here === 'plan' ? <PlanScreen day={rest[0]} /> : here === 'tell' ? <TellScreen day={rest[0]} /> : here === 'job' ? <JobScreen subject={rest[0]} /> : here === 'money' ? <MoneyScreen business={rest[0]} /> : here === 'hercules' ? <HerculesScreen /> : here === 'life' ? <LifeScreen /> : here === 'reports' ? <ReportsScreen span={rest[0]} at={rest[1]} /> : here === 'inbox' ? <InboxScreen /> : here === 'settings' ? <SettingsScreen page={rest[0]} /> : <HomeScreen />;
+  return <><Sky />{wide && !scene && <Side here={here} home={home} />}<main id="main" tabIndex={-1} class={`page p-${here || 'home'}${scene ? ' scene-on' : ''}`}>{!online && <p class="offline"><Icon name="nocloud" size={18} />Offline. Everything still works and is saved here.</p>}{screen}</main>{!wide && !scene && <Tabs here={here} home={home} />}<Toasts /><LevelUps /></>;
 }

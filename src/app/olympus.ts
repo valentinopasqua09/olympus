@@ -18,6 +18,7 @@ import type { Question, ReadBlock, Understood } from '../parser/types.ts';
 import { lessonFrom, understand } from '../parser/understand.ts';
 import { earned, type Player } from './game.ts';
 import { merge } from './replan.ts';
+import { ENDED } from './setup.ts';
 
 export const SEED = 'olympus';
 /** The moment something happens, given by whoever calls. */
@@ -282,7 +283,7 @@ export class Olympus {
     if (started && changes.some((c) => c.kind === 'exam')) this.save(frozen(w, day, SEED), at);
     // The very first day, while I fill the app: each lesson, class or sport makes the first plan better. Nothing was promised yet, so nothing to explain.
     const first = started && given && !w.day(day)?.told && !w.day(day)?.blocks.length && [...w.plans.keys()].every((d) => d >= day) && !w.days.some((d) => d.told && d.day < day);
-    if (first && changes.some((c) => SETUP.has(c.kind))) this.save([change('plan', day, planDay(w, day, SEED, w.minute <= w.me.wake ? {} : { from: w.minute + 5 }).fields as never) as Change], at); else this.adapt(at);
+    if (first && changes.some((c) => SETUP.has(c.kind))) { this.save([change('plan', day, planDay(w, day, SEED, w.minute <= w.me.wake ? {} : { from: w.minute + 5 }).fields as never) as Change], at); this.#tomorrow(at, true); } else this.adapt(at);
     if (w.day(day)?.told) this.#next(day, at);
   }
 
@@ -304,6 +305,18 @@ export class Olympus {
     }
     if (started || out.length) this.adapt(at);
     this.inbox(at); return { won };
+  }
+  /** The tutorial is over: what is left of today, then a real plan for tomorrow. Played again later, it changes no plan I already have. */
+  begin(at: At): Outcome {
+    if (!row(this.state, 'profile', 'me')) this.save([change('profile', 'me', {}) as Change], at);
+    const done = this.open(at), day = this.world(at).today; this.#tomorrow(at, false);
+    if (!row(this.state, 'setting', ENDED)?.value) this.save([change('setting', ENDED, { value: day }) as Change, change('notice', `${day}/welcome`, { at: at.now, title: 'Welcome to Olympus', body: 'I write to you here, even without internet. A red dot means something new. You read it, it goes.', read: false, code: 'welcome' }) as Change], at);
+    return done;
+  }
+  /** Tomorrow's plan before the first evening. As soon as a day is told, only the evening decides. `again`: only if there is one, made again with what I just added. */
+  #tomorrow(at: At, again: boolean): void {
+    const world = this.world(at), next = addDays(world.today, 1); if (world.days.some((d) => d.told) || world.plans.has(next) !== again) return;
+    this.save(this.#changed([change('plan', next, this.planFor(next, at).fields as never) as Change]), at);
   }
   /** Something important changed during the day: a new plan for the hours left, with the reason. */
   adapt(at: At): void {

@@ -27,12 +27,12 @@ export class Core {
     // "Saved" means written on the disk. If it cannot be written, the screen must not pretend.
     try { await this.#disk.append(events); } catch (e) { await this.reload(); throw e; }
     const after = before && points(this.app.world(at)), levels = after ? (Object.keys(after) as Player[]).flatMap((who) => { const from = levelOf(before[who]).level, to = levelOf(after[who]); return to.level > from ? [{ who, from, to: to.level, rank: rankOf(to.level), points: after[who] }] : []; }) : [];
-    this.onSaved(events); const id = ++this.#n; this.#backs.set(id, back); this.#backs.delete(id - 20); return { ...done, levels, undo: a.do === 'undo' || a.do === 'open' || a.do === 'restore' ? 0 : id };
+    this.onSaved(events); const id = ++this.#n; this.#backs.set(id, back); this.#backs.delete(id - 20); return { ...done, levels, undo: a.do === 'undo' || a.do === 'open' || a.do === 'begin' || a.do === 'restore' ? 0 : id };
   }
   #do(a: Action, at: At): Pick<Done, 'won' | 'added' | 'damaged'> {
     const { app } = this, won = {};
     switch (a.do) {
-      case 'open': return app.open(at); case 'tell': app.tell(a.day, a.text, at); return { won }; case 'rewrite': app.rewrite(a.day, a.key, a.text, at); return { won }; case 'answer': app.answer(a.day, a.key, a.value, at); return { won };
+      case 'open': return app.open(at); case 'begin': return app.begin(at); case 'tell': app.tell(a.day, a.text, at, a.closes); return { won }; case 'rewrite': app.rewrite(a.day, a.key, a.text, at); return { won }; case 'answer': app.answer(a.day, a.key, a.value, at); return { won };
       case 'edit': app.editBlock(a.key, a, at); return { won }; case 'remove': app.removeBlock(a.key, at); return { won }; case 'not-me': app.notMe(a.day, a.habit, at); return { won }; case 'add': app.add(a.day, a.block, at, a.more); return { won };
       case 'tick': app.tick(a.day, a.index, a.share, at); return { won }; case 'quick': app.quick(a.day, a.tap, at); return { won }; case 'form': app.form(a.changes, at); return { won }; case 'replan': app.replan(at); return { won };
       case 'close': app.close(a.day, at); return { won }; case 'seal': return app.seal(a.day, at); case 'undo': { const b = this.#backs.get(a.id); this.#backs.delete(a.id); if (b) app.undo(b, at); return { won }; }

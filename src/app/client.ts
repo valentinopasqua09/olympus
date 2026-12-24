@@ -1,4 +1,5 @@
 // The screen's side: asks the worker, waits for "saved", and tells every open screen when something changed.
+import { deviceId } from '../core/device.ts';
 import { keepForever } from '../core/log/store.ts';
 import type { Action, Answer, Ask, Done, News } from './protocol.ts';
 import type { At } from './olympus.ts';
@@ -6,7 +7,6 @@ import type { ArgsOf, ViewName, ViewOf } from './views/index.ts';
 
 export class AppError extends Error { readonly code: 'full' | 'refused' | 'broken'; constructor(message: string, code: AppError['code']) { super(message); this.name = 'AppError'; this.code = code; } }
 const clock = (): At => ({ now: Date.now(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-function deviceId(): string { try { const old = localStorage.getItem('olympus/device'); if (old) return old; const id = crypto.randomUUID(); localStorage.setItem('olympus/device', id); return id; } catch { return 'device'; } }
 
 class Client {
   #kept = false;

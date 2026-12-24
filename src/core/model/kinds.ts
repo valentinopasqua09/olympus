@@ -32,7 +32,7 @@ export const KINDS = {
     birthDate: maybe(day()), heightCm: maybe(number(80, 250)),
     wake: clockMinutes(8 * 60), bed: clockMinutes(23 * 60 + 30), lunch: clockMinutes(12 * 60 + 30), dinner: clockMinutes(19 * 60 + 30),
     weightJob: number(0, 1, 0.4), weightHercules: number(0, 1, 0.25), weightMoney: number(0, 1, 0.2), weightLife: number(0, 1, 0.15),
-    minFunMinutesWeek: integer(0, 5000, 240), tutorialStep: integer(0, 1000, 0),
+    minFunMinutesWeek: integer(0, 5000, 240),
   },
   classBlock: { weekday: integer(1, 7), start: clockMinutes(), end: clockMinutes(), title: text(300, 'Class'), subject: maybe(subject), from: maybe(day()), until: maybe(day()) },
   /** Period without classes: holidays, trip, sick days. */

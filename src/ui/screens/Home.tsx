@@ -6,6 +6,8 @@ import { Lightning, Zeus } from '../art/index.ts';
 import { act, buzz, go, useClimb, useView } from '../hooks.ts';
 import { Button, Card, Empty, hhmm, Icon, Medal, NAME, Ready, Round, Say, Sheet, Tag, type IconName } from '../kit/index.tsx';
 import { Bars } from '../kit/Chart.tsx';
+import { QUIET, REST } from '../../app/setup.ts';
+import { addDay, make, save } from '../forms.ts';
 import { Mountain } from '../Sky.tsx';
 
 const ICON: Partial<Record<string, IconName>> = { study: 'book', anki: 'cards', sport: 'dumbbell', business: 'coin', hobby: 'star', social: 'people', family: 'heart', rest: 'moon', nap: 'moon', meal: 'food', chores: 'home', transport: 'bus', class: 'school', exam: 'school', alcohol: 'glass', scrolling: 'phone', 'video-games': 'pad', masturbation: 'drop' };
@@ -43,6 +45,10 @@ function Word({ d }: { d: HomeView }) {
   const { word } = d, run = () => { if (word.to === 'replan') void act({ do: 'replan' }, 'New plan'); else if (word.to) go(word.to); };
   return <Say><div class="word"><p>{word.text}</p>{word.to && <Button kind="primary" tone="zeus" onClick={run}>{word.button}</Button>}</div></Say>;
 }
+/** What I skipped at the start comes back like a small quest. "Not now" gives me three days of peace. */
+function Side({ s, day }: { s: NonNullable<HomeView['side']>; day: string }) {
+  return <section class={`card t-${s.who}`} aria-label="Side quest"><div class="side-quest"><Medal who={s.who} size={54} {...(s.resume ? { progress: s.resume.done / s.resume.all } : {})} /><div class="grow"><small>{s.resume ? `${s.resume.done} of ${s.resume.all} done` : 'Side quest, one minute'}</small><b>{s.title}</b></div><Button tone={s.who} to={s.resume ? `#/start/${s.id}` : `#/start/${s.id}/one`}>{s.resume ? 'Go on' : 'Do it'}</Button><Round bare icon="close" size={18} label="Not now" onClick={() => void save(make('setting', QUIET, { value: addDay(day, REST - 1) }), 'Later, then')} /></div></section>;
+}
 export function HomeScreen() {
   const v = useView('home'), [open, setOpen] = useState<Quest | null>(null);
   return <Ready of={v}>{(d) => {
@@ -57,6 +63,7 @@ export function HomeScreen() {
       <div class="now stack rise"><Word d={d} />
         {d.next && <section class={`next card t-${d.next.line.tone}`} aria-label="Next action"><button type="button" class="open" onClick={() => setOpen(d.next!.line)}><span class="when"><Icon name={iconOf(d.next.line)} size={18} />{d.next.when}</span><b class="mid">{d.next.line.title}</b>{d.next.line.sub && <span class="sub">{d.next.line.sub}</span>}</button><Tick q={d.next.line} day={d.day} big /></section>}
         {d.after ? <Card title="Tomorrow" end={<Button kind="plain" to={`#/plan/${d.after.day}`}>Open</Button>}><Coming d={d.after} /></Card> : rest.length > 0 && <Card title={!d.told && d.next && rest.every((q) => q.start >= d.next!.line.start) ? 'Then' : 'Today'} end={<span class="small num">{d.done} of {d.asked} done</span>}><ul class="quests">{rest.map((q) => <QuestRow key={q.key} q={q} day={d.day} onOpen={setOpen} />)}{d.bed !== null && <li class="quest bed"><div class="open"><time class="num">{hhmm(d.bed)}</time><span class="dot-icon"><Icon name="moon" /></span><span class="main"><b>Lights out</b>{d.bedWhy && <small>{d.bedWhy}</small>}</span></div></li>}</ul></Card>}
+        {d.side && <Side s={d.side} day={d.day} />}
         {d.week.length > 0 && <Card title="Last 7 days" end={<a class="small" href="#/reports/week">See the week</a>}><Bars values height={124} max={20} tones={['zeus']} show={gradeText} bars={d.week.map((b) => ({ label: b.label, values: [b.grade], strong: b.today, to: () => go(`#/reports/day/${b.day}`) }))} /></Card>}
         {!d.quests.length && d.ready && <Card>{d.night ? <Empty icon="moon" title="Time to sleep" text="Your next plan is ready when you wake up." /> : <Empty icon="sun" title="Free day" text="Nothing is planned." />}</Card>}
       </div>

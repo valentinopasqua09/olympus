@@ -6,6 +6,7 @@ import './ui/style/frame.css';
 import './ui/style/chart.css';
 import './ui/style/day.css';
 import './ui/style/agent.css';
+import './ui/style/start.css';
 import './ui/style/more.css';
 
 try { const look = localStorage.getItem('olympus/look'); if (look === 'light' || look === 'dark') document.documentElement.dataset.look = look; } catch { /* no memory here: follow the device */ }

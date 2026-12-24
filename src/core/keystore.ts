@@ -2,7 +2,10 @@
 import { fromBase64Url, toBase64Url, type Bytes } from './crypto.ts';
 
 export interface Membership {
+  /** Empty: chosen on this device, not created on the server yet. */
   spaceId: string;
+  /** Kept until the space exists on the server. */
+  salt?: string;
   code: string;
   deviceId: string;
   authToken: string;

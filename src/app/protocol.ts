@@ -7,7 +7,7 @@ import type { At } from './olympus.ts';
 
 type Blocky = Partial<FieldsOf<'block'>> & Pick<FieldsOf<'block'>, 'activity' | 'start' | 'end'>;
 export type Action =
-  | { do: 'open' } | { do: 'tell'; day: Day; text: string } | { do: 'rewrite'; day: Day; key: string; text: string } | { do: 'answer'; day: Day; key: string; value: number | string | boolean }
+  | { do: 'open' } | { do: 'tell'; day: Day; text: string; /** False: only a part of the day, whatever the hour. */ closes?: boolean } | { do: 'begin' } | { do: 'rewrite'; day: Day; key: string; text: string } | { do: 'answer'; day: Day; key: string; value: number | string | boolean }
   | { do: 'edit'; key: string; start?: number; end?: number; right?: { activity: Activity; subject: Subject | null; sport: string | null }; title?: string } | { do: 'remove'; key: string } | { do: 'not-me'; day: Day; habit: string }
   | { do: 'add'; day: Day; block: Blocky; more?: Change[] } | { do: 'tick'; day: Day; index: number; share: number } | { do: 'quick'; day: Day; tap: { wake?: number | null; bed?: number | null; mood?: number; drinks?: number | null; food?: number | null; protein?: 'low' | 'ok' | 'high' | null; sick?: boolean; habit?: { key: string; times: number } } }
   | { do: 'form'; changes: Change[] } | { do: 'replan' } | { do: 'close'; day: Day } | { do: 'seal'; day: Day } | { do: 'undo'; id: number } | { do: 'restore'; text: string } | { do: 'read-notices' };

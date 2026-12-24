@@ -4,7 +4,7 @@ import type { InboxView } from '../../app/views/settings.ts';
 import { act, useView } from '../hooks.ts';
 import { Card, Dot, Empty, Medal, Ready, type IconName, type Tone } from '../kit/index.tsx';
 
-const LOOK: Record<string, [icon: IconName, tone: Tone, to: string]> = { morning: ['sun', 'zeus', '#/plan'], task: ['spark', 'zeus', '#/'], bed: ['moon', 'zeus', '#/tell'], calm: ['heart', 'life', '#/tell'], week: ['chart', 'zeus', '#/reports/week'], month: ['chart', 'zeus', '#/reports/month'] };
+const LOOK: Record<string, [icon: IconName, tone: Tone, to: string]> = { morning: ['sun', 'zeus', '#/plan'], task: ['spark', 'zeus', '#/'], bed: ['moon', 'zeus', '#/tell'], calm: ['heart', 'life', '#/tell'], week: ['chart', 'zeus', '#/reports/week'], month: ['chart', 'zeus', '#/reports/month'], welcome: ['spark', 'zeus', '#/'] };
 type Item = InboxView['items'][number];
 function Notice({ n }: { n: Item }) { const [icon, tone, to] = LOOK[n.code] ?? LOOK.task!; return <li class={n.read ? 'notice' : 'notice new'}><a href={to}><Dot icon={icon} tone={tone} /><div class="grow"><p class="line"><b class="grow">{n.title}</b><time class="small num">{n.when}</time></p>{n.body && <p class="sub">{n.body}</p>}</div></a></li>; }
 export function InboxScreen() {

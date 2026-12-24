@@ -13,7 +13,7 @@ export interface DayRecord {
 }
 /** Severity of a bad habit until I choose it myself in the tutorial. */
 export const FIRST_SEVERITY: Record<string, Severity> = { alcohol: 'major', scrolling: 'major', 'video-games': 'major', masturbation: 'minor', 'late-wake': 'minor', 'late-bed': 'minor' };
-const ME: Omit<RowOf<'profile'>, 'key'> = { birthDate: null, heightCm: null, wake: 480, bed: 1410, lunch: 750, dinner: 1170, weightJob: 0.4, weightHercules: 0.25, weightMoney: 0.2, weightLife: 0.15, minFunMinutesWeek: 240, tutorialStep: 0 };
+const ME: Omit<RowOf<'profile'>, 'key'> = { birthDate: null, heightCm: null, wake: 480, bed: 1410, lunch: 750, dinner: 1170, weightJob: 0.4, weightHercules: 0.25, weightMoney: 0.2, weightLife: 0.15, minFunMinutesWeek: 240 };
 export const minutesOf = (b: { start: number; end: number }): number => Math.max(0, b.end - b.start);
 
 const both = (a: Record<string, number>, b: Record<string, number>): Record<string, number> => { const out = { ...a }; for (const [k, n] of Object.entries(b)) if (n > (out[k] ?? 0)) out[k] = n; return out; };
