@@ -23,9 +23,9 @@
 ## Step 6, built (D147-D152)
 - The tour: `src/app/setup.ts` (logic), `src/ui/screens/Start.tsx` (20 screens), `src/app/week.ts`, `src/core/secret.ts`, `src/app/link.ts`. Tests: `tests/e2e/start.spec.ts` (robot beginner: 6 to 7 minutes), `tests/unit/setup.test.ts`, `tests/sim/start.test.ts`
 
-## Step 7, built, waiting for the gate (D154-D178)
+## Step 7, built, waiting for the gate (D154-D183)
 - Two devices: `src/core/exchange.ts`, `src/app/between.ts` (worker), `src/app/sync.ts` (screen side), `src/app/link.ts`. Calls: `src/app/calls.ts`, `src/app/push.ts`. Updates: `src/app/update.ts`, `src/sw.ts`. Self-check: `src/app/care.ts`, `src/ui/care.ts`, `src/ui/screens/Care.tsx`
-- The lock of the page online: `scripts/lab.ts`, `LAB.json`. History of the scores: `SIM_HISTORY.json`. Three days played again on 24 December: 7 faults fixed (D170-D172)
+- The lock of the page online: `scripts/lab.ts`, `LAB.json`. History of the scores: `SIM_HISTORY.json`. Days played by three different people on 24 December: every "no" fixed (D170-D172, D176, D182, D183). Two gates stopped for that before any locked life was played
 - The server's own database code runs in the tests (`tests/server/local.ts`, PGlite). The 16 disasters are listed in `tests/unit/disasters.test.ts`. `NERVOUS=1` doubles every tap of the screen tests
 - **The real sync server is full** (5 spaces of 5, made by my own tests, D160). The owner pastes `supabase/cleanup-2026-12-24.sql` once in the project olympus; then `npm run test:real` and the two-device test on the real server
 

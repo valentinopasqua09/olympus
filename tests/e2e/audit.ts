@@ -22,6 +22,8 @@ export async function audit(page: Page, where: string, { inside = 'body', finger
       const far = (dx: number, dy: number) => { let n = 0; while (n < finger && answers(dx * (n + 1), dy * (n + 1))) n++; return n; }, wide = r.width >= finger - 1 || far(-1, 0) + far(1, 0) + 1 >= finger - 1, tall = r.height >= finger - 1 || far(0, -1) + far(0, 1) + 1 >= finger - 1; if (!wide || !tall) out.push(`too small to touch, ${Math.round(r.width)} x ${Math.round(r.height)}: ${name(e)}`);
     }
     for (const e of root.querySelectorAll('*')) { if (!(e instanceof HTMLElement) || !shown(e) || e.closest('.cut, textarea, input, .tb, .sheet > *') || !e.textContent?.trim()) continue; const s = getComputedStyle(e); if ((s.overflowX === 'hidden' || s.overflowX === 'clip') && e.scrollWidth > e.clientWidth + 2) out.push(`text is cut: ${name(e)}`); }
+    // "−13.5" on two lines reads as "−13" and "5". Each number stays whole; a sentence may still go to the next line between two words.
+    for (const e of root.querySelectorAll('*')) { if (!(e instanceof HTMLElement) || !shown(e)) continue; for (const n of e.childNodes) if (n.nodeType === 3) for (const m of (n.textContent ?? '').matchAll(/[−-]?€?\d[\d.,:/%]*\d%?/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (new Set([...r.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top))).size > 1) out.push(`number broken in two: ${m[0]} in ${name(e)}`); } }
     scrollTo(0, 0); return out;
   }, { inside, finger })) say(f);
 

@@ -1,6 +1,7 @@
 // The app as a thing on the phone: complete without network, closed to every other server, asked to keep its data.
 import { expect, test, type Page } from '@playwright/test';
 import { calm, open, ready, slowness, visit, watch } from './help.ts';
+import { AGAIN, FIRST, type Step } from '../../scripts/ios-steps.ts';
 
 test.use({ timezoneId: 'Europe/Paris', locale: 'en-GB', contextOptions: { reducedMotion: 'reduce' } });
 const cacheOf = (page: Page) => page.evaluate(async () => { const names = await caches.keys(); return { names, count: names.length ? (await (await caches.open(names.find((n) => n.startsWith('olympus-app-'))!)).keys()).length : 0 }; });
@@ -19,6 +20,12 @@ test('installs completely, then reopens with the network off, with my life insid
     await page.reload(); await ready(page); await calm(page); await expect(page.locator('.reveal .g b')).toHaveText(grade);
   }
   expect(faults).toEqual([]);
+});
+// The real iPhone runs once a gate. Its steps run here every time, so they always match the app.
+test('the steps of the real iPhone test work, one after the other', async ({ page }) => {
+  test.setTimeout(150_000); await open(page, 'nobody', '10:00');
+  const run = async (l: Step[]) => { for (const x of l) await expect.poll(() => page.evaluate(`(() => { ${x.js} })()`), { message: x.what, timeout: x.seconds * 1000, intervals: [100, 250, 400] }).toBe(true); };
+  await run(FIRST); const home = page.url().split('#')[0]!; await page.goto('about:blank'); await page.goto(home); await run(AGAIN);
 });
 test('the security policy blocks every other server', async ({ page }) => {
   await page.goto(''); expect(await page.evaluate(() => fetch('https://example.com/').then(() => false, () => true))).toBe(true);
