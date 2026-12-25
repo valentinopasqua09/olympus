@@ -361,6 +361,12 @@ describe('nothing starts before I got up (found in round f)', () => {
   const place = (x: string, more: Partial<ReadingContext>) => understand([{ text: x, writtenAt: 1400 }], { ...EMPTY_CONTEXT, ...more }).blocks.map((b) => [b.activity, b.start, b.end]);
   it('the hour I tapped counts for what I told without an hour', () => { expect(place('maths 1h', {})[0]![1]).toBeLessThan(600); for (const x of ['reading, then maths 1h', 'friends 1h, then maths 1h', 'maths 1h']) for (const up of [600, 660]) expect([x, place(x, { up }).every((b) => (b[1] as number) >= up)]).toEqual([x, true]); });
   it('a class I came late to starts after I got up', () => { const classes = [{ start: 480, end: 715, subject: null }]; expect(place('levé à 9h30, et après en cours', { classes })).toEqual([['class', 590, 715]]); expect(place('en cours', { classes })).toEqual([['class', 480, 715]]); });
+  it('an exam I give no hour for, and lunch, wait until I am up (found in round h)', () => {
+    const exams = [{ subject: 'chemistry', start: 480 }] as never;
+    expect(place('Levé à 9h15. Ds de chimie pendant deux heures et demie.', { exams })).toEqual([['exam', 575, 725]]); expect(place('ds de chimie pendant deux heures et demie', { exams })).toEqual([['exam', 480, 630]]);
+    const lunch = place('reveille a 13h, dejeuner, ensuite un peu de musique', {}); expect(lunch[0]!.slice(0, 2)).toEqual(['meal', 780]); expect(lunch[1]![1] as number).toBeGreaterThanOrEqual(lunch[0]![2] as number);
+    expect(place('up at 8, lunch', {})[0]!.slice(0, 2)).toEqual(['meal', 750]);
+  });
   it('an hour I wrote myself is never moved', () => { expect(place('cours 7h50', { up: 480 })[0]![1]).toBe(470); });
   it('six hours of class is a length, not six in the morning', () => { for (const x of ['had class 6h', "j'avais cours à peu près six heures", 'cours 6h, repas']) { const b = place(x, {})[0]!; expect([x, (b[2] as number) - (b[1] as number)]).toEqual([x, 360]); } expect(place('cours 6h-8h', {})[0]!.slice(1)).toEqual([360, 480]); });
 });

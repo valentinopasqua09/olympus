@@ -52,6 +52,11 @@ describe('one tap, one true line', () => {
     const b = lines('up at 8, class 9 to 5, physics 1h30, then maths 1h, gym 8 to 9pm', [1020, 1140]); expect([clash(b), long(b, 'physics'), long(b, 'maths')]).toEqual([false, [90], [60]]);
     // The usual length of physics pushes the maths, which keeps its hour.
     const d = lines('up at 8, class 9 to 5, physics, then maths 1h, gym 8 to 9pm', [1020, 1140]); expect([clash(d), long(d, 'physics')[0]! > 60, long(d, 'maths')]).toEqual([false, true, [60]]);
+    // "Lectures for six hours", then an hour of CS inside them: the class stays in the morning (round h put it at 16:30).
+    const e = lines('got up at 8am, lectures for six hours, worked on computer science 11:00-11:30, did some math until half past four, physics homework at 22:35', [1020, 1140]).find((x) => x.activity === 'class')!; expect([e.start < 600, e.end - e.start]).toEqual([true, 360]);
+    // I correct the maths: 1 h 45. What I told after it makes way for that too.
+    const f = app(); f.tell(TODAY, 'up at 8, class 9 to 5, maths at 5pm, then physics 45 min, gym 8 to 9pm', at(1400)); f.editBlock(f.world(at(1401)).day(TODAY)!.blocks.find((x) => x.subject === 'maths')!.key, { start: 1020, end: 1125 }, at(1402));
+    const after = [...f.world(at(1403)).day(TODAY)!.blocks]; expect([after.find((x) => x.subject === 'maths')!.end, clash(after), long(after, 'physics')]).toEqual([1125, false, [45]]);
     // Hours I wrote myself are mine, even when they say two things at once.
     const c = lines('maths 5pm to 7pm, physics 6pm to 7pm', [1020, 1140]); expect(c.map((x) => [x.start, x.end])).toEqual([[1020, 1140], [1080, 1140]]);
   });

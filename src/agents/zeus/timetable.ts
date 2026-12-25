@@ -27,9 +27,9 @@ export function settle(u: Understood, planned: readonly { activity: string; subj
   });
   return { ...u, blocks };
 }
-/** Two things at once, and one of them has no hour of its own (its usual length pushed it, or the day was full): it slides to the nearest free place, with its length, still between the hours I gave before and after it in my story. A length I did not say stops where the next hour I gave begins. No place: it stays. */
+/** Two things at once, and one of them has no hour of its own (its usual length pushed it, or the day was full): it slides to the nearest free place, two hours away at most, with its length, still between the hours I gave before and after it in my story. A length I did not say stops where the next hour I gave begins. No place near: it stays. */
 export function untangle(u: Understood, until: (text: number) => number, up: number): Understood {
-  type Line = Understood['blocks'][number]; const blocks = [...u.blocks], loose = (b: Line) => b.said.start === null && b.said.end === null, order = blocks.map((_, i) => i).sort((i, j) => { const a = blocks[i]!.spans[0], b = blocks[j]!.spans[0]; return a && b ? a.text - b.text || a.from - b.from : i - j; });
+  type Line = Understood['blocks'][number]; const blocks = [...u.blocks], loose = (b: Line) => b.said.start === null && b.said.end === null && /* My timetable knows the hours of a class: things happen inside it, it never moves. */ b.activity !== 'class' && b.activity !== 'exam', near = (s: number, b: Line) => Math.abs(s - b.start) <= 120, order = blocks.map((_, i) => i).sort((i, j) => { const a = blocks[i]!.spans[0], b = blocks[j]!.spans[0]; return a && b ? a.text - b.text || a.from - b.from : i - j; });
   // Lines without an hour that come later in the story make way: they are placed after this one.
   const set = new Set(order.filter((i) => !loose(blocks[i]!))), others = (i: number) => blocks.filter((_, k) => k !== i && set.has(k)), over = (s: number, e: number, i: number) => others(i).some((x) => Math.min(x.end, e) - Math.max(x.start, s) > 0);
   blocks.forEach((b, i) => { if (b.said.start === null || b.said.end !== null || b.said.minutes !== null || b.activity === 'class' || b.activity === 'exam') return; const next = blocks.filter((x, k) => k !== i && x.said.start !== null && x.start >= b.start + 10).map((x) => x.start).sort((x, y) => x - y)[0]; if (next !== undefined && next < b.end) blocks[i] = { ...b, end: next }; });
@@ -37,11 +37,11 @@ export function untangle(u: Understood, until: (text: number) => number, up: num
     const b = blocks[i]!, long = b.end - b.start; if (!loose(b)) return; set.add(i); if (!b.spans[0] || !others(i).some((x) => Math.min(x.end, b.end) - Math.max(x.start, b.start) > 5)) return;
     const hour = (l: number[]) => l.map((k) => blocks[k]!).find((x) => !loose(x)), before = hour(order.slice(0, n).reverse()), after = hour(order.slice(n + 1));
     const lo = before && before.start <= b.start ? Math.max(up, before.start) : up, hi = Math.min(until(b.spans[0].text), after && after.end >= b.end ? after.end : Infinity);
-    const place = others(i).flatMap((x) => [x.end, x.start - long]).filter((s) => s >= lo && s + long <= hi && !over(s, s + long, i)).sort((x, y) => Math.abs(x - b.start) - Math.abs(y - b.start) || x - y)[0];
+    const place = others(i).flatMap((x) => [x.end, x.start - long]).filter((s) => near(s, b) && s >= lo && s + long <= hi && !over(s, s + long, i)).sort((x, y) => Math.abs(x - b.start) - Math.abs(y - b.start) || x - y)[0];
     if (place !== undefined) { blocks[i] = { ...b, start: place, end: place + long }; return; }
     // No hole is long enough: the length was only my guess, so it takes the largest hole.
     if (b.said.minutes !== null) { for (const k of order.slice(0, n)) { const x = blocks[k]!; if (loose(x) && x.said.minutes === null && x.end > b.start && x.start <= b.start - 10) blocks[k] = { ...x, end: b.start }; } return; }
-    const from = [lo, ...others(i).map((x) => x.end)].filter((s) => s >= lo && s < hi && !over(s, s + 10, i)).map((s) => ({ s, e: Math.min(hi, s + long, ...others(i).flatMap((x) => (x.start >= s ? [x.start] : []))) })).filter((x) => x.e - x.s >= 10).sort((x, y) => y.e - y.s - (x.e - x.s) || x.s - y.s)[0];
+    const from = [lo, ...others(i).map((x) => x.end)].filter((s) => near(s, b) && s >= lo && s < hi && !over(s, s + 10, i)).map((s) => ({ s, e: Math.min(hi, s + long, ...others(i).flatMap((x) => (x.start >= s ? [x.start] : []))) })).filter((x) => x.e - x.s >= 10).sort((x, y) => y.e - y.s - (x.e - x.s) || x.s - y.s)[0];
     if (from) blocks[i] = { ...b, start: from.s, end: from.e };
   });
   return { ...u, blocks };

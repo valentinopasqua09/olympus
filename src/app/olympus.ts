@@ -125,7 +125,7 @@ export class Olympus {
   /** What Zeus understood, with what I corrected and tapped. */
   reading(day: Day, at: At): Reading {
     const raw = this.raw(day, at), world = this.world(at, day), edits = new Map(rows(this.state, 'dayEdit').filter((e) => e.day === day).map((e) => [e.anchor, e])), fixed = row(this.state, 'dayFix', day);
-    let u = untangle(settle(raw.u, world.plans.get(day)?.blocks ?? [], usualLength(world)), (n) => Math.round((raw.texts[n]!.order - dayStart(day, at.tz)) / 60_000) + 240, fixed?.wake ?? raw.u.wake ?? world.me.wake);
+    let u = settle(raw.u, world.plans.get(day)?.blocks ?? [], usualLength(world));
     raw.anchors.forEach((a, i) => {
       const e = edits.get(a); if (!e) return;
       if (e.relabel && e.activity) u = fix(u, i, { activity: e.activity, subject: e.subject, sport: e.sport });
@@ -142,7 +142,8 @@ export class Olympus {
     const questions = u.questions.filter((q) => !settled(q)).flatMap((q): Question[] => (!('block' in q) || q.block === null ? [q] : place.has(q.block) ? [{ ...q, block: place.get(q.block)! } as Question] : []));
     u = { ...u, slips, questions, blocks: keep(u.blocks), wake: fixed?.wake ?? u.wake, bed: fixed?.bed ?? u.bed, mood: fixed?.mood ?? u.mood, drinks: fixed?.drinks ?? u.drinks, sick: fixed?.sick ?? u.sick };
     if (fixed?.drinks === 0) delete u.slips.alcohol; else if (fixed?.drinks) u.slips.alcohol = Math.max(1, u.slips.alcohol ?? 0);
-    return { u, anchors: keep(raw.anchors), texts: raw.texts };
+    // Last, once my answers and corrections are in: an answer can make a line longer too.
+    return { u: untangle(u, (n) => Math.round((raw.texts[n]!.order - dayStart(day, at.tz)) / 60_000) + 240, u.wake ?? world.me.wake), anchors: keep(raw.anchors), texts: raw.texts };
   }
   /** Days I wrote on two devices: read again as one. Nothing is written when nothing changes, so two devices never answer each other for ever. */
   mend(days: readonly Day[], at: At): void {

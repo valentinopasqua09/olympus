@@ -118,7 +118,7 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
     const after = (from: number) => { for (let k = i + 1; k < drafts.length; k++) if (best[k] && needs[k]!.from && drafts[k]!.activity !== 'wake' && drafts[k]!.activity !== 'bed') return best[k]![0] > from ? best[k]![0] : Math.max(from + 30, Math.min(d.writtenAt, night)); return Math.max(from + 30, Math.min(d.writtenAt, night)); };
     if (said.start !== null) { start = said.start; end = said.end ?? (d.known && start < d.known.end ? d.known.end : start + usual); if (said.end === null) { const stop = busy.filter(([a]) => a > start).map(([a]) => a).sort((x, y) => x - y)[0]; if (stop !== undefined && stop < end && stop - start >= 10) end = stop; if (d.writtenAt - start >= 10) end = Math.min(end, Math.ceil(d.writtenAt / 5) * 5); sure *= 0.75; } }
     // "Chem class this morning": my timetable knows the hours.
-    else if (d.known && (!n.time || (n.time.part !== undefined && !n.time.until && !n.time.before && !n.time.after && Math.min(d.known.end, window(n.time.part)[1]) - Math.max(d.known.start, window(n.time.part)[0]) >= 45))) { /* Up at 9:30, class from 8: I came late. */ start = wake !== null && wake > d.known.start && wake <= d.known.end - 60 ? Math.min(d.known.end - 30, wake + 20) : d.known.start; end = said.end ?? (said.minutes !== null ? start + said.minutes : d.known.end); sure *= 0.8; }
+    else if (d.known && (!n.time || (n.time.part !== undefined && !n.time.until && !n.time.before && !n.time.after && Math.min(d.known.end, window(n.time.part)[1]) - Math.max(d.known.start, window(n.time.part)[0]) >= 45))) { /* Up at 9:30, class or exam from 8: I came late. */ start = wake !== null && wake > d.known.start ? wake + 20 : d.known.start; end = said.end ?? (said.minutes !== null ? start + said.minutes : Math.max(d.known.end, start + (d.activity === 'exam' ? d.known.end - d.known.start : 30))); sure *= 0.8; }
     else if (said.end !== null) { end = said.end; const from = before < end - 10 ? before : end - usual; /* "class till 5": the whole day at school */ start = d.activity === 'class' ? Math.max(from, Math.min(Math.max(480, morning + 30), end - 60)) : Math.max(from, end - 2.5 * usual); sure *= 0.6; }
     else {
       const x = n.time, want = n.minutes ?? usual;
@@ -145,6 +145,8 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
         [start, end] = n.minutes !== undefined && hi - lo < want ? [lo, lo + want] : hole(lo, hi, want, n.minutes !== undefined);
       }
     }
+    // Nothing without an hour of its own begins before I got up: lunch at 12:30 is at 13:00 when I got up at 13:00.
+    if (said.start === null && said.end === null && wake !== null && start < wake && start >= 240) { end += wake - start; start = wake; }
     start = Math.max(240, Math.round(start / 5) * 5); end = Math.max(start + 5, Math.round(end / 5) * 5);
     if (said.start !== null) start = said.start; if (said.end !== null) end = said.end;
     out.push({ start, end, said, sure });
