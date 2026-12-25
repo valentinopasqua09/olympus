@@ -1,7 +1,7 @@
 // Two devices and one server, in the real app: linked, offline, both writing, the server away for a week, wrong words.
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { calm, lastDay, open, visit, watch, type Life } from './help.ts';
+import { calm, lastDay, message, open, type Life, visit, watch } from './help.ts';
 import { FakeServer } from './server.ts';
 
 const WORDS = 'river table seven clouds happy piano', button = (p: Page, name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' });
@@ -12,7 +12,7 @@ async function device(browser: Browser, options: Given, server: FakeServer, life
 }
 const lock = async (page: Page): Promise<string> => { await visit(page, '#/start/safe/one'); await page.getByLabel('Secret words').fill(WORDS); await page.getByLabel('Once more').fill(WORDS); await button(page, 'Lock my days').click(); const code = page.locator('.code b'); await expect(code).toBeVisible({ timeout: 20_000 }); return code.innerText(); };
 const state = async (page: Page, text: string | RegExp) => { await visit(page, '#/settings/devices'); await expect(page.locator('main')).toContainText(text, { timeout: 20_000 }); };
-const exchange = async (page: Page) => { await visit(page, '#/settings/devices'); await button(page, 'Exchange now').click(); await expect(page.locator('.toast')).toContainText(/Everything is exchanged|Still not/, { timeout: 20_000 }); };
+const exchange = async (page: Page) => { await visit(page, '#/settings/devices'); await button(page, 'Exchange now').click(); await message(page, /Everything is exchanged|Still not/); };
 /** Every entry of this device, as its own copy gives it. */
 const life = async (page: Page): Promise<string[]> => { await visit(page, '#/settings/copy'); const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Save a copy').click()]); return (JSON.parse(readFileSync(await file.path(), 'utf8')) as { events: { id: string }[] }).events.map((e) => e.id).sort(); };
 const tell = async (page: Page, text: string) => { await visit(page, '#/tell'); await page.getByLabel('My day').fill(text); await button(page, 'Send').click(); await expect(page.locator('.tt .tb').first()).toBeVisible(); };
@@ -40,7 +40,7 @@ const join = async (page: Page, code: string, words: string) => { await page.get
 test('a slow server: once my days are here I can write at once, and nothing takes me away from it', async ({ browser, contextOptions }, info) => {
   test.slow(); const server = new FakeServer(), a = await device(browser, { ...contextOptions, ...info.project.use }, server, 'student'), code = await lock(a.page); await state(a.page, 'Everything is exchanged');
   const { page, faults } = await device(browser, { ...contextOptions, ...info.project.use }, server, 'nobody'); await button(page, 'I already use Olympus').click(); server.wait = 1500; await join(page, code, WORDS);
-  await expect(page.locator('.hero')).toBeVisible({ timeout: 60_000 }); await visit(page, '#/tell'); await page.getByLabel('My day').fill('gym from 15:10'); await expect(page.locator('.toast')).toContainText('Your devices are linked', { timeout: 60_000 }); await page.waitForTimeout(500);
+  await expect(page.locator('.hero')).toBeVisible({ timeout: 60_000 }); await visit(page, '#/tell'); await page.getByLabel('My day').fill('gym from 15:10'); await message(page, 'Your devices are linked', 60_000); await page.waitForTimeout(500);
   expect(new URL(page.url()).hash).toBe('#/tell'); await expect(page.getByLabel('My day')).toHaveValue('gym from 15:10'); expect(faults).toEqual([]);
 });
 test('a wrong code, wrong words, no server: a clear message each time, and nothing changes here', async ({ browser, contextOptions }, info) => {

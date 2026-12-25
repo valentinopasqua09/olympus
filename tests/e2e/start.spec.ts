@@ -1,7 +1,7 @@
 // Gate 6: a beginner who only reads the screen finishes the tour alone, and leaves with a good first plan.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { calm, nervousTime, open, visit, watch } from './help.ts';
+import { calm, message, nervousTime, open, visit, watch } from './help.ts';
 import { file } from './lives.ts';
 import { FakeServer } from './server.ts';
 
@@ -64,7 +64,7 @@ test('someone who skips everything still gets a plan, and the rest comes back on
   await expect(go(page)).toHaveText('Start my first day'); await go(page).click(); await expect(page.locator('.next')).toBeVisible(); await expect(page.locator('.side-quest')).toHaveCount(0);
   // The day after, one small quest. Done, it leaves.
   await page.clock.setFixedTime(new Date('2026-11-13T10:00:00+01:00')); await page.reload(); await calm(page); const side = page.locator('.side-quest'); await expect(side).toContainText('Give Job your exam dates'); await side.getByRole('link', { name: 'Do it' }).click();
-  await page.getByLabel('Maths exam').fill('2026-11-20'); await go(page).click(); await expect(page.locator('.toast')).toContainText('The plan follows'); await expect(side).toHaveCount(0); await visit(page, '#/job'); await expect(main(page)).toContainText('Maths exam');
+  await page.getByLabel('Maths exam').fill('2026-11-20'); await go(page).click(); await message(page, 'The plan follows'); await expect(side).toHaveCount(0); await visit(page, '#/job'); await expect(main(page)).toContainText('Maths exam');
 });
 test('mistakes are caught kindly, and nothing impossible goes through', async ({ page }) => {
   await open(page, 'nobody', '18:10'); await onwards(page, () => go(page).click()); const bad = page.locator('.note.bad, .hint.bad');
@@ -85,7 +85,7 @@ test('played again from the settings: my answers are still there, and "Later" er
   await visit(page, '#/start/sports'); await expect(main(page).locator('.chip[aria-pressed=true]').first()).toBeVisible(); await visit(page, '#/start/classes'); await expect(page.locator('.wgrid button[aria-pressed=true]').first()).toBeVisible(); await button(page, 'Stop for now').click(); await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });
 test('I already use Olympus: my copy brings everything back', async ({ page }) => {
-  await open(page, 'nobody', '18:10'); await button(main(page), 'I already use Olympus').click(); await page.locator('dialog.sheet[open] input[type=file]').setInputFiles({ name: 'olympus.json', mimeType: 'application/json', buffer: readFileSync(file('student')) }); await expect(page.locator('.toast')).toContainText('Welcome back', { timeout: 20_000 }); await calm(page); await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await open(page, 'nobody', '18:10'); await button(main(page), 'I already use Olympus').click(); await page.locator('dialog.sheet[open] input[type=file]').setInputFiles({ name: 'olympus.json', mimeType: 'application/json', buffer: readFileSync(file('student')) }); await message(page, 'Welcome back'); await calm(page); await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });
 test('look around first: the app opens, and the tour waits', async ({ page }) => {
   await open(page, 'nobody', '14:00'); await button(main(page), 'Look around first').click(); await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible(); await expect(page.locator('.side-quest')).toContainText('Finish the tour with Zeus'); await visit(page, '#/plan'); await visit(page, '#/tell');

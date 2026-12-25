@@ -17,7 +17,7 @@ import { LogState } from '../../src/core/log/state.ts';
 import type { Change } from '../../src/core/model/read.ts';
 import { rows } from '../../src/core/model/read.ts';
 import type { Question } from '../../src/parser/types.ts';
-import { calm, ready, visit, watch } from './help.ts';
+import { calm, message, ready, visit, watch } from './help.ts';
 
 const TZ = 'Europe/Paris', DAYS = Number(process.env.REAL_DAYS ?? 5), START = '2026-09-07', BORN = '2007-04-02', NAMES = { maths: 'Maths', physics: 'Physics', chemistry: 'Chemistry', cs: 'CS' } as const, HABITS: Record<string, string> = { scrolling: 'Scrolling', 'video-games': 'Video games', masturbation: 'Masturbation' }, MOODS = ['Awful', 'Low', 'Okay', 'Good', 'Great'];
 const time = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -47,7 +47,7 @@ class Hands {
   async keys(...list: string[]): Promise<void> { await this.page.evaluate((l) => { (window as unknown as { keys: string[] }).keys = l; }, list); }
   async start(list: readonly Change[], today: string): Promise<void> {
     const { page } = this, f = fieldsOf, of = (kind: string) => list.filter((c) => c.kind === kind), me = f(of('profile')[0]!);
-    /* The tour itself has its own robot (start.spec.ts). Here every form is typed on its own screen. */ await button(main(page), 'Look around first').click(); await expect(page.locator('.next')).toBeVisible(); await visit(page, '#/settings/me'); await page.getByLabel('Birth date').fill(BORN); await page.getByLabel(/Height/).fill(String(me.heightCm)); await page.getByLabel('I get up at').fill(time(me.wake)); await page.getByLabel('Lights out at').fill(time(me.bed)); await button(main(page), 'Save').click(); await expect(page.locator('.toast').filter({ hasText: 'Saved' })).toBeVisible();
+    /* The tour itself has its own robot (start.spec.ts). Here every form is typed on its own screen. */ await button(main(page), 'Look around first').click(); await expect(page.locator('.next')).toBeVisible(); await visit(page, '#/settings/me'); await page.getByLabel('Birth date').fill(BORN); await page.getByLabel(/Height/).fill(String(me.heightCm)); await page.getByLabel('I get up at').fill(time(me.wake)); await page.getByLabel('Lights out at').fill(time(me.bed)); await button(main(page), 'Save').click(); await message(page, 'Saved');
     await visit(page, '#/settings/subjects');
     for (const c of of('subject')) { const name = NAMES[f(c).subject as 'maths'], box = page.getByRole('group', { name: `${name} target`, exact: true }), shown = async () => Number((await box.getByRole('status').innerText()).split('/')[0]); for (let i = 0; i < 40; i++) { const v = await shown(), want = Number(f(c).target); if (v === want) break; await box.getByRole('button', { name: v < want ? /More/ : /Less/ }).click(); await expect(box.getByRole('status')).not.toHaveText(`${v}/20`); } }
     await visit(page, '#/settings/sports'); for (const c of of('mySport')) { const name = SPORT_LIST.find(([id]) => id === f(c).sport)![1], b = button(main(page), name); if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true'); }

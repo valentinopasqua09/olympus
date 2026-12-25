@@ -10,9 +10,11 @@ export function lastDay(life: Life): string { if (life === 'nobody') return '202
 /** What the drawing below takes on the owner's Mac, in milliseconds. */
 const DRAWN = { chromium: 28, webkit: 50, firefox: 50 };
 const PACE = 380, last = new WeakMap<Page, number>(); let paced = false;
+const listening = new WeakSet<Page>();
 function human(page: Page): void {
+  if (!listening.has(page)) { listening.add(page); void page.addInitScript(remember); }
   if (paced) return; paced = true; const proto = Object.getPrototypeOf(page.locator('body')) as Record<'click' | 'check', (this: Locator, options?: object) => Promise<void>>;
-  for (const act of ['click', 'check'] as const) { const real = proto[act]; proto[act] = async function (options) { const p = this.page(), wait = (last.get(p) ?? 0) + PACE - Date.now(); if (wait > 0) await new Promise((ok) => setTimeout(ok, wait)); try { if (act === 'click' && process.env.NERVOUS) await (this.dblclick as typeof real).call(this, { ...options, delay: 20 }); else await real.call(this, options); } finally { last.set(p, Date.now()); } }; }
+  for (const act of ['click', 'check'] as const) { const real = proto[act]; proto[act] = async function (options) { const p = this.page(), wait = (last.get(p) ?? 0) + PACE - Date.now(); if (wait > 0) await new Promise((ok) => setTimeout(ok, wait)); await p.evaluate(() => { const h = (window as unknown as { heard?: { said: string[]; from: number } }).heard; if (h) h.from = h.said.length; }).catch(() => undefined); try { if (act === 'click' && process.env.NERVOUS) await (this.dblclick as typeof real).call(this, { ...options, delay: 20 }); else await real.call(this, options); } finally { last.set(p, Date.now()); } }; }
 }
 export const watch = (page: Page): string[] => { human(page); const faults: string[] = []; page.on('pageerror', (e) => faults.push(`error: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') faults.push(`console: ${m.text()}`); }); return faults; };
 export async function calm(page: Page, wait = 0): Promise<void> { const b = page.locator('.levelup[open] .btn'); if (wait) await b.waitFor({ timeout: wait }).catch(() => undefined); for (let i = 0; i < 3 && (await b.count()); i++) { await b.click(); await page.waitForTimeout(120); } }
@@ -25,15 +27,17 @@ export async function open(page: Page, life: Life = 'student', at = '16:40', has
   await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { if (matchMedia('(pointer: coarse)').matches) document.documentElement.style.fontSize = '17px'; }); });
   await page.clock.install({ time: new Date(`${day}T${at}:00+01:00`) });
   if (life !== 'nobody') {
-    await page.goto('#/settings/copy'); const heard = message(page, 'things are back'); await page.locator('input[type=file]').setInputFiles(file(life)); expect(await heard).toContain('things are back'); await calm(page);
+    await page.goto('#/settings/copy'); await page.evaluate(remember) /* the page was already open: it starts to remember now */; await page.locator('input[type=file]').setInputFiles(file(life)); await message(page, 'things are back'); await calm(page);
   }
   await page.goto(hash); await ready(page); await calm(page); return day;
 }
-/** A message stays 3.5 seconds, and on a busy machine the robot itself can freeze for 4.6 (measured on 25 December: a timer of one second rang that late). So the page keeps watch for it: ask before the message comes, and it must really be drawn. */
-export const message = (page: Page, text: string): Promise<string> => page.evaluate((text) => new Promise<string>((done) => {
-  const look = (): boolean => { const t = [...document.querySelectorAll('.toasts .toast')].find((e) => e.textContent!.includes(text) && e.checkVisibility() && e.getBoundingClientRect().height > 0); if (t) done(t.textContent!); return Boolean(t); };
-  if (look()) return; const o = new MutationObserver(() => { if (look()) { o.disconnect(); clearTimeout(late); } }), late = setTimeout(() => { o.disconnect(); done(`no message with "${text}"`); }, 20_000); o.observe(document.body, { childList: true, subtree: true });
-}), text);
+/** A message stays 3.5 seconds, and on a busy machine the robot itself can freeze for 4.6 (measured on 25 December: a timer of one second rang that late). So the page remembers every message that was really drawn, and the robot asks for one that came since its last tap, or is still there. */
+interface Memory { said: string[]; from: number }
+const remember = (): void => { const w = window as unknown as { heard?: Memory }, seen = new WeakSet<Element>(); if (w.heard) return; const heard: Memory = w.heard = { said: [], from: 0 }; const look = (): void => { for (const e of document.querySelectorAll('.toasts .toast')) if (!seen.has(e) && e.checkVisibility() && e.getBoundingClientRect().height > 0) { seen.add(e); heard.said.push(e.textContent!); } }; new MutationObserver(look).observe(document, { childList: true, subtree: true }); };
+export async function message(page: Page, text: string | RegExp, wait = 20_000): Promise<void> {
+  const ok = (l: readonly string[]) => l.some((x) => (typeof text === 'string' ? x.includes(text) : text.test(x))); let last: string[] = [];
+  await expect.poll(async () => ok(last = await page.evaluate(() => { const { said, from } = (window as unknown as { heard: Memory }).heard; return [...said.slice(from), ...[...document.querySelectorAll('.toasts .toast')].filter((e) => e.checkVisibility()).map((e) => e.textContent!)]; })), { timeout: wait, message: `a message with ${String(text)}` }).toBe(true).catch((e: Error) => { throw new Error(`${e.message}\nMessages drawn since the last tap: ${JSON.stringify(last)}`); });
+}
 /** The new screen has replaced the old one. On a slow machine the old one stays a moment, and a test must not judge it by mistake. */
 export async function visit(page: Page, hash: string): Promise<void> {
   // On 25 December GitHub's machine waited here for seven minutes, and nobody could say why. Now it says which of the two is stuck: the page, or only the change of address.

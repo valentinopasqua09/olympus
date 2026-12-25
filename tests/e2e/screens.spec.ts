@@ -1,15 +1,15 @@
 // Each screen passes its own test: what a tired student must see and do, with real taps in the real app.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { calm, open, slowness, visit, watch } from './help.ts';
+import { calm, message, open, slowness, visit, watch } from './help.ts';
 
 test.use({ timezoneId: 'Europe/Paris', locale: 'en-GB', contextOptions: { reducedMotion: 'reduce' } });
 const faults = new WeakMap<Page, string[]>();
-test.beforeEach(({ page }) => { faults.set(page, watch(page)); page.setDefaultTimeout(6000); });
+test.beforeEach(({ page }) => { faults.set(page, watch(page)); page.setDefaultTimeout(process.env.CI ? 15_000 : 6000); });
 test.afterEach(({ page }) => { expect(faults.get(page)).toEqual([]); });
 /** On the screen without scrolling. The bar at the bottom of the phone hides what is behind it. */
 async function inSight(page: Page, what: Locator): Promise<void> { await expect(what).toBeVisible(); const b = (await what.boundingBox())!, bar = (await page.locator('.tabs').count()) ? await page.locator('.tabs').boundingBox() : null, size = page.viewportSize()!; expect(b.y).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual((bar?.y ?? size.height) + 1); }
-const said = (page: Page, text: string | RegExp) => expect(page.locator('.toast').filter({ hasText: text }).last()).toBeVisible();
+const said = (page: Page, text: string | RegExp) => message(page, text, process.env.CI ? 20_000 : 5000);
 const mood = (page: Page, name: string) => page.getByRole('radio', { name }).first(), main = (page: Page) => page.locator('main'), sheet = (page: Page) => page.locator('dialog.sheet[open]');
 const button = (from: Page | Locator, name: string | RegExp) => from.getByRole('button', { name, exact: typeof name === 'string' });
 

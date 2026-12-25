@@ -372,6 +372,8 @@ const BUGS: Bug[] = [
   ['lunch before I got up', 'src/parser/place.ts', "if (said.start === null && said.end === null && wake !== null && start < wake && start >= 240)", "if (said.start === null && said.end === null && wake !== null && start < wake && start >= 2400)", 'tests/unit/chatter.test.ts'],
   ['a class slides to the evening', 'src/agents/zeus/timetable.ts', "b.activity !== 'class' && b.activity !== 'exam', near = (s: number, b: Line) => Math.abs(s - b.start) <= 120", "b.activity !== 'exam', near = (s: number, b: Line) => Math.abs(s - b.start) <= 1200", 'tests/unit/tenth.test.ts'],
   ['a longer line covers the next one', 'src/app/olympus.ts', "u: untangle(u, (n) =>", "u: ((x: typeof u, _u: unknown, _w: number) => x)(u, (n: number) =>", 'tests/unit/tenth.test.ts'],
+  ['ticked first, up later: the task stays in my sleep', 'src/app/olympus.ts', "placed(day, x) && x.start < u.wake!", "placed(day, x) && x.start < 0", 'tests/unit/tenth.test.ts'],
+  ['a line I moved myself is moved back', 'src/app/olympus.ts', "&& b.confidence < 1)", "&& b.confidence < 2)", 'tests/unit/tenth.test.ts'],
   ['"alcohol: 0" is a drink', 'src/parser/list.ts', "if (NIL.test(w(v)) && ends", "if (NIL.test('x') && ends", 'tests/unit/list.test.ts'],
   ['"sleep: 7h" is going to bed at seven', 'src/parser/list.ts', "/^(sleep|sommeil|dodo)$/.test(w(i)) && long", "/^(sleep|sommeil|dodo)$/.test('x') && long", 'tests/unit/list.test.ts'],
   ['a cross is a thing done', 'src/parser/text.ts', "/[✗✘❌✖]/u.test(c)", "/[]/u.test(c)", 'tests/unit/list.test.ts'],

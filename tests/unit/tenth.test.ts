@@ -44,6 +44,18 @@ describe('one tap, one true line', () => {
       const run = a.world(at(1320)).day(TODAY)!.blocks.find((b) => b.sport === 'running')!; expect([run.start, run.end]).toEqual([1120, 1165]);
     }
   });
+  it('a full day: a ticked task goes on top of something, never into my sleep', () => { expect(free({ start: 435, end: 525 }, [{ start: 480, end: 1380 }], 480, 1380)).toEqual({ start: 480, end: 570 }); });
+  it('ticked first, and only then I say when I got up: the task leaves my sleep (found in round j)', () => {
+    const early = [line('Physics: Interference', 'study', 435, 525, { subject: 'physics', agent: 'job' })], of = (a: Olympus, m: number) => a.world(at(m)).day(TODAY)!.blocks.find((x) => x.subject === 'physics')!;
+    const yes = (a: Olympus) => { a.tell(TODAY, 'maths 5pm to 6pm', at(1400)); const q = a.questions(TODAY, at(1401)).find((x) => x.q.ask === 'done' && x.q.title.startsWith('Physics'))!; a.answer(TODAY, q.key, 1, at(1402)); };
+    // The hour comes from a tap, then from a text.
+    const tap = app(); plan(tap, early); yes(tap); expect(of(tap, 1403).start).toBe(435); tap.quick(TODAY, { wake: 480 }, at(1404)); expect([of(tap, 1405).start, of(tap, 1405).end]).toEqual([480, 570]);
+    const text = app(); plan(text, early); yes(text); text.tell(TODAY, 'I got up at 8', at(1404)); expect([of(text, 1405).start, of(text, 1405).end]).toEqual([480, 570]);
+    // Ticked on the plan itself, at 8:50: it ended then, and began when I got up.
+    const now = app(); plan(now, early); now.tick(TODAY, 0, 1, at(530)); now.quick(TODAY, { wake: 480 }, at(540)); expect([of(now, 541).start, of(now, 541).end]).toEqual([480, 525]);
+    // The line I moved myself stays where I put it.
+    const mine = app(); plan(mine, early); yes(mine); mine.editBlock(of(mine, 1403).key, { start: 420, end: 500 }, at(1404)); mine.quick(TODAY, { wake: 480 }, at(1405)); expect(of(mine, 1406).start).toBe(420);
+  });
   it('two things are never drawn at the same time when one of them has no hour of its own', () => {
     const lines = (text: string, usual: [number, number]) => { const a = app(); plan(a, [line('Physics', 'study', usual[0], usual[1], { subject: 'physics', agent: 'job' })]); a.tell(TODAY, text, at(1400)); return [...a.world(at(1401)).day(TODAY)!.blocks].sort((x, y) => x.start - y.start); };
     const clash = (l: readonly { start: number; end: number }[]) => l.some((x, i) => l.slice(i + 1).some((y) => Math.min(x.end, y.end) - Math.max(x.start, y.start) > 0)), long = (l: readonly { subject: string | null; start: number; end: number }[], who: string) => l.filter((b) => b.subject === who).map((b) => b.end - b.start);

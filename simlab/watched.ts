@@ -46,7 +46,7 @@ export class Watched extends Olympus {
   /** Lines without an hour of mine, before the hour I got up. An hour I wrote or corrected myself is mine. */
   woke(m: Message, world: World): { early?: string[] } {
     const d = world.day(m.day), { u, anchors } = this.app.reading(m.day, { now: m.now, tz: m.tz }); if (d?.wake == null) return {}; const up = d.wake;
-    return { early: d.blocks.filter((b) => { const line = u.blocks[anchors.indexOf(b.anchor)]; return b.start < up && (/\/a\d+$/.test(b.key) || (line !== undefined && line.said.start === null && line.said.end === null)); }).map((b) => `${b.title} ${b.start} < ${up}`) };
+    return { early: d.blocks.filter((b) => { const line = u.blocks[anchors.indexOf(b.anchor)]; return b.start < up && (/\/a\d+$/.test(b.key) || (/\/t\d+$/.test(b.key) && b.guessed) || (line !== undefined && line.said.start === null && line.said.end === null)); }).map((b) => `${b.title} ${b.start} < ${up}`) };
   }
   override receive(m: Message): void {
     super.receive(m);

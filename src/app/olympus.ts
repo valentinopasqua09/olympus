@@ -44,6 +44,8 @@ const FUN = new Set<string>(['hobby', 'social', 'family']);
 /** What I add the first day, that changes what a good plan is. */
 const SETUP: ReadonlySet<string> = new Set(['profile', 'subject', 'concept', 'exam', 'studyTask', 'mySport', 'classBlock', 'fixedEvent', 'period', 'business', 'dream', 'habit']);
 const thing = (b: { activity: string; subject: string | null; sport?: string | null }): string => `${b.activity}/${b.subject ?? b.sport ?? ''}`;
+/** A task I ticked, where the app put it: not a line I told, nor one I moved. */
+const placed = (day: Day, b: { key: string; guessed: boolean; confidence: number }): boolean => (/^a\d+$/.test(b.key.slice(day.length + 1)) && b.confidence < 1) || (/^t\d+$/.test(b.key.slice(day.length + 1)) && b.guessed);
 const isTold = (day: Day, key: string): boolean => /^\d+$/.test(key.slice(day.length + 1));
 
 /** The day as Zeus read it, with my corrections. `anchors[i]` says where block i was said. */
@@ -54,7 +56,7 @@ export function free(b: { start: number; end: number }, told: readonly { start: 
   const long = b.end - b.start, clash = (s: number) => told.some((x) => Math.min(x.end, s + long) - Math.max(x.start, s) > 0), last = Math.max(b.end, until, ...told.map((x) => x.end));
   if (b.start >= up && !clash(b.start)) return { start: b.start, end: b.end };
   const places = [up, ...told.flatMap((x) => [x.end, x.start - long])].filter((s) => s >= up && s + long <= last && !clash(s)).sort((x, y) => Math.abs(x - b.start) - Math.abs(y - b.start) || x - y);
-  return places.length ? { start: places[0]!, end: places[0]! + long } : { start: b.start, end: b.end };
+  const start = places[0] ?? /* no room at all: on top of something, but not in my sleep */ Math.max(b.start, up); return { start, end: start + long };
 }
 
 
@@ -176,6 +178,11 @@ export class Olympus {
       out.push(c);
     }
     this.save(this.#changed(out), at);
+    // Ticked before I said when I got up: now that I know the hour, the task leaves my sleep. A line I moved myself stays.
+    for (const b of u.wake === null ? [] : mine.filter((x) => placed(day, x) && x.start < u.wake!)) {
+      const world = this.world(at, day), rest = (world.day(day)?.blocks ?? []).filter((x) => x.key !== b.key), short = b.guessed && b.end - u.wake! >= 10;
+      this.save(this.#changed([change('block', b.key, short ? { start: u.wake! } : free(b, rest, u.wake!, Math.min(world.minute, u.bed ?? world.me.bed))) as Change]), at);
+    }
   }
   /** Only what is really new is written: reading a day ten times must not fill the log. */
   #changed(list: readonly Change[]): Change[] {
@@ -269,7 +276,7 @@ export class Olympus {
       const out: Change[] = [this.#edit(b.day, b.anchor, { ...hours, ...(to.right ? { relabel: true, activity: to.right.activity, subject: to.right.subject, sport: to.right.sport } : {}) })];
       if (to.right) out.push(...this.#lesson(u.blocks[i]!, to.right));
       this.save(out, at);
-    } else this.save([change('block', key, { ...hours, ...(to.title === undefined ? {} : { title: to.title }), ...(to.right ?? {}), guessed: false }) as Change], at);
+    } else this.save([change('block', key, { ...hours, ...(to.title === undefined ? {} : { title: to.title }), ...(to.right ?? {}), guessed: false, confidence: 1 }) as Change], at);
     this.#again(b.day, at);
   }
   removeBlock(key: string, at: At): void {
@@ -297,7 +304,7 @@ export class Olympus {
     if (Object.keys(fixed).length) out.push(this.#fix(day, fixed));
     this.save(out, at);
     // The worst mood can change how my words are understood, and the hour I got up where they are placed.
-    if ((tap.mood !== undefined || tap.wake !== undefined) && rows(this.state, 'dayText').some((t) => t.day === day)) this.reread(day, at);
+    if ((tap.mood !== undefined || tap.wake !== undefined) && (rows(this.state, 'dayText').some((t) => t.day === day) || rows(this.state, 'block').some((b) => b.day === day && placed(day, b)))) this.reread(day, at);
     if (this.#told(day)) this.#again(day, at); else if (day === this.world(at).today) this.adapt(at);
   }
   /** "Find five clients: done? Yes": a small step I finish is finished, and does not come back tomorrow. Taking the answer back opens it again. */
