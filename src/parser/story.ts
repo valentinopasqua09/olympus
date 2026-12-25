@@ -114,6 +114,17 @@ export function story(t: Token[]): void {
     }
     // "Website de 13h à 13h30, mon projet coding homework 1h": a project for school, not my business again.
     if (/^(mon|my)$/.test(w(i)) && /^(projet|project)$/.test(w(i + 1))) { const k = /^(de|d|in|en)$/.test(w(i + 2)) ? i + 3 : i + 2; if (match(DICTIONARY, t.map((p) => p.w), k)?.sense.k === 'subject') { t.splice(i, 1); continue; } }
+    // "My teacher was funny and lectures for 6h": the lectures are mine.
+    if (/^(teachers?|profs?|professor|lecturer)$/.test(w(i)) && /^(was|is|were|etait|est)$/.test(w(i + 1))) {
+      let k = i + 2; while (/^(so|very|really|too|super|tres|trop|vraiment|pretty|quite|hyper)$/.test(w(k))) k++;
+      const and = /^(and|et)$/.test(w(k + 1)) ? k + 2 : k + 1;
+      if (/^(funny|drole|nice|cool|sympa|boring|chiant|annoying|strict|kind|gentil|gentille|angry|enerve|enervee|weird|bizarre|great|amazing|genial|geniale)$/.test(w(k)) && t[and]?.kind === 'word' && !/^(he|she|they|il|elle|ils|elles|who|qui|because|car|but|mais|with|avec|gave|said|told|let|made|talked|spoke|a|nous|m|today|aujourd|about|when|quand|in|en|at|to|as|that|cause|bc|parce|during|pendant|dans)$/.test(w(and))) { if (and === k + 2) t[k + 1] = say(k + 1, ','); else t.splice(k + 1, 0, say(k, ',')); i = k + 1; continue; }
+    }
+    // "Mum made pasta and a run 1:30-2:30": she cooked, I ran.
+    if (/^(made|cooked|fait|prepare|cuisine)$/.test(w(i)) && /^(mum|mom|dad|mother|father|mere|pere|maman|papa|sister|soeur|grandma|mamie)$/.test(w(i - 1) === 'a' ? w(i - 2) : w(i - 1))) {
+      let k = i + 1; while (/^(some|des|du|de|la|a|the|une|un|les)$/.test(w(k))) k++; const n = /^(a|an|the|une|un|le|la)$/.test(w(k + 2)) ? k + 3 : k + 2, s = match(DICTIONARY, t.map((p) => p.w), n)?.sense;
+      if (t[k]?.kind === 'word' && /^(and|et)$/.test(w(k + 1)) && s && (s.k === 'subject' || (s.k === 'act' && ['sport', 'study', 'business'].includes(s.a)))) { t[k + 1] = say(k + 1, ','); i = k + 1; continue; }
+    }
     // "Avec une pause midi": lunch.
     if (w(i) === 'pause' && /^(midi|du|de|le)$/.test(w(i + 1)) && (w(i + 1) === 'midi' || w(i + 2) === 'midi')) { put(i, w(i + 1) === 'midi' ? 2 : 3, 'pause', 'dejeuner'); i++; continue; }
     // "Film en famille": one evening, not two.

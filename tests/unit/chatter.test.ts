@@ -232,4 +232,12 @@ describe('what the improvement rounds found', () => {
     expect(at('website building from 1pm to 1:30pm, mon projet coding homework tried to understand cs like 4pm for 1 hour').at(-1)).toEqual(['study', 'cs', 960, 1020]);
     expect(at('website from 1 to 2, my store at 4pm for 1 hour cs homework 30 min')).toEqual([['business', null, 780, 840], ['business', null, 960, 1020], ['study', 'cs', 1020, 1050]]);
   });
+  it('round a: the teacher was funny, and the lectures are mine', () => {
+    expect(at('my teacher was funny and lectures for 6h')).toEqual([['class', null, 510, 870]]); expect(at('le prof était drôle guitare 1h').map((x) => x[0])).toEqual(['hobby']);
+    expect(at('mum made pasta and a run 1:30pm-2:30pm')).toEqual([['sport', null, 810, 870]]); expect(at('le prof était drôle et il a fait du vélo 1h')).toEqual([]); expect(at('mum made pasta and dad did maths 1h')).toEqual([]);
+  });
+  it('round a: the homework had its hour, then I did my cards', () => {
+    expect(at('cs homework about 6 for 1 hour did my anki like 8:30').map((x) => x.slice(0, 3))).toEqual([['study', 'cs', 1080], ['anki', null, 1230]]); expect(at('studied chem for 45 min did my anki 118 cards').map((x) => x[0])).toEqual(['study', 'anki']);
+  });
+  it('homework that was only given', () => { for (const x of ['the teacher gave us homework', 'my teacher gave us maths homework for monday', 'le prof nous a donné un dm de maths', 'we got homework in maths', 'on a eu des devoirs en physique']) expect([x, at(x)]).toEqual([x, []]); expect(at('I had maths homework, 1h').length).toBe(1); });
 });
