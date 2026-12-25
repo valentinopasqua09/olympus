@@ -53,6 +53,8 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   if (act && !(act.a === 'business' && subject && !business) && !(act.a === 'scrolling' && has('post') && (business || part || nearBusiness || context.businesses.length === 1))) {
     if (act.a === 'sport' && has('watch')) return make('hobby', 'watching');
     if (act.a === 'sport' || (muscles.length || lifts.length) && act.sport === 'gym') return sportOf(act);
+    // "Révisé les maths avec ma soeur", "maths with my dad": studying, with somebody.
+    if (act.a === 'family' && (subject || other) && !has('exam', 'class')) return study();
     if (act.learned) return make(act.a, act.title, { subject: act.subject ?? null, sport: act.sport ?? null, ...(SLIP_ACTS.has(act.a) ? { slip: act.a } : {}) });
     if (act.a === 'business' || (business && act.a !== 'study')) return businessOf();
     if (has('cards') && act.a === 'hobby') return make('hobby', act.title);
@@ -252,7 +254,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
 
       // --- facts that are not activities ---
       const grade = g.facts.find((f) => f.f === 'grade'), money = g.facts.filter((f) => f.f === 'money');
-      if (grade && real(g) && g.tags.has('exam') && g.times.some((t) => t.from)) { const known = g.senses.find((x) => x.k === 'subject'); if (known?.k === 'subject') items.push({ ...start, activity: 'exam', title: known.s, subject: known.s }); }
+      if (grade && real(g) && g.tags.has('exam') && g.times.some((t) => t.from || t.minutes !== undefined)) { const known = g.senses.find((x) => x.k === 'subject'); if (known?.k === 'subject') items.push({ ...start, activity: 'exam', title: known.s, subject: known.s }); }
       // "Physics test went badly, I think 8/20": a feeling, not a grade.
       if (grade && real(g) && / (think|guess|maybe|probably|hope|hoping|expect|expecting|pense|crois|espere|dirais|surement|probablement|peut etre) /.test(` ${reading.tokens.slice(Math.max(0, g.i - 4), g.j).map((x) => x.w).join(' ')} `)) { const s = g.senses.find((x) => x.k === 'subject'); if (g.tags.has('exam')) items.push({ ...start, activity: 'exam', title: s?.k === 'subject' ? s.s : 'exam', subject: s?.k === 'subject' ? s.s : null }); goods.push({ text: n, from: g.from, to: g.to }); return; }
       // "A physics oral (I got 11)": the grade of that oral.

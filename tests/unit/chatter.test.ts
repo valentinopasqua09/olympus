@@ -300,3 +300,26 @@ describe('two things side by side, each its own hours', () => {
     for (const x of ['i should call grandma and do maths', 'faut que je rappelle mamie et que je fasse les courses', 'demain je dois rappeler mamie et maths à 8h', 'i should call grandma tomorrow']) expect([x, at(x)]).toEqual([x, []]);
   });
 });
+describe('three days of new messages, written like a tired student', () => {
+  const at = (x: string) => read(x).blocks.map((b) => [b.activity, b.subject ?? null, b.start, b.end]), what = (x: string) => read(x).blocks.map((b) => [b.activity, b.subject ?? null, b.end - b.start]);
+  it('the gym has sets, not series; an exam has a length', () => {
+    expect(what('fait 1h30 de muscu, dos et biceps, 8 séries. PR au tirage 60kg')).toEqual([['sport', null, 90]]); expect(what('regardé une série 2h')).toEqual([['hobby', null, 120]]);
+    expect(at("exam de maths à 8h, 4h d'épreuve")).toEqual([['exam', 'maths', 480, 720]]); expect(what('exam de maths 2h, 14/20')).toEqual([['exam', 'maths', 120]]); expect(what('got my maths exam back 14/20')).toEqual([]);
+  });
+  it('a test to come is not today, the work for it is', () => {
+    expect(what('exam tomorrow in physics so I went over all my cards 1h').map((b) => b[0])).toEqual(['anki']); expect(read('exam tomorrow in physics').tomorrow[0]).toMatchObject({ activity: 'exam', subject: 'physics' });
+    expect(what('revised for my maths test on Thursday for 1h')).toEqual([['study', 'maths', 60]]); expect(at('partiel de stats demain 14h, donc grosse journée: 9h-12h stats, 13h-16h stats')).toEqual([['study', 'maths', 540, 720], ['study', 'maths', 780, 960]]);
+  });
+  it('studying with somebody is studying', () => { for (const x of ['révisé les maths avec ma soeur 40 min', 'revised vectors with my sister 40 min', 'maths avec mon père 40 min']) expect([x, what(x)]).toEqual([x, [['study', 'maths', 40]]]); expect(what('dîner avec ma soeur 40 min').map((b) => b[0])).toEqual(['family']); });
+  it('halves, pomodoros, totals, from the start to the end', () => {
+    expect(what('homework after for 2h, half maths half physics')).toEqual([['study', 'maths', 60], ['study', 'physics', 60]]); expect(what("2 poms de maths, 3 poms de physique")).toEqual([['study', 'maths', 50], ['study', 'physics', 75]]);
+    expect(what('3h de taf efficace: 2h maths 1h physique')).toEqual([['study', 'maths', 120], ['study', 'physics', 60]]); expect(at('commencé à bosser à 20h, fini à 22h45, maths et physique').map((b) => [b[1], b[2], b[3]])).toEqual([['maths', 1200, 1285], ['physics', 1285, 1365]]);
+    expect(what('did a mock exam for physics 2h, then corrected it for 45 min')).toEqual([['exam', 'physics', 120], ['study', 'physics', 45]]);
+  });
+  it('a doctor, a job, a stolen bike, a mark in percent', () => {
+    expect(at('psychologue à 17h').map((b) => b[0])).toEqual(['chores']); expect(at('boulot au café 15h-19h')).toEqual([['chores', null, 900, 1140]]); expect(at('Boulot chez McDo de 18h à 23h')).toEqual([['chores', null, 1080, 1380]]);
+    expect(at("on m'a volé mon vélo")).toEqual([]); const q = read('got a 92% on my chem quiz!'); expect([q.blocks, q.grades]).toEqual([[], [{ subject: 'chemistry', value: 18.4 }]]);
+    expect(what('checked my shop stats 20 min').some((b) => b[1] === 'maths')).toBe(false); expect(what('j\'ai marché 30 min')).toEqual([['sport', null, 30]]);
+  });
+  it('"before that" came first', () => { expect(what('boulot de 18h à 23h, avant ça 1h de chimie').map((b) => b[0])).toEqual(['study', 'chores']); });
+});
