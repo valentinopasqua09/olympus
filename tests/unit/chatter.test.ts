@@ -251,3 +251,15 @@ describe('what the improvement rounds found', () => {
   it('cards twice, an hour each', () => { expect(at('did my anki like 11pm 30 cards did my anki between 11:05 and 23:25 97 cards').length).toBe(2); expect(at('anki 20 min 60 cards').length).toBe(1); expect(at('did 60 cards on anki for 20 min').length).toBe(1); });
   it('typing mistakes in common words', () => { expect(read('woke up ta 7').wake).toBe(420); expect(read('wokeup at 7').wake).toBe(420); expect(at('had calss 8am-11:55')).toEqual([['class', null, 480, 715]]); expect(at('gmy 1h').map((b) => b[0])).toEqual(['sport']); });
 });
+describe('eight more whole evenings', () => {
+  const at = (x: string) => read(x).blocks.map((b) => [b.activity, b.subject ?? null, b.end - b.start]);
+  it('a length corrected after the place or the friend', () => {
+    expect(at('2h of physics in the library with Ana, no wait 1h30. then gym')[0]).toEqual(['study', 'physics', 90]); expect(at('maths 1h, gym with Ana, no wait 1h30')).toEqual([['study', 'maths', 60], ['sport', null, 90]]); expect(at('maths 2h then gym, no wait 1h of maths')[0]).toEqual(['study', 'maths', 120]);
+  });
+  it('the last word of the day is the bed of this evening', () => {
+    for (const x of ['up at 7. maths 1h. bed at midnight', 'up at 7. maths 1h. dodo minuit', 'levé 7h. maths 1h. couché à minuit']) expect([x, read(x).bed, read(x).lastBed]).toEqual([x, 1440, null]);
+    for (const x of ['bed at midnight, up at 7, maths 1h', 'went to bed at midnight', 'up at 7, maths 1h, went to bed at midnight']) expect([x, read(x).bed, read(x).lastBed]).toEqual([x, null, 1440]);
+    expect(read('maths 1h, asleep 22:45').bed).toBe(1365);
+  });
+  it('the library is a place', () => { expect(at('biblio, 1h30 de physique')).toEqual([['study', 'physics', 90]]); expect(at('biblio 14h-16h')).toEqual([['study', null, 120]]); expect(read('woke 9ish')).toMatchObject({ wake: 540, unknown: [] }); });
+});

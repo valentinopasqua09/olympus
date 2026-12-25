@@ -216,6 +216,7 @@ function moodOf(g: Group, reading: Reading): number | null {
 
 export function understand(texts: readonly DayText[], context: ReadingContext): Understood {
   let spending: { text: number; j: number } | null = null, came = { text: -1, j: 0, type: 'cost' as 'revenue' | 'cost' | 'investment' };
+  let tonight: number | null = null;
   const out: Understood = { away: null, blocks: [], wake: null, bed: null, lastBed: null, sleepMinutes: null, mood: null, drinks: null, sick: false, pains: [], healed: [], weightKg: null, grades: [], money: [], slips: {}, notDone: [], tomorrow: [], questions: [], unknown: [], distress: false };
   let items: Item[] = [];
   const doubts: { habit: string; quote: string }[] = [];
@@ -310,6 +311,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
           const upAt = thenWoke && has('asleep') ? after!.times.find((t) => t.from)?.from : undefined, dozed = upAt && g.times.find((t) => t.from)!.from!.find(([x]) => x >= 660 && x < 1260 && upAt.some(([y]) => y - x > 0 && y - x <= 180));
           if (dozed && !g.words.some((x) => /soir|night|bed/.test(x))) { items.push({ ...start, activity: 'nap', title: 'nap', times: [{ ...g.times.find((t) => t.from)!, from: [dozed], to: [upAt.find(([y]) => y - dozed[0] > 0 && y - dozed[0] <= 180)!] }] }); after!.dropped = true; return; }
           const m = said0!, hour = m.find(([x]) => x >= 1200)?.[0] ?? m[0]![0];
+          // "Up at 7. Maths 1h. Bed at midnight", written at 23:20: the last word of a day is this evening's bed.
+          const late = hour < 480 ? hour + 1440 : hour, ends = g.day === 'today' && !thenWoke && !because && !reading.groups.slice(k + 1).some((x) => !x.dropped && !x.unknown) && late > writtenAt + 15 && late <= writtenAt + 150 && reading.groups.slice(0, k).filter((x) => !x.dropped && !x.unknown && x.day === 'today').length >= 2 && !/(^| )(went|slept|fell|suis|dormi|etais|was)( |$)/.test(reading.tokens.slice(Math.max(0, g.i - 3), g.j).map((t) => t.w).join(' '));
+          if (ends) { tonight = late; return; }
           if (g.day === 'yesterday' || thenWoke || because || Math.min(...m.map(([x]) => (x < 480 ? x + 1440 : x))) > writtenAt + 15) { if (g.day !== 'tomorrow' && !g.future && !g.intent) { out.lastBed = hour < 480 ? hour + 1440 : hour; if (party && (thenWoke || g.day === 'yesterday')) party.dropped = true; /* the party was last night */ } return; }
         }
         if (real(g) && has('asleep') && !g.times.length && (/^(on|sur|in|dans|en|devant)$/.test(reading.tokens[g.j]?.w ?? '') || reading.groups.slice(k + 1).some((x) => !x.unknown && x.senses.some((s) => s.k === 'act' || s.k === 'subject')))) items.push({ ...start, activity: 'nap', title: 'nap', sure: 0.6 });
@@ -592,7 +596,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
     items.splice(from + 1, more.length); k = from;
   }
   const { placed, wake, bed } = place(items.map((x) => (['social', 'family'].includes(x.activity) && !x.times.some((t) => t.from || t.to || t.part) ? { ...x, title: mealIn(texts[x.text]!.text, x.group) ?? x.title } : x.title === 'watching' ? { ...x, usual: x.usual ?? screenTime(texts[x.text]!.text.slice(x.group.from, x.group.to).toLowerCase()) } : x)), context);
-  out.wake = wake; out.bed = bed; out.drinks = drinks || null;
+  out.wake = wake; out.bed = bed ?? tonight; out.drinks = drinks || null;
   for (let i = items.length - 1; i >= 0; i--) {
     const x = items[i]!, rest = shares.get(x), p = placed[i]!; if (!rest) continue;
     const all = [x, ...rest], cut = (k: number) => (k === all.length ? p.end : p.start + Math.round(((p.end - p.start) * k) / all.length / 5) * 5), parts = all.map((_, k) => ({ ...p, start: cut(k), end: cut(k + 1), sure: p.sure * 0.8, said: { start: k === 0 ? p.said.start : null, end: k === all.length - 1 ? p.said.end : null, minutes: p.said.minutes === null ? null : cut(k + 1) - cut(k), vague: true } }));

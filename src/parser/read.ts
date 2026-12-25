@@ -776,6 +776,11 @@ function fixTimes(t: readonly Token[], w: readonly string[], times: Time[], atom
     const fix = isTag(a.sense, 'fix', 'softfix'), not = isTag(a.sense, 'neg') && /^(not|pas)$/.test(w[a.i]!);
     if (!fix && !not) continue;
     const before = times.find((x) => x.j <= a.i && x.j >= a.i - 1), after = times.find((x) => x.i >= a.j && x.i <= a.j + 3 && Array.from({ length: x.i - a.j }, (_, k) => w[a.j + k]!).every((x2) => /^(it|was|c|etait|est|in|fact|en|fait|plutot|rather|more|like|at|a|i|mean|no|non|,)$/.test(x2)));
+    // "2h of physics in the library, no wait 1h30": the only length of this sentence, with nothing else told in between.
+    if (!before && isTag(a.sense, 'fix') && after?.minutes !== undefined && !after.from) {
+      const far = times.findLast((x) => x.j <= a.i); if (far && far.minutes !== undefined && !far.from && a.i - far.j <= 9 && !t.slice(far.j, a.i).some((x) => /^[.;!?]$/.test(x.w)) && !/^[a-z]/.test(w[after.j] ?? '') && atoms.filter((x) => x.i >= far.j && x.j <= a.i && x.sense && (x.sense.k === 'act' || x.sense.k === 'subject' || x.sense.k === 'business')).every((x) => x.i - far.j <= 2 && !w.slice(far.j, x.i).some((y) => /^(,|and|et|then|puis)$/.test(y)))) { far.minutes = after.minutes; times.splice(times.indexOf(after), 1); }
+      continue;
+    }
     if (!before) continue;
     if (not) { if (after && a.j === after.i) times.splice(times.indexOf(after), 1); continue; }
     const bare = after ? null : bareAt(t, a.j + (/^(it|c)$/.test(w[a.j] ?? '') ? 2 : 0));

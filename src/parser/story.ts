@@ -127,6 +127,14 @@ export function story(t: Token[]): void {
     }
     // "Woke up ta 7": two letters swapped, before an hour.
     if (w(i) === 'ta' && /^(up|bed|asleep|gym|class|maths|math|physics|chem|cs|lunch|dinner|run|home|work)$/.test(w(i - 1)) && clock(i + 1)) { t[i] = say(i, 'at'); continue; }
+    // "Asleep 22:45".
+    if (w(i) === 'asleep' && (i === 0 || SIGN.test(w(i - 1)) || /^(then|puis|and)$/.test(w(i - 1))) && clock(i + 1) && (w(i + 2) === ':' || w(i + 2) === 'h' || num(i + 1) >= 8 || num(i + 1) <= 3)) { t.splice(i + 1, 0, say(i, 'at')); i++; continue; }
+    // "Biblio, 1h30 de physique", "entre les deux : biblio": a place.
+    if (/^(biblio|bibli|bu|library|bibliotheque)$/.test(w(i)) && (i === 0 || SIGN.test(w(i - 1))) && SIGN.test(w(i + 1)) && w(i + 1) !== '' && i + 2 < t.length) { t.splice(i, 2); i--; continue; }
+    // "Emails for the shop": work, nobody writes emails to buy bread.
+    if (/^(emails?|mails?|orders|posts?|ads?|website|logo|invoices?)$/.test(w(i)) && w(i + 1) === 'for' && w(i + 2) === 'the' && /^(shop|store)$/.test(w(i + 3))) { t[i + 2] = say(i + 2, 'my'); }
+    // "Woke 9ish".
+    if (w(i) === 'ish' && t[i - 1]?.kind === 'number') { t.splice(i, 1); i--; continue; }
     // "Avec une pause midi": lunch.
     if (w(i) === 'pause' && /^(midi|du|de|le)$/.test(w(i + 1)) && (w(i + 1) === 'midi' || w(i + 2) === 'midi')) { put(i, w(i + 1) === 'midi' ? 2 : 3, 'pause', 'dejeuner'); i++; continue; }
     // "Film en famille": one evening, not two.
