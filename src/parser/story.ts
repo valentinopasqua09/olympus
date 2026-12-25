@@ -125,6 +125,8 @@ export function story(t: Token[]): void {
       let k = i + 1; while (/^(some|des|du|de|la|a|the|une|un|les)$/.test(w(k))) k++; const n = /^(a|an|the|une|un|le|la)$/.test(w(k + 2)) ? k + 3 : k + 2, s = match(DICTIONARY, t.map((p) => p.w), n)?.sense;
       if (t[k]?.kind === 'word' && /^(and|et)$/.test(w(k + 1)) && s && (s.k === 'subject' || (s.k === 'act' && ['sport', 'study', 'business'].includes(s.a)))) { t[k + 1] = say(k + 1, ','); i = k + 1; continue; }
     }
+    // "Woke up ta 7": two letters swapped, before an hour.
+    if (w(i) === 'ta' && /^(up|bed|asleep|gym|class|maths|math|physics|chem|cs|lunch|dinner|run|home|work)$/.test(w(i - 1)) && clock(i + 1)) { t[i] = say(i, 'at'); continue; }
     // "Avec une pause midi": lunch.
     if (w(i) === 'pause' && /^(midi|du|de|le)$/.test(w(i + 1)) && (w(i + 1) === 'midi' || w(i + 2) === 'midi')) { put(i, w(i + 1) === 'midi' ? 2 : 3, 'pause', 'dejeuner'); i++; continue; }
     // "Film en famille": one evening, not two.

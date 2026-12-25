@@ -19,7 +19,7 @@ const GLUE_SPLIT: Record<string, string[]> = table({
   // text messages
   dont: ['don', 't'], wont: ['won', 't'], jsuis: ['je', 'suis'], chui: ['je', 'suis'], chuis: ['je', 'suis'], jme: ['je', 'me'], jfais: ['je', 'fais'], jdois: ['je', 'dois'], jvais: ['je', 'vais'], jpeux: ['je', 'peux'], jveux: ['je', 'veux'], ct: ['c', 'etait'], cetais: ['c', 'etait'], yavait: ['il', 'y', 'avait'], yest: ['j', 'y', 'suis'], ajd: ['aujourd', 'hui'], auj: ['aujourd', 'hui'], aujourd: ['aujourd'],
   bcp: ['beaucoup'], pdt: ['pendant'], pcq: ['parce', 'que'], psq: ['parce', 'que'], pck: ['parce', 'que'], qd: ['quand'], mtn: ['maintenant'], tjrs: ['toujours'], tjr: ['toujours'], jms: ['jamais'], qqn: ['quelqu', 'un'], tt: ['tout'], ts: ['tous'], ds: ['ds'], dc: ['donc'], ptit: ['petit'], ptite: ['petite'], pis: ['puis'], apm: ['aprem'], prr: ['pour'], msg: ['message'], tlm: ['tout', 'le', 'monde'],
-  bc: ['because'], cuz: ['because'], cos: ['because'], hw: ['homework'], hrs: ['hours'], tmr: ['tomorrow'], tmrw: ['tomorrow'], tmw: ['tomorrow'], yday: ['yesterday'], bf: ['boyfriend'], gf: ['girlfriend'], bday: ['birthday'], thru: ['through'], gonna: ['gonna'], abt: ['about'], w: ['with'], ish: ['ish'],
+  bc: ['because'], cuz: ['because'], cos: ['because'], hw: ['homework'], hrs: ['hours'], tmr: ['tomorrow'], tmrw: ['tomorrow'], tmw: ['tomorrow'], yday: ['yesterday'], bf: ['boyfriend'], gf: ['girlfriend'], bday: ['birthday'], thru: ['through'], gonna: ['gonna'], abt: ['about'], calss: ['class'], gmy: ['gym'], wokeup: ['woke', 'up'], wakeup: ['wake', 'up'], gotup: ['got', 'up'], w: ['with'], ish: ['ish'],
 });
 
 export function tokenize(raw: string): Token[] {
