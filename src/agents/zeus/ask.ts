@@ -1,6 +1,6 @@
 // At most 3 quick questions, each answered with one tap: those that can change the grade the most.
 // Some come from the text (a word with two meanings), some from the plan (something planned that I did not mention).
-import type { Day } from '../../core/day.ts';
+import { addDays, type Day } from '../../core/day.ts';
 import type { Question, Understood } from '../../parser/types.ts';
 import type { World } from '../world.ts';
 import { minutesOf } from '../world.ts';
@@ -29,15 +29,19 @@ function possible(world: World, q: Question, tapped: boolean): Answers {
   }
 }
 export function questionsFor(world: World, day: Day, u: Understood): Question[] {
-  if (u.distress) return [];
+  // Nor the day after a dark evening: nobody counts anything that day.
+  if (u.distress || world.day(addDays(day, -1))?.distress) return [];
   const plan = world.plans.get(day), all: Question[] = [...u.questions]; if (!plan || u.sick) return all;
+  // A small step (of a dream, of my money plan) is its own thing: its "Yes" never speaks for the rest.
+  const step = (b: { title: string; activity: string }): string => (b.activity === 'business' || world.all('dream').some((d) => b.title.startsWith(`${d.title}: `)) ? b.title : '');
   const lines = plan.blocks.filter((b) => !b.rest && minutesOf(b) >= 20), seen = new Set<string>();
   for (const b of lines) {
-    const name = `${FUN.has(b.activity) ? 'fun' : b.activity}/${b.subject ?? b.sport ?? ''}`; if (seen.has(name)) continue; seen.add(name);
+    const name = `${FUN.has(b.activity) ? 'fun' : b.activity}/${step(b) || (b.subject ?? b.sport ?? '')}`; if (seen.has(name)) continue; seen.add(name);
     // Mentioned, even vaguely, or clearly not done: nothing to ask.
     if (u.blocks.some((x) => (x.activity === b.activity || (FUN.has(x.activity) && FUN.has(b.activity))) && (!b.subject || !x.subject || x.subject === b.subject) && (!b.sport || !x.sport || x.sport === b.sport))) continue;
+    if (u.idle && !FUN.has(b.activity)) continue;
     if (u.notDone.some((x) => x.activity === b.activity && (!x.subject || x.subject === b.subject) && (!x.sport || x.sport === b.sport))) continue;
-    all.push({ ask: 'done', title: b.title, activity: b.activity, subject: b.subject, sport: b.sport ?? null, start: b.start, minutes: lines.filter((x) => x.activity === b.activity && x.subject === b.subject && x.sport === b.sport).reduce((s, x) => s + minutesOf(x), 0) });
+    all.push({ ask: 'done', title: b.title, activity: b.activity, subject: b.subject, sport: b.sport ?? null, start: b.start, minutes: lines.filter((x) => step(x) === step(b) && x.activity === b.activity && x.subject === b.subject && x.sport === b.sport).reduce((s, x) => s + minutesOf(x), 0) });
   }
   // How many times? About habits I said nothing about, or said only once when it is usually more.
   // I gave its hours: I told the whole story. Zeus asks again only if it usually comes back several times a day.
@@ -53,6 +57,9 @@ export function questionsFor(world: World, day: Day, u: Understood): Question[] 
   }).filter((x) => x.moves >= WORTH || x.q.ask === 'slip').sort((a, b) => b.moves - a.moves || a.i - b.i).map((x) => x.q);
   // A bad habit that is drawn on my day but not counted yet: the day contradicts itself until I answer. It always has one of the three places.
   const first = sorted.slice(0, 3), drawn = (q: Question) => q.ask === 'slip' && q.block !== null && u.blocks[q.block]?.activity === q.habit;
-  const open = first.some(drawn) ? undefined : sorted.slice(3).find(drawn);
-  return open ? [...first.slice(0, 2), open] : first;
+  const open = first.some(drawn) ? undefined : sorted.slice(3).find(drawn), three = open ? [...first.slice(0, 2), open] : first;
+  // "Sold my old bike, 120€", and my step of the day was to sell it: I may have done it, so Zeus asks before he takes points.
+  const gains = u.money.some((m) => m.type === 'revenue' && !m.business), sale = (q: Question) => q.ask === 'done' && q.activity === 'business' && world.all('planStep').some((s) => s.business === null && !s.done && s.title === q.title);
+  const sold = gains && !three.some(sale) ? all.find(sale) : undefined;
+  return sold ? [sold, ...three.filter((q) => drawn(q)), ...three.filter((q) => !drawn(q))].slice(0, 3) : three;
 }

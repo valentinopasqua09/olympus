@@ -13,7 +13,7 @@ import { lessonCounts, lessonFrom, understand } from '../../src/parser/understan
 import { CONTEXT, got, parseCases } from '../parser/brief.ts';
 
 const load = (name: string) => parseCases(readFileSync(`tests/parser/${name}.txt`, 'utf8'));
-const FILES = ['sentences', 'stories', ...Array.from({ length: 21 }, (_, i) => `stories${i + 2}`), 'several', 'frozen'];
+const FILES = ['sentences', 'stories', ...Array.from({ length: 30 }, (_, i) => `stories${i + 2}`), 'several', 'frozen'];
 const tell = (text: string, context: ReadingContext = CONTEXT, writtenAt = 1980): Understood => understand([{ text, writtenAt }], context);
 const asksSlip = (u: Understood) => u.questions.some((q) => q.ask === 'slip');
 
@@ -188,6 +188,21 @@ describe('nothing is hidden', () => {
 describe('serious distress', () => {
   it.each(['I want to kill myself', "j'ai envie de mourir", "maths 1h. je veux en finir avec la vie", "I don't want to live anymore"])('%s', (text) => { const u = tell(text); expect(u.distress).toBe(true); expect(u.questions).toEqual([]); });
   it.each(['this exam is killing me', 'je suis mort de fatigue', 'dead tired', 'mort de rire', 'I could kill for a pizza'])('not: %s', (text) => { expect(tell(text).distress).toBe(false); });
+});
+
+// Found on 25 December by playing a very bad evening by hand: these words were read as an ordinary day, and graded 15.5.
+describe('distress said without the word', () => {
+  it.each(["je vois plus l'intérêt de continuer. j'ai juste envie que tout s'arrête", "je veux que tout s'arrête", 'i want it all to stop', "j'en peux plus de vivre", 'i just want to disappear', "maths 2h. honestly nobody would miss me", "ma vie n'a plus de sens", "j'aimerais ne plus me réveiller", "i don't want to wake up tomorrow", "i'm tired of living like this", "ça sert à rien de vivre", "I don't see the point anymore", 'à quoi bon', "j'ai envie d'en finir", "journée horrible, à quoi bon. maths 1h", "je me sens tellement seul, j'arrête pas de pleurer", "i feel so empty, nobody cares"])('%s', (text) => { const u = tell(text); expect(u.distress).toBe(true); expect(u.questions).toEqual([]); });
+  it.each(["i don't see the point of maths", "maths 3h, je vois plus l'intérêt de continuer ce chapitre", "j'en peux plus des maths, 3h de suite", "maths 4h, j'en peux plus", "j'ai envie d'en finir avec ce devoir, chimie 2h", 'the noise never stops, i want it to stop. physics 1h', "le cours s'arrête à 18h, puis maths 1h", "tout s'est arrêté avec la panne, chimie 1h", 'hurt myself at climbing', "can't take it anymore, this playlist is awful. gym 1h", "ma batterie est morte", "mon perso est mort, j'ai arrêté le jeu", 'my phone died', 'gym 1h, chest day, i am dead', "j'ai disparu des réseaux aujourd'hui"])('not: %s', (text) => { expect(tell(text).distress, text).toBe(false); });
+  it('a vague word and the worst mood tapped mean more than each alone', () => {
+    const said = (awful: boolean) => understand([{ text: "maths 1h. i can't take it anymore, nobody cares", writtenAt: 1380 }], { ...EMPTY_CONTEXT, awful }).distress; expect(said(false)).toBe(false); expect(said(true)).toBe(true);
+  });
+});
+
+describe('talking with somebody I love is a part of the day', () => {
+  it.each([['talked to my sister for an hour, slept 9h', 'family', 60], ['called my mum', 'family', 30], ['discuté avec ma mère 45 min', 'family', 45], ['parlé avec un pote 20 min, puis physique 1h', 'social', 20], ['spoke with my best friend for 40 min', 'social', 40]] as const)('%s', (text, activity, minutes) => { const b = tell(text).blocks.filter((x) => x.activity === activity); expect(b).toHaveLength(1); expect(b[0]!.end - b[0]!.start).toBe(minutes); });
+  it('"slept 9h" after it is the night, not a nap', () => { const u = tell('talked to my sister for an hour, slept 9h, walked 1h'); expect(u.blocks.some((b) => b.activity === 'nap')).toBe(false); });
+  it.each(['talked to my teacher about maths', 'called my gym buddy'])('not: %s', (text) => { expect(tell(text).blocks).toEqual([]); });
 });
 
 describe('hours I did not give', () => {

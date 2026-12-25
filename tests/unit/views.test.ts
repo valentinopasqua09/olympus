@@ -5,11 +5,12 @@ import { gradeDay } from '../../src/agents/zeus/grade.ts';
 import type { At } from '../../src/app/olympus.ts';
 import { Olympus } from '../../src/app/olympus.ts';
 import { VIEWS, type ViewName, type ViewOf } from '../../src/app/views/index.ts';
-import { addDays, momentOf } from '../../src/core/day.ts';
+import { addDays, momentOf, weekday } from '../../src/core/day.ts';
 import { change, rows, type Change } from '../../src/core/model/read.ts';
 import { PEOPLE } from '../../simlab/people.ts';
 import { toldBefore } from '../../src/ui/told.ts';
-import { lanes, LEAST, PX, reach } from '../../src/ui/kit/lanes.ts';
+import { spot } from '../../src/ui/kit/spot.ts';
+import { lanes, LEAST, nameOf, PX, reach } from '../../src/ui/kit/lanes.ts';
 
 const at = (day: string, minute: number): At => ({ now: momentOf(day, minute, TZ), tz: TZ });
 const show = <N extends ViewName>(app: Olympus, n: N, a: At, args?: unknown): ViewOf<N> => (VIEWS[n] as (app: Olympus, at: At, args?: unknown) => ViewOf<N>)(app, a, args);
@@ -31,6 +32,18 @@ describe('every screen', () => {
     const app = new Olympus(), a = (d: number, m: number) => at(addDays('2026-11-12', d), m); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change], a(0, 1120)); // a Thursday
     app.tell('2026-11-12', 'maths 5pm to 6pm, gym 6:30 to 7:30pm', a(0, 1350)); app.tell('2026-11-14', 'physics 2pm to 3pm', a(2, 1350));
     expect(show(app, 'week', a(3, 600)).missing).toBe(1); // only the Friday
+  });
+  it('Zeus never says that nothing is planned right above what is planned now (a night owl, played by hand)', () => {
+    const words = new Set<string>(); let now = 0;
+    for (const [who, days] of [['night-owl', 3], ['irregular', 2], ['founder', 20]] as const) {
+      const { app, today } = demo(who, days);
+      for (let m = 480; m < 1380; m += 15) { const h = show(app.app, 'home', at(today, m)); words.add(h.word.text.replace(/\d\d:\d\d/, 'HH:MM')); if (h.next?.now) now++; if (h.next) expect(h.word.text, `${who} ${m}`).not.toMatch(/Nothing is planned/); if (h.next?.now) expect(h.word.text, `${who} ${m}`).not.toMatch(/^Free until/); }
+    }
+    expect(now).toBeGreaterThan(10); expect(words.size).toBeGreaterThan(3);
+  });
+  it('the name of a class never sticks out from under one of my lines', () => {
+    const chem = { start: 780, end: 840 }; expect(nameOf(chem, [])).toBe(''); expect(nameOf(chem, [{ start: 840, end: 900 }])).toBe('');
+    expect(nameOf(chem, [{ start: 780, end: 828 }, { start: 830, end: 1000 }])).toBe('covered'); expect(nameOf(chem, [{ start: 820, end: 900 }])).toBe('above'); expect(nameOf(chem, [{ start: 700, end: 790 }])).toBe('');
   });
   it('an exam I announce keeps its subject and its day, and Hercules never plans a session when I am ill (a founder, played by hand)', () => {
     const app = new Olympus(), a = at('2026-11-12', 1360); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change], a);
@@ -61,6 +74,17 @@ describe('every screen', () => {
     const { app, today } = demo('founder', 60), v = show(app.app, 'money', at(today, 480)), best = /works best for you: (.+) \(/.exec(v.head.report.advice)?.[1];
     expect(v.works.length).toBeGreaterThan(0); expect(v.works.every((w) => w.tried >= 2)).toBe(true); if (best) expect(best).toBe(v.works[0]!.action);
     const chances = v.works.map((w) => w.chance); expect(chances).toEqual([...chances].sort((a, b) => b - a));
+  });
+  it('a dark evening: Home shows a kind word, no list, no circles, no old grades', () => {
+    const app = new Olympus(), day = '2026-11-13', now = at(day, 1350); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('concept', 'c', { subject: 'maths', title: 'Limits', importance: 4, difficulty: 3, since: '2026-11-01', hours: 5 }) as Change], at(day, 420)); app.open(at(day, 480));
+    expect(show(app, 'home', at(day, 600)).quests.length).toBeGreaterThan(0); app.tell(day, 'je veux que tout s’arrête', now);
+    const h = show(app, 'home', now); expect(h.calm).toBe(true); expect(h.quests).toEqual([]); expect(h.next).toBeNull(); expect(h.after).toBeNull(); expect(h.week).toEqual([]); expect(h.grade).toBeNull(); expect(h.side).toBeNull(); expect(h.word.button).toBe('Read');
+  });
+  it('back after nine days: a welcome, no reproach; not after one missed evening, and not once something is done', () => {
+    const told = (days: number) => { const app = new Olympus(), last = '2026-11-13'; app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('concept', 'c', { subject: 'maths', title: 'Limits', importance: 4, difficulty: 3, since: '2026-11-01', hours: 5 }) as Change], at('2026-11-12', 480)); app.tell(last, 'studied maths 1h at 17:00', at(last, 1350)); app.close(last, at(last, 1360)); const day = addDays(last, days), now = at(day, 480); app.open(now); return { app, now, day }; };
+    const nine = told(9), text = show(nine.app, 'home', nine.now).word.text; expect(text).toMatch(/^Good to see you again\./); expect(text).not.toMatch(/without|silent|days|missed/i);
+    const one = told(2); expect(show(one.app, 'home', one.now).word.text).not.toMatch(/again/);
+    nine.app.tick(nine.day, 0, 1, nine.now); expect(show(nine.app, 'home', nine.now).word.text).not.toMatch(/again/);
   });
   it('on a Monday morning the week is the one that just ended; on the first of a month, the month too', () => {
     const app = new Olympus(); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change], at('2026-11-25', 480));
@@ -112,6 +136,19 @@ describe('the lines of a day', () => {
     const l = reach([{ key: 'thin', start: 990, end: 1005 }, { key: 'next', start: 1005, end: 1060 }, { key: 'long', start: 1100, end: 1200 }]); expect(l.get('thin')).toEqual([20, 0]); expect(l.get('long')).toEqual([0, 0]); const [up, down] = l.get('next')!; expect(up).toBe(0); expect(down).toBeGreaterThan(0);
     const packed = reach([600, 615, 630].map((start, i) => ({ key: String(i), start, end: start + 15 }))); expect(packed.get('1')).toEqual([0, 0]);
   });
+  it('squeezed between two lines, a short one borrows from a tall neighbour, never from a short one', () => {
+    const l = reach([{ key: 'tall', start: 900, end: 1020 }, { key: 'thin', start: 1020, end: 1050 }, { key: 'low', start: 1050, end: 1080 }]), [up, down] = l.get('thin')!; expect(down, 'only the hair between them').toBeLessThanOrEqual(2); expect(up + down).toBeGreaterThanOrEqual(18); expect(2 * 60 * 0.92 - 2 - up, 'the tall one keeps a finger').toBeGreaterThanOrEqual(44); expect(l.get('tall')).toEqual([0, 0]);
+  });
+  it('the last number of a chart is never written on a line', () => {
+    const own = [[0, 60], [290, 60], [310, 62]] as const, other = [[0, 80], [270, 58], [280, 42], [310, 62]] as const, foot = spot(52, 285, 316, [own, other], 12, 118);
+    const crossed = (f: number) => [own, other].some((l) => l.some(([x, y], i) => { const b = l[i + 1]; if (!b) return false; for (let k = 0; k <= 20; k++) { const px = x + ((b[0] - x) * k) / 20, py = y + ((b[1] - y) * k) / 20; if (px >= 285 && px <= 316 && py > f - 11 && py < f + 1) return true; } return false; }));
+    expect(crossed(52)).toBe(true); expect(crossed(foot)).toBe(false); expect(foot).toBeGreaterThanOrEqual(12); expect(foot).toBeLessThanOrEqual(118);
+    expect(spot(52, 285, 316, [[[0, 90], [310, 90]]], 12, 118), 'free: it does not move').toBe(52);
+  });
+  it('the free room between two short lines is given once', () => {
+    const lines = [{ key: 'a', start: 990, end: 1050 }, { key: 'b', start: 1050, end: 1080 }, { key: 'c', start: 1095, end: 1140 }], l = reach(lines), gap = (1095 - 1080) * 0.92 + 2;
+    expect(l.get('b')![1] + l.get('c')![0], 'never more than there is').toBeLessThanOrEqual(gap); for (const x of lines) { const [up, down] = l.get(x.key)!; expect((x.end - x.start) * 0.92 - 2 + up + down, x.key).toBeGreaterThanOrEqual(43); }
+  });
   it('lines with room between them stay at their exact hour', () => { for (const x of at([600, 660], [690, 700], [800, 900]).values()) expect(x).toEqual([0, 1, 0]); });
 });
 describe('a form that completes my text', () => {
@@ -127,4 +164,10 @@ describe('a form that completes my text', () => {
     const told = toldBefore(show(app, 'day', a, { day }).real, { activity: 'anki', subject: 'chemistry', sport: null })!; app.add(day, { activity: 'anki', subject: 'chemistry', start: told.start, end: told.end }, a);
     expect(rows(app.state, 'block').filter((b) => b.day === day && b.activity === 'anki').map((b) => [b.start, b.end])).toEqual([[1050, 1065]]);
   });
+});
+
+it('a class I said was cancelled is no longer drawn, the others stay', () => {
+  const app = new Olympus(), a = at('2026-11-12', 1300); app.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('classBlock', 'c', { subject: 'chemistry', title: 'chemistry', weekday: weekday('2026-11-12'), start: 600, end: 720 }) as Change, change('classBlock', 'm', { subject: 'maths', title: 'maths', weekday: weekday('2026-11-12'), start: 840, end: 900 }) as Change], a); app.open(a);
+  const drawn = () => show(app, 'day', a, '2026-11-12').busy.filter((x) => x.kind === 'class').map((x) => x.title); expect(drawn()).toEqual(['Chemistry', 'Maths']);
+  app.tell('2026-11-12', 'chem lab was cancelled so I went cycling 40 min instead', a); expect(drawn()).toEqual(['Maths']);
 });

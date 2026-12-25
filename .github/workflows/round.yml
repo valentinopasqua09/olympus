@@ -1,20 +1,35 @@
 # One improvement round (step 8): lives never seen before, then the five worst days in full, in the log and as a file.
 #   gh workflow run round.yml -f name=round-a
 name: Round
-on: { workflow_dispatch: { inputs: { name: { description: 'A name never used before', required: true }, seeds: { default: '5' }, days: { default: '365' } } } }
+on: { workflow_dispatch: { inputs: { name: { description: 'A name never used before', required: true } } } }
 permissions: { contents: read }
 concurrency: { group: heavy, cancel-in-progress: false }
+env: { NAME: '${{ inputs.name }}' }
 jobs:
-  round:
+  part:
     runs-on: ubuntu-latest
     timeout-minutes: 350
-    env: { NAME: '${{ inputs.name }}', SEEDS: '${{ inputs.seeds }}', DAYS: '${{ inputs.days }}', WORKERS: '4' }
+    strategy: { matrix: { seed: [1, 2, 3, 4, 5] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: mkdir -p .cache && set -o pipefail && node scripts/round.ts "$NAME" "$SEEDS" "$DAYS" | tee .cache/round.txt
+      - run: WORKERS=4 node scripts/lives.ts night ${{ matrix.seed }} 365 "$NAME" zeus
+      - uses: actions/upload-artifact@v7
+        with: { name: 'lives-${{ matrix.seed }}', path: '.cache/lives-*.bin', include-hidden-files: true }
+  round:
+    needs: part
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'lives-*', path: .parts, merge-multiple: true }
+      - run: mkdir -p .cache && set -o pipefail && PARTS=.parts node scripts/round.ts "$NAME" 5 365 | tee .cache/round.txt
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: round, path: '.cache/round*', include-hidden-files: true }

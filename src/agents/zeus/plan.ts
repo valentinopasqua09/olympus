@@ -11,6 +11,7 @@ import { life } from '../life/life.ts';
 import { money } from '../money/money.ts';
 import { conditionsFor, lightDay } from './conditions.ts';
 import { bedtime, capacity, thingsFor, focusAt, usualWake, USEFUL } from './habits.ts';
+import { clock, SUBJECT_NAME } from '../words.ts';
 import { solve, piecesOf, type Problem, type Task } from './solve.ts';
 
 export const MINDS: Record<Agent, AgentMind> = { money, job, hercules, life };
@@ -45,15 +46,34 @@ function shortlist(proposals: readonly Proposal[], weights: Record<Agent, number
   for (const p of sorted) { const kind = `${p.agent}/${p.what.activity}`, n = count.get(kind) ?? 0; if (n >= (p.what.activity === 'study' ? 5 : 2)) continue; count.set(kind, n + 1); out.push(p); if (out.length === 13) break; }
   return out;
 }
+/** An exam of today whose hour I know. `again`: the same subject has another exam within ten days, so work on it goes on after this one. */
+interface Sat { subject: string; start: number; again: boolean }
+const satOn = (world: World, day: Day): Sat[] => world.exams.flatMap((e) => (e.day === day && e.start !== null ? [{ subject: e.subject, start: e.start, again: world.exams.some((x) => x.subject === e.subject && x.grade === null && x.day > day && x.day <= addDays(day, 10)) }] : []));
+/** From this hour on, an exam leaves time in the morning for one last look at its own notes. */
+const LAST_LOOK = 780;
+/** The day of an exam: before it, nothing else exists. An afternoon exam leaves one last look at its own notes. After it, that subject rests. */
+function onExamDay(sat: readonly Sat[], proposals: Proposal[]): Proposal[] {
+  return proposals.flatMap((p) => {
+    const mine = sat.filter((e) => p.id === `job/${e.subject}`); if (!mine.length) return [p]; const later = mine.find((e) => e.start >= LAST_LOOK);
+    if (!later) return [p]; // `barred` keeps it out
+    return [{ ...p, minutes: { min: Math.min(p.minutes.min, 30), ideal: Math.min(p.minutes.ideal, 45), max: Math.min(p.minutes.max, later.again ? p.minutes.max : 60) }, reason: { code: 'job/last-look', data: { subject: SUBJECT_NAME[later.subject as keyof typeof SUBJECT_NAME], time: clock(later.start) } } }];
+  });
+}
+const barred = (sat: readonly Sat[], p: Proposal, t: number): boolean => {
+  if (p.what.rest) return false; const mine = sat.filter((e) => p.id === `job/${e.subject}`);
+  if (sat.some((e) => t < e.start)) return !mine.some((e) => e.start >= LAST_LOOK && t < e.start);
+  return mine.some((e) => !e.again);
+};
 const groupOf = (p: Proposal): string | null => (p.what.rest || p.tags.includes('sport') ? 'body' : p.tags.includes('fun') ? 'fun' : p.what.activity === 'anki' ? p.id : p.tags.includes('dream') ? p.id : null);
 
 export function problemOf(world: World, day: Day, busy: readonly Busy[], proposals: readonly Proposal[], conditions: readonly Condition[], from: number, bed: number, room: number): Problem {
   const slots: number[] = [], until = bed - 30;
   for (let t = Math.ceil(from / STEP) * STEP; t + STEP <= until; t += STEP) if (busy.every((b) => t + STEP <= b.start || t >= b.end)) slots.push(t);
   const meals = busy.filter((b) => b.kind === 'meal'), focus = slots.map((t) => focusAt(world, t + STEP / 2)), school = slots.map((t) => atSchool(busy, t));
-  const tasks = proposals.map((p): Task => {
+  const sat = satOn(world, day), tasks = proposals.map((p): Task => {
     const windows = inForce(conditions, p.agent, day).filter((c) => c.kind === 'blockedWindow'), sport = p.tags.includes('sport'), fun = p.tags.includes('fun'), quiet = p.what.activity === 'study' || p.what.activity === 'anki', least = Math.min(p.minutes.max, Math.max(STEP, Math.ceil(p.minutes.min / STEP) * STEP));
     const fit = slots.map((t, i) => {
+      if (sat.length && barred(sat, p, t)) return 0;
       if (windows.some((w) => t + STEP > w.params.start! && t < w.params.end!)) return 0;
       if (school[i] && !quiet) return 0; // between two classes: only what fits on a table
       if (sport) { if (t + STEP > bed - 90 || t < world.me.wake + 30) return 0; const after = Math.min(999, ...meals.filter((m) => m.end <= t).map((m) => t - m.end)); return after < 60 ? 0 : t >= 990 && t <= 1200 ? 1 : 0.85; }
@@ -115,12 +135,18 @@ export function planDay(world: World, day: Day, seed: string, options: { from?: 
   let proposals = (['job', 'hercules', 'money', 'life'] as const).flatMap((a) => MINDS[a].propose(world, conditions, seed));
   if (before.some((b) => b.activity === 'sport')) proposals = proposals.filter((p) => !p.tags.includes('sport')); // one training a day is enough
   const very1st = firstEvening(world, day, options.from); if (very1st && proposals.some((p) => USEFUL.includes(p.what.activity))) proposals = proposals.filter((p) => p.agent !== 'life'); // no friend can be asked an hour before
+  // On a trip, only the subject of an exam that is close, and homework. Nobody studies waves on a beach, 18 days before the exam.
+  if (trip) proposals = proposals.filter((p) => p.agent !== 'job' || p.id.startsWith('job/task') || world.exams.some((e) => e.grade === null && e.subject === p.what.subject && e.day >= day && e.day <= addDays(day, 10)));
   if (trip) proposals = proposals.filter((p) => p.agent !== 'money' && !(p.agent === 'hercules' && ['gym', 'swimming', 'climbing'].includes(p.what.sport ?? '')));
   // What was announced keeps its name, and the first thing announced stays if it still makes sense.
   if (options.promised) { const said = options.promised.blocks, first = said.find((b) => !b.rest && b.agent !== 'life') ?? said.find((b) => !b.rest); proposals = proposals.map((p) => { const b = said.find((x) => x.agent === p.agent && x.activity === p.what.activity && x.subject === p.what.subject && x.business === p.what.business && (x.sport ?? null) === p.what.sport && x.action === p.what.action && p.id.startsWith('job/task') === (x.concepts.length === 0 && x.activity === 'study' && x.title === p.title)); return !b ? p : { ...p, title: b.title, what: { ...p.what, concepts: b.concepts }, }; }); if (first) for (const p of proposals) if (p.title === first.title && p.agent === first.agent) promise.set(p.id, PROMISE); }
   // The eve of an exam: that subject first, before anything announced.
   const eve = world.exams.filter((e) => e.day === addDays(day, 1) && e.grade === null).map((e) => `job/${e.subject}`);
   if (eve.length && !light) { promise.clear(); for (const id of eve) promise.set(id, 2 * PROMISE); }
+  // Three days or less before an exam: a session on it, unless I did one already today. The subject that brings a little more elsewhere can wait.
+  else if (!light && !world.exams.some((e) => e.day === day)) for (const e of world.exams) if (e.grade === null && e.day > day && e.day <= addDays(day, 3) && !before.some((b) => b.activity === 'study' && b.subject === e.subject && minutesOf(b) >= 25)) { promise.set(`job/${e.subject}`, 1.5 * PROMISE); break; } // more than what was announced yesterday: a moved exam wins
+  // The day of an exam. After "What was announced", so an old promise never comes back before it.
+  const sat = satOn(world, day); if (sat.length) { proposals = onExamDay(sat, proposals); for (const e of sat) if (e.start >= LAST_LOOK) promise.set(`job/${e.subject}`, PROMISE); }
   // A travel day or an exam day asks for less.
   const today = (very1st ? Math.min(room.minutes, FIRST.minutes) : room.minutes) * (trip ? 0.35 : light ? 0.2 : busy.some((b) => b.kind === 'exam') ? 0.7 : 1), valued = proposals.map((p) => (promise.has(p.id) ? { ...p, value: p.value.map(([m, v]) => [m, v + promise.get(p.id)!] as [number, number]) } : p)), problem: Problem = { things: very1st ? FIRST.things : thingsFor(room.done), ...problemOf(world, day, busy, shortlist(valued, world.weights), conditions, start, bed, clamp(today - did, 0, 900)) }, best = solve(problem);
   const byId = new Map(proposals.map((p) => [p.id, p])), totals = new Map<string, number>(), pieces = piecesOf(problem, best.day);

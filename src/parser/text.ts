@@ -25,6 +25,10 @@ export function tokenize(raw: string): Token[] {
   const place: number[] = [];
   for (let i = 0; i < raw.length; i++) {
     const c = raw[i]!;
+    // "piano 45', chimie 50'": minutes. "1h15'" is read already, "5'10" is a height.
+    if (/['’′]/.test(c) && /(^|[^\d.,h])\d{1,3}$/i.test(raw.slice(Math.max(0, i - 4), i)) && !/^['’′]?[\p{L}\d]/u.test(raw.slice(i + 1)) && raw[i + 1] !== c) { for (const x of ' min ') { clean += x; place.push(i); } continue; }
+    // "up at 7 // gym // maths 2-4", "7h // 8h", bullets: the end of a line. "12/20" and "12 / 20" are grades, "https://" is an address.
+    if (/[|•·]/.test(c) || (c === '/' && raw[i + 1] === '/' && raw[i - 1] !== ':') || (c === '/' && raw[i - 1] === ' ' && raw[i + 1] === ' ' && !(/\d\s*$/.test(raw.slice(0, i)) && /^\s*\d/.test(raw.slice(i + 1))))) { for (const x of ' . ') { clean += x; place.push(i); } if (raw[i + 1] === '/') i++; continue; }
     const n = /['’‘`´]/.test(c) ? "'" : /[–—→]/.test(c) ? '-' : c === 'œ' || c === 'Œ' ? 'oe' : c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     for (const x of n) { clean += x; place.push(i); }
   }
@@ -40,6 +44,41 @@ export function tokenize(raw: string): Token[] {
   }
   // Line breaks separate sentences.
   for (const m of clean.matchAll(/\n+/g)) { const from = place[m.index]!; const i = out.findIndex((t) => t.from >= from); out.splice(i < 0 ? out.length : i, 0, { w: '.', kind: 'sign', from, to: from + 1, glued: false }); }
+  return figures(out);
+}
+
+const SMALL: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16 };
+const TEN: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
+/** "Eighty five", "a hundred and twenty", "soixante-dix-huit", "quatre-vingt-dix": a whole number said in words. */
+function inWords(out: readonly Token[], i: number): { n: number; j: number } | null {
+  const w = (k: number) => out[k]?.w ?? '', small = (k: number): { n: number; j: number } | null => {
+    if (w(k) === 'quatre' && /^vingts?$/.test(w(k + 1))) { const more = small(k + 2); return more && more.n < 20 ? { n: 80 + more.n, j: more.j } : { n: 80, j: k + 2 }; }
+    const ten = TEN[w(k)]; if (ten !== undefined) { const next = /^(et|and)$/.test(w(k + 1)) && /^(un|une|onze|one)$/.test(w(k + 2)) ? k + 2 : k + 1, one = w(next) === 'dix' && SMALL[w(next + 1)] !== undefined && SMALL[w(next + 1)]! > 6 && SMALL[w(next + 1)]! < 10 ? { n: 10 + SMALL[w(next + 1)]!, j: next + 2 } : SMALL[w(next)] !== undefined && SMALL[w(next)]! < (ten === 60 ? 17 : 10) ? { n: SMALL[w(next)]!, j: next + 1 } : null; return one ? { n: ten + one.n, j: one.j } : { n: ten, j: k + 1 }; }
+    if (w(k) === 'dix' && /^(sept|huit|neuf)$/.test(w(k + 1))) return { n: 10 + SMALL[w(k + 1)]!, j: k + 2 };
+    return SMALL[w(k)] === undefined ? null : { n: SMALL[w(k)]!, j: k + 1 };
+  };
+  if (out[i]?.kind !== 'word') return null;
+  const first = small(i), a = /^(a|cent)$/.test(w(i)) && (w(i) === 'cent' || w(i + 1) === 'hundred') ? { n: 1, j: w(i) === 'cent' ? i : i + 1 } : first;
+  if (a && a.n < 10 && /^(hundred|cents?)$/.test(w(a.j))) { const and = w(a.j + 1) === 'and' ? a.j + 2 : a.j + 1, rest = small(and); return rest ? { n: a.n * 100 + rest.n, j: rest.j } : { n: a.n * 100, j: a.j + 1 }; }
+  return first;
+}
+const UNIT = /^(euros?|eur|balles|bucks|quid|kilos?|kg|kgs|kilometers?|kilometres?|km|kms|k|pounds|lbs)$/;
+/** Dictated: "eighty five euros", "seventy one and a half kilos", "fifteen out of twenty". Only before a unit, so "one more" and "five to six" keep their words. */
+function figures(out: Token[]): Token[] {
+  const put = (i: number, j: number, n: number) => out.splice(i, j - i, { w: String(n), kind: 'number', from: out[i]!.from, to: out[j - 1]!.to, glued: false }), w = (k: number) => out[k]?.w ?? '';
+  for (let i = 0; i < out.length; i++) {
+    const x = out[i]!.kind === 'number' && /^\d+$/.test(out[i]!.w) ? { n: Number(out[i]!.w), j: i + 1 } : inWords(out, i); if (!x) continue;
+    const half = /^(and|et)$/.test(w(x.j)) && ((w(x.j + 1) === 'a' && w(x.j + 2) === 'half') || /^demie?$/.test(w(x.j + 1))) ? (w(x.j + 1) === 'a' ? x.j + 3 : x.j + 2) : 0;
+    if (half && UNIT.test(w(half))) { put(i, half, x.n + 0.5); continue; }
+    if (/^kilos?$/.test(w(x.j)) && /^(and|et)$/.test(w(x.j + 1)) && (/^demie?$/.test(w(x.j + 2)) || (w(x.j + 2) === 'a' && w(x.j + 3) === 'half'))) { const unit = out[x.j]!, end = w(x.j + 2) === 'a' ? x.j + 4 : x.j + 3; put(i, end, x.n + 0.5); out.splice(i + 1, 0, { ...unit, glued: false }); continue; }
+    if (out[i]!.kind === 'number') continue;
+    if (UNIT.test(w(x.j)) && !(x.n === 1 && /^(un|une)$/.test(w(i)))) { put(i, x.j, x.n); continue; }
+    // "Five by five at ninety kilos". "I got maybe eleven".
+    const reps = w(x.j) === 'by' && x.n <= 12 ? inWords(out, x.j + 1) : null; if (reps && reps.n <= 30 && !/^(o|am|pm|half|past|to)$/.test(w(reps.j))) { put(x.j + 1, reps.j, reps.n); put(i, x.j, x.n); continue; }
+    if (x.n > 2 && x.n <= 20 && /(^| )(got|scored|eu|obtenu)( (maybe|around|about|like|probably|roughly|just|only|peut etre|environ|genre))? $/.test(`${w(i - 3)} ${w(i - 2)} ${w(i - 1)} `) && (out[x.j] === undefined || out[x.j]!.kind === 'sign' || /^(in|en|and|et|but|mais|so|donc|at|a)$/.test(w(x.j)))) { put(i, x.j, x.n); continue; }
+    const over = w(x.j) === 'sur' ? x.j + 1 : w(x.j) === 'out' && w(x.j + 1) === 'of' ? x.j + 2 : 0, most = over ? inWords(out, over) ?? (out[over]?.kind === 'number' ? { n: Number(out[over]!.w), j: over + 1 } : null) : null;
+    if (most && (most.n === 20 || most.n === 10 || most.n === 100) && x.n <= most.n) { put(over, most.j, most.n); put(i, x.j, x.n); }
+  }
   return out;
 }
 

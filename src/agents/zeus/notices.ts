@@ -21,7 +21,9 @@ export function noticesOf(world: World, day: Day, plan: FieldsOf<'plan'>, busy: 
   add(bed - 30, 'bed', `Bed at ${clock(bed)}`, `${duration(30)} to slow down. ${exam ? say('bed/exam', { subject: SUBJECT_NAME[exam.subject], time: clock(bed) }, day) : 'A full night makes tomorrow easier.'}`);
   const main = plan.blocks.filter((b) => !b.rest && minutesOf(b) >= 15).map((b) => ({ b, advice: plan.advice.find((a) => a.title === b.title) })).filter((x) => x.advice).sort((a, b) => b.advice!.priority - a.advice!.priority || a.b.start - b.b.start);
   const top = mainOf(world, day, plan.blocks);
-  if (first && top) add(Math.min(wake + 15, early - 20, first.start - APART), 'morning', 'Your day is ready', `${say('morning', { n: plural(plan.blocks.filter((b) => !b.rest).length, 'thing'), what: top.title.split(':')[0]!, time: clock(top.start) }, day)} ${duration(plan.blocks.reduce((s, b) => s + (b.rest ? 0 : minutesOf(b)), 0))} in total.`);
+  const today = world.exams.filter((e) => e.day === day && e.start !== null).sort((a, b) => a.start! - b.start!)[0], total = plan.blocks.reduce((s, b) => s + (b.rest ? 0 : minutesOf(b)), 0);
+  if (today) add(Math.min(wake + 15, early - 20), 'morning', `${SUBJECT_NAME[today.subject]} exam today`, `${say('morning/exam', { subject: SUBJECT_NAME[today.subject], time: clock(today.start!) }, day)} ${total ? `The plan of the day: ${duration(total)}.` : 'Leave 10 min early.'}`);
+  else if (first && top) add(Math.min(wake + 15, early - 20, first.start - APART), 'morning', 'Your day is ready', `${say('morning', { n: plural(plan.blocks.filter((b) => !b.rest).length, 'thing'), what: top.title.split(':')[0]!, time: clock(top.start) }, day)} ${duration(plan.blocks.reduce((s, b) => s + (b.rest ? 0 : minutesOf(b)), 0))} in total.`);
   for (const { b, advice } of main) add(b.start - 5, 'task', `${b.title}, ${duration(minutesOf(b))}`, say(advice!.code, advice!.data, day), { activity: b.activity, subject: b.subject, sport: b.sport ?? null, minutes: minutesOf(b) });
   return out.sort((a, b) => a.minute - b.minute);
 }

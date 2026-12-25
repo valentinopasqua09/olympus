@@ -72,7 +72,7 @@ describe('worked days, from my words to the grade', () => {
 });
 
 const maybe = <T>(a: fc.Arbitrary<T>): fc.Arbitrary<T | null> => fc.oneof(a, fc.constant(null));
-const thing = fc.record({ activity: fc.constantFrom('study', 'anki', 'sport', 'business', 'hobby', 'social', 'rest', 'nap', 'chores', 'class', 'scrolling' as const), subject: maybe(fc.constantFrom(...SUBJECTS)), sport: maybe(fc.constantFrom('gym', 'running')), minutes: fc.integer({ min: 1, max: 200 }) });
+const thing = fc.record({ activity: fc.constantFrom('study', 'anki', 'sport', 'business', 'hobby', 'social', 'rest', 'nap', 'chores', 'class', 'scrolling' as const), subject: maybe(fc.constantFrom(...SUBJECTS)), sport: maybe(fc.constantFrom('gym', 'running')), minutes: fc.integer({ min: 1, max: 200 }), company: fc.boolean() });
 const input: fc.Arbitrary<GradeInput> = fc.record({
   lines: fc.array(fc.record({ agent: fc.constantFrom(...AGENTS), title: fc.constant('t'), activity: fc.constantFrom('study', 'anki', 'sport', 'business', 'hobby', 'rest' as const), subject: maybe(fc.constantFrom(...SUBJECTS)), sport: maybe(fc.constantFrom('gym', 'running')), minutes: fc.integer({ min: 5, max: 180 }), weight: fc.double({ min: 0, max: 10, noNaN: true }), rest: fc.boolean() }), { minLength: 1, maxLength: 7 }),
   advice: fc.array(fc.record({ agent: fc.constantFrom(...AGENTS), title: fc.constant('a'), activity: fc.constantFrom('study', 'sport', 'business', 'hobby', 'rest' as const), subject: maybe(fc.constantFrom(...SUBJECTS)), sport: fc.constant(null), priority: fc.integer({ min: 1, max: 5 }), minutes: maybe(fc.integer({ min: 0, max: 180 })) }), { maxLength: 5 }),
@@ -80,6 +80,12 @@ const input: fc.Arbitrary<GradeInput> = fc.record({
   weights: fc.record({ job: fc.double({ min: 0, max: 1, noNaN: true }), hercules: fc.double({ min: 0, max: 1, noNaN: true }), money: fc.double({ min: 0, max: 1, noNaN: true }), life: fc.double({ min: 0, max: 1, noNaN: true }) }),
 });
 const times = { numRuns: 2000 };
+describe('sport with somebody', () => {
+  const line = (activity: 'sport' | 'social', sport: string | null) => ({ agent: activity === 'sport' ? 'hercules' as const : 'life' as const, title: 't', activity, subject: null, sport, minutes: 60, weight: 5, rest: false });
+  const value = (lines: ReturnType<typeof line>[], minutes: number, company: boolean) => gradeOf({ lines, advice: [], done: [{ activity: 'sport', subject: null, sport: 'walking', minutes, company }], slips: {}, severities: {}, weights: { job: 0, hercules: 0.5, money: 0, life: 0.5 } });
+  it('a walk with a friend is seeing a friend; a walk alone is not', () => { expect(value([line('social', null)], 60, true).objectives).toBe(1); expect(value([line('social', null)], 60, false).objectives).toBe(0); });
+  it('the same hour never pays twice', () => { expect(value([line('sport', 'walking'), line('social', null)], 60, true).objectives).toBeCloseTo(0.5, 6); expect(value([line('sport', 'walking'), line('social', null)], 120, true).objectives).toBe(1); });
+});
 describe('what I tell twice', () => {
   const block = (activity: 'study' | 'sport', start: number, end: number, subject: 'maths' | 'physics' | null = null) => ({ activity, subject, sport: null, start, end });
   it('the same hour told twice counts once', () => {

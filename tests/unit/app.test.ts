@@ -7,7 +7,7 @@ import { World } from '../../src/agents/world.ts';
 import { earned, levelOf, points, rankOf, streak, threshold } from '../../src/app/game.ts';
 import { Olympus, type At } from '../../src/app/olympus.ts';
 import { merge } from '../../src/app/replan.ts';
-import { addDays, momentOf } from '../../src/core/day.ts';
+import { addDays, weekday, momentOf } from '../../src/core/day.ts';
 import { LogState } from '../../src/core/log/state.ts';
 import { change, rows, type Change } from '../../src/core/model/read.ts';
 import { ago, Desk, TODAY, TZ } from './world.ts';
@@ -62,7 +62,7 @@ describe('telling my day', () => {
   });
   it('a wrong tap is repaired by a second one: the last answer counts as if it was the only one', () => {
     const kinds = new Set<string>(); let pairs = 0;
-    for (const text of ['did stuff at 15:00, saw people', 'worked on physics, some sport', 'studied from 14:00 to 15:00 then blorped at 16:00', 'gym, then a beer maybe, revised a bit', 'nothing much', 'phone at 21:00, cleaned']) {
+    for (const text of ['did stuff at 15:00, saw people', 'worked on physics, some sport', 'studied from 14:00 to 15:00 then blorped at 16:00', 'gym, then a beer maybe, revised a bit', 'gym, then a beer maybe', 'nothing much', 'phone at 21:00, cleaned']) {
       const start = () => { const app = student(); app.tell(TODAY, text, at(1290)); return app; }, seen = (app: Olympus) => JSON.stringify([lines(app), day(app).slips, day(app).wake, day(app).bed, gradeDay(app.world(at(1300)), TODAY).grade?.value]);
       for (const { key, q } of start().questions(TODAY, at(1290))) {
         const values: (number | string | boolean)[] = q.ask === 'slip' ? [true, false] : q.ask === 'done' ? [1, 0.5, 0] : q.ask === 'subject' ? ['maths', 'physics', 'cs'] : [...q.options]; kinds.add(q.ask);
@@ -90,6 +90,12 @@ describe('telling my day', () => {
     if (keys(one).length === 2) { const [a, b] = keys(one) as [string, string]; one.answer(TODAY, a, true, at(1291)); expect(count(one)).toBe(1); one.answer(TODAY, b, true, at(1292)); expect(count(one)).toBe(2); one.answer(TODAY, b, false, at(1293)); expect(count(one)).toBe(1); one.answer(TODAY, a, false, at(1294)); expect(count(one)).toBe(0); one.answer(TODAY, b, true, at(1295)); expect(count(one)).toBe(1); }
     for (const [said, n] of [[false, 1], [true, 2]] as const) { const app = start(); app.answer(TODAY, keys(app)[0]!, said, at(1291)); app.tell(TODAY, 'tiktok from 21:00 to 21:20', at(1296)); expect(count(app), `${said}`).toBe(n); }
     expect(keys(one)).toHaveLength(2);
+  });
+  it('the day after a party: the glasses are paid once, and "did nothing all day" is already an answer', () => {
+    const app = student(), eve = addDays(TODAY, -1); app.tell(eve, "gym 6 to 7, pre drinks at Tom's, 5 beers and 2 shots", at(1500, eve), true); expect(day(app, 600, eve).slips.alcohol).toBe(1);
+    app.tell(TODAY, 'up at noon, hungover. rien foutu de la journée', at(1400), true); expect(day(app, 1405).slips.alcohol).toBeUndefined();
+    const asked = app.questions(TODAY, at(1405)).filter(({ q }) => q.ask === 'done' && ['study', 'anki', 'business', 'sport'].includes(q.activity)); expect(plan(app, 1405).blocks.some((b) => b.activity === 'study')).toBe(true); expect(asked).toEqual([]);
+    const other = student(); other.tell(TODAY, 'hungover', at(1400), true); expect(day(other, 1405).slips.alcohol).toBe(1);
   });
   it('at most 3 questions about one day, whatever I write', () => {
     const app = student(); for (const [i, t] of ['did stuff', 'worked on physics', 'some sport', 'blorped a bit', 'saw people', 'studied'].entries()) { app.tell(TODAY, t, at(1250 + i)); const q = app.questions(TODAY, at(1250 + i)); expect(q.length).toBeLessThanOrEqual(3); const open = q.find((x) => x.answered === undefined); if (open) app.answer(TODAY, open.key, open.q.ask === 'activity' ? 'hobby' : open.q.ask === 'subject' ? 'maths' : open.q.ask === 'slip' ? false : 30, at(1250 + i)); }
@@ -245,6 +251,10 @@ describe('the notification section', () => {
   it('fills during the day, at most 4, never twice', () => {
     const app = student(); for (let m = 480; m < 1500; m += 20) app.inbox(at(m)); const l = rows(app.state, 'notice'); expect(l.length).toBeGreaterThan(0); expect(l.length).toBeLessThanOrEqual(4); expect(new Set(l.map((n) => n.at)).size).toBe(l.length); for (const n of l) expect(n.at).toBeLessThanOrEqual(at(1500).now);
   });
+  it('"your week is ready" only when that week tells something', () => {
+    const monday = (silent: number) => { const d = new Desk().me(); let day = TODAY; while (weekday(day) !== 1) day = addDays(day, 1); for (let i = silent + 6; i > silent; i--) d.told(addDays(day, -i)); let n = 0; const app = new Olympus(d.state, () => `w${n++}`, 'mac'); app.inbox(at(600, day)); return rows(app.state, 'notice').some((x) => x.code === 'week'); };
+    expect(monday(0)).toBe(true); expect(monday(9)).toBe(false);
+  });
 });
 
 describe('any evening, in any order', () => {
@@ -268,4 +278,16 @@ describe('any evening, in any order', () => {
     // Another device that receives the same events in the opposite order sees the same thing.
     const other = new LogState(); for (const e of [...app.state.events()].reverse()) other.apply(e); expect(new World(other, at(m).now, TZ, TODAY).plans.get(TODAY)).toEqual(p); expect(rows(other, 'block').map((b) => b.key).sort()).toEqual(rows(app.state, 'block').map((b) => b.key).sort());
   }), { numRuns: 60 }), 60_000);
+});
+
+describe('a step I told in my own words', () => {
+  const seller = () => { const app = student(30, (d) => d.put('planStep', 'p', { business: null, title: 'Sell my old bike', order: 0, done: false, doneOn: null, part: null })), all = plan(app).blocks, last = all.at(-1)!;
+    app.save([change('plan', TODAY, { blocks: [...all.filter((b) => b.end <= 1140), { ...last, activity: 'business', subject: null, sport: null, concepts: [], title: 'Sell my old bike', start: 1140, end: 1170, rest: false }] }) as Change], at(480)); return app; };
+  const step = (app: Olympus) => rows(app.state, 'planStep').find((x) => x.title === 'Sell my old bike')!, asked = (app: Olympus) => app.questions(TODAY, at(1300)).filter((x) => x.q.ask === 'done' && x.q.title === 'Sell my old bike');
+  it('"sold my old bike 80€" ticks it: no question left, and I can still take it back', () => {
+    const app = seller(); expect(plan(app).blocks.map((b) => b.title)).toContain('Sell my old bike'); app.tell(TODAY, 'sold my old bike 80€!! maths 1h', at(1290));
+    expect(asked(app).filter((x) => x.answered === undefined)).toEqual([]); expect(step(app).done).toBe(true); expect(lines(app).some((x) => x.includes('business'))).toBe(true);
+    const q = asked(app)[0]!; app.answer(TODAY, q.key, 0, at(1300)); expect(step(app).done).toBe(false); expect(lines(app).some((x) => x.includes('business'))).toBe(false); expect(asked(app)[0]!.answered).toBe(0);
+  });
+  it('sold something else: Zeus still asks', () => { const app = seller(); app.tell(TODAY, 'sold my old phone 80€, maths 1h', at(1290)); expect(step(app).done).toBe(false); expect(asked(app).map((x) => x.answered)).toEqual([undefined]); });
 });

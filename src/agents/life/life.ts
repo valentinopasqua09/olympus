@@ -1,4 +1,5 @@
 // Life: the things I want to live, my fun time, my mood. The only agent that defends free time.
+import type { FieldsOf } from '../../core/model/kinds.ts';
 import { addDays, daysBetween, type Day } from '../../core/day.ts';
 import type { Activity, RowOf } from '../../core/model/kinds.ts';
 import { minutesOf, type World } from '../world.ts';
@@ -38,14 +39,18 @@ export function dreams(world: World): Ranked[] {
     }).sort((a, b) => b.priority - a.priority || (a.dream.key < b.dream.key ? -1 : 1));
   });
 }
+const STEPS = ['Find out what it costs', 'Choose a date and tell someone', 'Do the first small part of it'] as const;
+/** The step a line of the plan speaks of, when it can be finished. "Put 20 euros aside each week" never is. */
+export const stepIn = (d: FieldsOf<'dream'>, title: string): string | null => { const step = title.startsWith(`${d.title}: `) ? title.slice(d.title.length + 2) : ''; return step && (step === d.step || (STEPS as readonly string[]).includes(step)) ? step : null; };
 /** What to do now for a dream: my own next step, or the first thing that blocks it. */
 export function nextStep(world: World, r: Ranked): string {
   const d = r.dream;
   if (r.blockedBy === 'before') { const first = world.all('dream').find((x) => d.prerequisites.includes(x.key) && !x.doneOn); if (first) return `First: ${first.title}`; }
-  if (d.step) return d.step;
+  const open = (step: string): boolean => !d.did.some((x) => x.step === step);
+  if (d.step && open(d.step)) return d.step;
   if (r.blockedBy === 'money') return `Put ${euros(d.cost ?? 0)} aside, a little each week`;
   if (r.blockedBy === 'season') return `Choose a date in ${MONTHS[Number(r.from.slice(5, 7)) - 1]}`;
-  return d.cost === null ? 'Find out what it costs' : 'Choose a date and tell someone';
+  return [...(d.cost === null ? [STEPS[0]] : []), STEPS[1], STEPS[2]].find(open) ?? 'Write your next step in Life';
 }
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -111,7 +116,7 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
     const top = clamp(best.priority / 100) * LIFE.dream, recent = world.last(7).some((d) => d.blocks.some((b) => b.title.toLowerCase().includes(best.dream.title.toLowerCase())));
     out.push({
       id: `life/dream/${best.dream.key}`, agent: 'life', title: `${best.dream.title}: ${nextStep(world, best)}`, tags: ['dream'], minutes: { min: 15, ideal: 25, max: 45 }, value: concave([[15, top * (recent ? 0.3 : 0.8)], [25, top * (recent ? 0.35 : 1)], [45, top * (recent ? 0.4 : 1.15)]]), energy: 'low', confidence: best.slack === null ? 1 / 3 : 1,
-      ...(best.deadline && best.slack !== null && best.slack >= 0 ? { deadline: best.deadline } : {}), reason: { code: best.slack === null ? 'life/dream' : best.slack <= 0 ? 'life/dream-now' : 'life/dream-when', data: { dream: best.dream.title, step: nextStep(world, best), age: best.dream.deadlineAge, left: best.slack === null ? '' : inDays(best.slack), priority: Math.round(best.priority) } }, what: { ...nothing, activity: 'hobby' },
+      ...(best.deadline && best.slack !== null && best.slack >= 0 ? { deadline: best.deadline } : {}), reason: { code: best.slack === null ? 'life/dream' : best.slack <= 0 ? 'life/dream-now' : 'life/dream-when', data: { dream: best.dream.title, step: nextStep(world, best), age: best.dream.deadlineAge, left: best.slack === null ? '' : best.slack < 60 ? inDays(best.slack) : best.slack < 700 ? `${Math.round(best.slack / 30)} months` : `${Math.round(best.slack / 365)} years`, priority: Math.round(best.priority) } }, what: { ...nothing, activity: 'hobby' },
     });
   }
   return obey(out, conditions, 'life', world.today);

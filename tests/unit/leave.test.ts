@@ -1,0 +1,38 @@
+// Holidays and trips said in the text: Zeus must not plan work at home for somebody on a beach.
+import { describe, expect, it } from 'vitest';
+import { Olympus } from '../../src/app/olympus.ts';
+import { change, row, rows, type Change } from '../../src/core/model/read.ts';
+import { addDays, momentOf, type Day } from '../../src/core/day.ts';
+import { EMPTY_CONTEXT } from '../../src/parser/context.ts';
+import { understand } from '../../src/parser/understand.ts';
+import { gradeOf } from '../../src/agents/zeus/grade.ts';
+import { planDay } from '../../src/agents/zeus/plan.ts';
+import { ago, Desk, TODAY } from './world.ts';
+
+const away = (text: string) => { const a = understand([{ text, writtenAt: 1300 }], EMPTY_CONTEXT).away; return a ? `${a.type} ${a.days ?? ''}|${a.weekday ?? ''}|${a.date ?? ''}` : ''; };
+describe('"on holiday until thursday"', () => {
+  it.each([['train to spain 4h, on holiday until thursday!! beach at sunset', 'trip |4|'], ['holidays until sunday, maths 1h', 'holiday |7|'], ["en vacances jusqu'à lundi", 'holiday |1|'], ["i'm away for a week, flight 2h", 'trip 7||'], ['vacances pour 2 semaines, dormi 10h', 'holiday 14||'], ['on holiday until the 28th', 'holiday ||28'], ["je pars en espagne jusqu'au 28", 'trip ||28'], ["on est en vacances jusqu'à dimanche", 'holiday |7|'], ['une partie de foot 1h, vacances jusqu’à lundi', 'holiday |1|'], ['away until tomorrow', 'trip 1||']])('%s', (text, answer) => { expect(away(text)).toBe(answer); });
+  it.each(['my sister is on holiday until sunday', 'mum is away until friday', '3 days until holidays', 'back from holiday, maths 1h', 'booked a holiday for a week in july', 'phone away from my desk for 2 hours', 'class until 5, away from my phone for 2 days', "worked until friday's deadline, no holidays", 'maths until 5', "besoin de vacances jusqu'à noël", 'read about the holidays 1h'])('not: %s', (text) => { expect(away(text)).toBe(''); });
+  const TZ = 'Europe/Paris', at = (day: Day, m: number) => ({ now: momentOf(day, m, TZ), tz: TZ }), saturday = '2026-11-14' as Day;
+  const app = () => { const a = new Olympus(); a.save([change('profile', 'me', { wake: 420, bed: 1410 }) as Change, change('concept', 'c', { subject: 'maths', title: 'Limits', importance: 4, difficulty: 3, since: '2026-11-01', hours: 5 }) as Change, change('classBlock', 'k', { weekday: 1, start: 480, end: 600, title: 'Maths', subject: 'maths' }) as Change], at(saturday, 400)); a.open(at(saturday, 480)); return a; };
+  it('is written down until that day, seen by the plan, and goes when the words go', () => {
+    const a = app(); a.tell(saturday, 'train to spain 4h, on holiday until thursday', at(saturday, 1310)); expect(row(a.state, 'period', `${saturday}/away`)).toMatchObject({ type: 'trip', from: saturday, until: '2026-11-19' });
+    const w = a.world(at('2026-11-16' as Day, 480)); expect(w.period('2026-11-16' as Day, 'trip')).toBeTruthy(); expect(w.classesOn('2026-11-16' as Day)).toEqual([]); expect(w.period('2026-11-20' as Day)).toBeUndefined();
+    const key = rows(a.state, 'dayText')[0]!.key; a.rewrite(saturday, key, 'train to spain 4h', at(saturday, 1320)); expect(rows(a.state, 'period')).toEqual([]);
+  });
+  it('a trip typed in Settings is not doubled', () => { const a = app(); a.save([change('period', 'p', { type: 'trip', from: saturday, until: '2026-11-21' as Day, title: 'Spain' }) as Change], at(saturday, 500)); a.tell(saturday, 'on holiday until thursday', at(saturday, 1310)); expect(rows(a.state, 'period')).toHaveLength(1); });
+  it('the day itself keeps its classes', () => { const a = app(), monday = '2026-11-16' as Day; a.tell(monday, 'class, then holidays until sunday', at(monday, 1310)); expect(row(a.state, 'period', `${monday}/away`)).toMatchObject({ type: 'holiday', from: '2026-11-17', until: '2026-11-22' }); });
+});
+describe('the plan of a day away', () => {
+  const plan = (trip: boolean, days = 5) => {
+    const d = new Desk().usual(30); for (const s of ['maths', 'physics', 'chemistry'] as const) for (let i = 0; i < 4; i++) d.put('concept', `${s}/${i}`, { subject: s, title: `${s} ${i}`, importance: 4, difficulty: 3, since: ago(40), hours: 5 });
+    d.put('exam', 'm', { subject: 'maths', title: 'Test', day: addDays(TODAY, days), start: 600, coefficient: 2 }).put('exam', 'p', { subject: 'physics', title: 'Test', day: addDays(TODAY, 18), start: 600, coefficient: 2 }); if (trip) d.put('period', 't', { type: 'trip', from: TODAY, until: addDays(TODAY, 3), title: 'Spain' });
+    return planDay(new Olympus(d.state, () => 'e', 'mac').world({ now: momentOf(TODAY, 470, 'Europe/Paris'), tz: 'Europe/Paris' }), TODAY, 's').fields.blocks.filter((b) => b.activity === 'study');
+  };
+  it('an exam in 20 days: a session at home, none on the beach', () => { expect(plan(false, 20).length).toBeGreaterThan(0); expect(plan(true, 20)).toEqual([]); });
+  it('on a trip: only the exam that is close', () => { const blocks = plan(true); expect(blocks.map((b) => b.subject)).toContain('maths'); expect(blocks.every((b) => b.subject === 'maths')).toBe(true); });
+});
+it('climbing was asked, I went to the gym: half of it counts', () => {
+  const of = (sport: string | null, minutes: number) => gradeOf({ lines: [{ agent: 'hercules', title: 'Climbing', activity: 'sport', sport: 'climbing', minutes: 60, weight: 1, rest: false }], advice: [], done: sport ? [{ activity: 'sport', subject: null, sport, minutes }] : [], slips: {}, severities: {}, weights: { money: 0, job: 0, hercules: 1, life: 0 } }).objectives;
+  expect(of('climbing', 60)).toBe(1); expect(of('gym', 60)).toBeCloseTo(0.5, 5); expect(of(null, 0)).toBe(0); /* half, and the usual small bonus for the rest */ expect(of('gym', 300)).toBeLessThan(0.75);
+});

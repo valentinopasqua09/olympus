@@ -1,5 +1,5 @@
 // Hercules: muscle, heart, performance and health. Hard work, but never without recovery.
-import { addDays, daysBetween } from '../../core/day.ts';
+import { addDays, daysBetween, type Day } from '../../core/day.ts';
 import type { World } from '../world.ts';
 import { clamp, mean, median } from '../stats.ts';
 import { nothing, obey, type AgentMind, type AgentReport, type Condition, type Knowledge, type Learned, type Period, type Proposal, type Trend } from '../types.ts';
@@ -95,9 +95,11 @@ export function health(world: World): Health {
     : b.readiness < 35 ? { code: 'fatigue', text: 'You are tired. Two easy days.' } : last.length >= 7 && world.knowsWeek && b.count7 < 2 ? { code: 'training', text: `${b.count7 === 0 ? 'No session' : 'Only 1 session'} in 7 days. Move ${world.winding ? 'tomorrow' : 'today'}.` } : slips >= 5 && world.knowsWeek ? { code: 'habits', text: often(world) } : { code: 'nothing', text: world.knowsWeek ? 'All good. Keep going.' : 'Give me a week. Then I will know your body.' };
   return { sleep, fitness: Math.round(b.fitness), fatigue: Math.round(b.fatigue), readiness: b.readiness, strength, jump: b.jump, slipsPerWeek: slips, first };
 }
+/** The pains of that day that nobody called healed since. */
+export const soreOf = (world: World, d: { day: Day; pains: string[] }): string[] => d.pains.filter((p) => !world.days.some((e) => e.day > d.day && e.healed.includes(p)));
 /** Muscles and pain words that must rest now, from the last 7 days. */
 export function painful(world: World): { muscles: Muscle[]; words: string[] } {
-  const words = [...new Set([...world.last(7), ...(world.day(world.today) ? [world.day(world.today)!] : [])].flatMap((d) => d.pains))].sort();
+  const words = [...new Set([...world.last(7), ...(world.day(world.today) ? [world.day(world.today)!] : [])].flatMap((d) => soreOf(world, d)))].sort();
   return { words, muscles: [...new Set(words.flatMap((w) => PAIN[w] ?? ((MUSCLES as readonly string[]).includes(w) ? [w as Muscle] : [])))] };
 }
 

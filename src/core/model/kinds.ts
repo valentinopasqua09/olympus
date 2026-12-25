@@ -73,6 +73,7 @@ export const KINDS = {
   dream: {
     title, deadlineAge: number(1, 120), importance: scale5, cost: maybe(cents()), minutes: maybe(integer(0, 1e6)), prepDays: integer(0, 20_000, 0),
     months: list(integer(1, 12), 12), prerequisites: list(id, 50), step: text(300, ''), doneOn: maybe(day()), memory: text(500, ''),
+    /** The small steps I answered "done" to, with their day: Zeus goes on to the next one. */ did: list(object({ step: text(300), day: day() }), 100),
   },
   mood: { day: day(), value: scale5 },
   // --- my days ---
@@ -95,7 +96,7 @@ export const KINDS = {
   dayFacts: {
     day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), slips: record(integer(0, 100)), confirmed: flag(false),
     /** I told this day myself. False: only the bedtime is known, from the next day. */
-    told: flag(false), sick: flag(false), distress: flag(false), pains: list(text(60), 20),
+    told: flag(false), sick: flag(false), distress: flag(false), pains: list(text(60), 20), /** "My wrist is fine now". */ healed: list(text(60), 20),
     /** Bad habits tapped in the quick log. The larger of the two counts is kept: text or taps. */
     tapped: record(integer(0, 100)),
     /** What I said I want to do the next day. */

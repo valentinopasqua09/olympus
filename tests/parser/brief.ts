@@ -12,7 +12,7 @@ export function brief(u: Understood): string[] {
   const asked = new Set(u.questions.flatMap((q) => (q.ask === 'activity' || (q.ask === 'slip' && q.block !== null) ? [q.block] : [])));
   const out = u.blocks.map((b, i) => {
     const s = b.said, time = s.start !== null && s.end !== null ? `${hm(s.start)}-${hm(s.end)}` : s.start !== null ? hm(s.start) : s.end !== null ? `-${hm(s.end)}` : s.minutes !== null ? `${s.minutes}m` : '';
-    const details = Object.entries(b.details).filter(([k]) => k !== 'session' && k !== 'muscles').sort().map(([k, v]) => `${k}=${v}`).join();
+    const details = Object.entries(b.details).filter(([k]) => k !== 'session' && k !== 'muscles' && k !== 'with').sort().map(([k, v]) => `${k}=${v}`).join();
     return `${name(b)}${asked.has(i) ? '?' : ''}${time ? ` ${time}` : ''}${details ? ` [${details}]` : ''}`;
   });
   if (u.wake !== null) out.push(`wake ${hm(u.wake)}`);

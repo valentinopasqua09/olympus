@@ -74,9 +74,10 @@ export function studyOf(world: World): Study {
       const ready = (t: Topic): boolean => t.needs.every((id) => { const p = topics.get(id), x = p && v.topics.get(id)!; return !p || p.subject !== s || p.known >= 0.35 || (done.get(x!) ?? 0) >= 60; });
       let total = 0;
       for (let m = STEP; m <= minutes; m += STEP) {
-        let best: Topic | null = null, most = -1;
-        for (const t of list) {
-          if (!ready(t)) continue; const old = done.get(t) ?? 0; let g = 0;
+        // A chapter waits for the one before it. But if the one before is not in this exam and I never told it, the exam still comes: then nothing waits.
+        const open = list.filter(ready); let best: Topic | null = null, most = -1;
+        for (const t of open.length ? open : list) {
+          const old = done.get(t) ?? 0; let g = 0;
           if (exams.length) { const a = value(t, old), b = value(t, old + STEP); groups.forEach((x, i) => { if (!x.has.has(t)) return; let sum = 0; for (let k = 0; k < N; k++) sum += toGrade((x.sum[k]! + b[i]![k]! - a[i]![k]!) / x.weight[k]!) - toGrade(x.sum[k]! / x.weight[k]!); g += ((counts(x.e) / typical) * sum) / N; }); }
           else { const l = topics.get(t.id)!; g = (0.15 * l.importance * (1 - l.known) * Math.exp(-old / 60 / l.need)) / l.need; }
           if (g > most) { most = g; best = t; }

@@ -5,7 +5,7 @@ import { calm, open, ready, visit } from './help.ts';
 test.skip(!process.env.OLYMPUS_LONG, 'needs three years of data: OLYMPUS_LONG=1');
 test.use({ timezoneId: 'Europe/Paris', locale: 'en-GB', contextOptions: { reducedMotion: 'reduce' } });
 test('three years inside: everything stays quick', async ({ page, browserName }, info) => {
-  test.setTimeout(180_000); await open(page, 'long', '16:40'); const times: Record<string, number> = {}, took = async (name: string, f: () => Promise<unknown>) => { const t = Date.now(); await f(); times[name] = Date.now() - t; };
+  test.setTimeout(180_000); page.setDefaultTimeout(20_000) /* it hung once, and nothing said where: now the step that waits is named */; await open(page, 'long', '16:40'); const times: Record<string, number> = {}, took = async (name: string, f: () => Promise<unknown>) => { const t = Date.now(); await f(); times[name] = Date.now() - t; };
   // Twice: the first one also warms the browser. The slower one counts.
   for (const n of [1, 2]) await took(`open ${n}`, async () => { await page.reload(); await ready(page); }); await calm(page);
   for (const to of ['plan', 'job', 'money', 'hercules', 'life', 'reports', 'inbox', 'settings']) { await visit(page, '#/'); await took(to, () => visit(page, `#/${to}`)); }

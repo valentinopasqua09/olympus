@@ -1,5 +1,5 @@
 // "Here is what I understood", once I agreed, becomes facts in the log.
-import { addDays, daysBetween, type Day } from '../../core/day.ts';
+import { addDays, daysBetween, weekday, type Day } from '../../core/day.ts';
 import type { LogState } from '../../core/log/state.ts';
 import type { FieldsOf } from '../../core/model/kinds.ts';
 import { change, remove, rows, type Change } from '../../core/model/read.ts';
@@ -72,7 +72,7 @@ export function confirm(state: LogState, day: Day, u: Understood): Change[] {
     add(change('block', `${day}/${i}`, fields) as Change);
   });
   for (const b of rows(state, 'block')) if (b.day === day && b.key.startsWith(`${day}/`) && Number(b.key.slice(day.length + 1)) >= u.blocks.length) add(remove('block', b.key));
-  add(change('dayFacts', day, { day, told: true, confirmed: true, slips: Object.fromEntries(Object.entries(u.slips).filter(([h]) => !h.startsWith('late-'))), sick: u.sick, distress: u.distress, pains: [...new Set(u.pains)].slice(0, 20), wishes: u.tomorrow.slice(0, 20).map((w) => ({ ...w })), ...(u.wake === null ? {} : { wake: u.wake }), ...(u.bed === null ? {} : { bed: u.bed }) }) as Change);
+  add(change('dayFacts', day, { day, told: true, confirmed: true, slips: Object.fromEntries(Object.entries(u.slips).filter(([h]) => !h.startsWith('late-'))), sick: u.sick, distress: u.distress, pains: [...new Set(u.pains)].slice(0, 20), healed: u.healed.slice(0, 20), wishes: u.tomorrow.slice(0, 20).map(({ activity, subject, sport }) => ({ activity, subject, sport })), ...(u.wake === null ? {} : { wake: u.wake }), ...(u.bed === null ? {} : { bed: u.bed }) }) as Change);
   // "I went to bed at 2" told the next day belongs to the night before.
   if (u.lastBed !== null) { const before = addDays(day, -1), known = state.get('dayFacts', before)?.fields.get('bed')?.value; if (known === undefined || known === null) add(change('dayFacts', before, { day: before, bed: u.lastBed }) as Change); }
   if (u.mood !== null) add(change('mood', day, { day, value: u.mood }) as Change);
@@ -87,5 +87,28 @@ export function confirm(state: LogState, day: Day, u: Understood): Change[] {
     const waiting = exams.filter((e) => e.subject === g.subject && e.grade === null && e.day <= day && daysBetween(e.day, day) <= 45).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
     add(change('exam', waiting?.key ?? `${day}/told/${g.subject}`, waiting ? { grade: g.value } : { subject: g.subject, title: 'Test', day, grade: g.value }) as Change);
   }
+  // An exam I announce ("maths exam tomorrow at 8") is written down. One already typed keeps its place, and only gets the hour it missed.
+  const next = `${day}/next/`, wanted = new Set<string>(), kept = new Set<string>(), moved = (mark: string): { exam: string; from: string; to: string } | null => { const v = rows(state, 'setting').find((x) => x.key === mark)?.value; return v ? JSON.parse(v) as never : null; };
+  for (const { subject, exam } of u.tomorrow) if (subject && exam) {
+    let in_ = exam.days ?? 0; if (exam.date) { while (++in_ < 300) { const d = addDays(day, in_); if (Number(d.slice(8)) === exam.date && (!exam.month || Number(d.slice(5, 7)) === exam.month)) break; } if (in_ >= 300) continue; } else if (exam.days === null) in_ = ((exam.weekday! - weekday(day) + 6) % 7) + 1;
+    const when = addDays(day, in_), key = `${next}${subject}`, others = exams.filter((e) => e.subject === subject && e.key !== key && e.grade === null && e.day > day), same = others.find((e) => e.day === when);
+    // "Moved to friday": the nearest one changes its day, once. The old day is kept aside: if the words go, it comes back.
+    if (exam.moved) {
+      const mark = `${day}/moved/${subject}`, had = moved(mark), old = exams.find((e) => e.key === had?.exam) ?? exams.filter((e) => e.subject === subject && e.key !== key && e.grade === null && e.day >= day && daysBetween(day, e.day) <= 60).sort((a, b) => (a.day < b.day ? -1 : 1))[0];
+      if (old) { kept.add(mark); if (had?.to !== when) add(change('exam', old.key, { day: when, ...(exam.start === null ? {} : { start: exam.start }) }) as Change, change('setting', mark, { value: JSON.stringify({ exam: old.key, from: had?.from ?? old.day, to: when }) }) as Change); continue; }
+    }
+    if (same) { if (same.start === null && exam.start !== null) add(change('exam', same.key, { start: exam.start }) as Change); continue; }
+    if (exam.days === null && others.some((e) => daysBetween(day, e.day) <= 21)) continue; // "on friday", and I typed another day: what I typed wins
+    wanted.add(key); add(change('exam', key, { subject, title: 'Exam', day: when, start: exam.start }) as Change);
+  }
+  for (const { key } of rows(state, 'setting')) if (key.startsWith(`${day}/moved/`) && !kept.has(key)) { const m = moved(key); if (m) { if (exams.find((e) => e.key === m.exam)?.day === m.to) add(change('exam', m.exam, { day: m.from }) as Change); add(change('setting', key, { value: '' }) as Change); } }
+  for (const e of exams) if (e.key.startsWith(next) && !wanted.has(e.key) && e.grade === null) add(remove('exam', e.key));
+  // "On holiday until thursday". What I typed in Settings wins; when the words go, the holiday goes.
+  const mine = `${day}/away`, periods = rows(state, 'period'), had = periods.find((p) => p.key === mine);
+  if (u.away) {
+    const { type, days, weekday: on, date } = u.away; let until = addDays(day, days ?? (on === null ? 0 : ((on - weekday(day) + 6) % 7) + 1));
+    if (date !== null) { until = addDays(day, 1); for (let i = 0; i < 45 && Number(until.slice(8)) !== date; i++) until = addDays(until, 1); }
+    if (!periods.some((p) => p.key !== mine && p.type !== 'sick' && p.from <= addDays(day, 1) && p.until >= addDays(day, 1))) add(change('period', mine, { type, /* today's classes took place: only a free day of travel starts at once */ from: type === 'trip' && !rows(state, 'classBlock').some((c) => c.weekday === weekday(day)) ? day : addDays(day, 1), until: until > day ? until : addDays(day, 1), title: '' }) as Change);
+  } else if (had) add(remove('period', mine));
   return out;
 }

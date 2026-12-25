@@ -74,6 +74,16 @@ describe('the plan', () => {
     const at = (sport: string | null) => { const d = student().told(ago(1)).told(TODAY); if (sport) d.block(TODAY, 'sport', 600, { sport, minutes: 25 }); return replan(d.world(13 * 60), 's').fields.blocks.some((b) => b.activity === 'sport'); };
     expect(at(null)).toBe(true); expect(at('walking')).toBe(false);
   });
+  // Found on 25 December, played by hand: the day after a dark evening was graded 6 out of 20, for 30 minutes of physics.
+  it('the day after a dark evening: no work, no grade, kind words; but 30 minutes when the exam is tomorrow', () => {
+    const work = (w: World) => planOf(w).blocks.filter((b) => !b.rest && b.agent !== 'life').length;
+    expect(work(student().told(ago(1), { distress: true }).world())).toBe(0);
+    const near = student().told(ago(1), { distress: true }).put('exam', 'x', { subject: 'maths', title: 'Test', day: addDays(TODAY, 1), start: 600, coefficient: 2 }).world(); expect(planOf(near).blocks.filter((b) => b.activity === 'study').reduce((s, b) => s + minutesOf(b), 0)).toBeLessThanOrEqual(30);
+    const r = dayReport(student().told(ago(1), { distress: true }).told(TODAY).world(), TODAY, null); expect(r.result).toEqual({ grade: null, why: 'after-distress' }); expect(r.problem).toBe(''); expect(r.codes.win).toBe('win/after');
+    // Nobody counts bad habits with somebody who comes back from a night like that.
+    const w = student().told(ago(1), { distress: true }).told(TODAY).world(); expect(questionsFor(w, TODAY, understand([{ text: 'a bit better. walked 1h', writtenAt: 1300 }], EMPTY_CONTEXT))).toEqual([]);
+    expect(dayReport(student().told(ago(2), { distress: true }).told(TODAY).world(), TODAY, null).result.why).not.toBe('after-distress');
+  });
   it('ill or in distress: almost nothing', () => { for (const f of [{ sick: true }, { distress: true }]) { const w = student().told(ago(1), f).world(), p = planOf(w); expect(p.light).toBe(true); expect(p.blocks.filter((b) => !b.rest && b.agent !== 'life').reduce((s, b) => s + minutesOf(b), 0)).toBeLessThanOrEqual(30); expect(p.blocks.some((b) => b.activity === 'sport' && !b.rest)).toBe(false); } });
   it('after being ill, a gentle restart, then normal days again', () => {
     // Ill for `ill` days, until `gap` days ago. After that, days I told or not.
@@ -266,6 +276,10 @@ describe('a month with three illnesses', () => {
       d.put('block', `${day}/b`, { day, start: 540, end: 540 + 360 - study, activity: 'business', title: 'x' }); if (study) d.put('block', `${day}/s`, { day, start: 900, end: 900 + study, activity: 'study', subject: 'maths', title: 'x' }); } return capacity(d.world(), TODAY).minutes; };
     expect(life(0)).toBeLessThanOrEqual(75); expect(life(30)).toBeGreaterThan(life(0) + 40); expect(life(150)).toBeGreaterThan(200);
     expect(life(0, 3), 'one more hour in the week of an exam').toBe(life(0) + 60); expect(life(0, 12), 'not twelve days before').toBe(life(0));
+  });
+  it('telling one day in two: the silent days count a little, so the ask stays careful', () => {
+    const life = (every: number) => { const d = new Desk().me(); for (let i = 41; i >= 1; i--) if (i % every === 0 || i === 1) d.told(ago(i)).block(ago(i), 'study', 800, { minutes: 60 + 40 * (Math.floor(i / 3) % 7), subject: 'maths' }); return capacity(d.world(), TODAY).minutes; };
+    expect(life(3)).toBeLessThan(0.85 * life(1)); expect(life(3)).toBeGreaterThan(90);
   });
   it('never close to twice what I really managed: 150 minutes at most', () => { const w = month(bad, quiet); expect(capacity(w, TODAY).minutes).toBeLessThanOrEqual(120); const work = planDay(w, TODAY, 's').fields.blocks.filter((b) => !b.rest && ['study', 'anki', 'sport', 'business'].includes(b.activity)).reduce((s, b) => s + minutesOf(b), 0); expect(work).toBeLessThanOrEqual(150); });
   it('hardly any news for a month: 2 hours at most until I am back; a new person is not a silent one', () => {

@@ -33,6 +33,11 @@ describe('many possible versions of me', () => {
     const left = (correct: number) => { const d = evenings(student(), [30, 27, 24, 20], [], 60); for (const i of [15, 10, 5]) { d.told(ago(i)); d.put('anki', `${i}`, { subject: 'maths', day: ago(i), reviewed: 60, fresh: 0, minutes: 12, correct }); } const v = versionsOf(d.world()); return mean(v.bySubject.get('maths')!.flatMap((t) => Array.from(t.known, (_, k) => v.recall(t, k, v.today + 20)))); };
     expect(left(0.95)).toBeGreaterThan(left(0.4) + 0.02);
   });
+  it('an exam still counts when the chapter before it was never told', () => {
+    const chain = (exam: string[]) => { const d = student(exam); for (const k of ['b', 'c', 'd']) d.put('concept', k, { subject: 'maths', title: k, importance: 3, difficulty: 3, prerequisites: ['a'], since: ago(40) }); return studyOf(d.world()); };
+    expect(chain(['b', 'c', 'd']).gain('maths', 60)).toBeGreaterThan(0); expect(chain(['b', 'c', 'd']).focus('maths', 2).map((t) => t.id)).not.toContain('a');
+    expect(chain(['a', 'b', 'c', 'd']).focus('maths', 1)[0]!.id).toBe('a'); // in the same exam, the first chapter still comes first
+  });
   it('chapters of the exam not seen in class yet count: the same hour brings less', () => {
     const gain = (exam: string[]) => studyOf(evenings(student(exam), [9, 6], []).world()).gain('maths', 60);
     expect(gain(['a', 'b', 'c', 'd', 'later-1', 'later-2', 'later-3', 'later-4'])).toBeLessThan(gain(['a', 'b', 'c', 'd']) * 0.8);

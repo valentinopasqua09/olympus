@@ -1,0 +1,21 @@
+# Whole evenings dictated by voice, no punctuation, 25 December: 16 of 20 at the first reading, 17 when another custom of these files is not counted as a fault.
+so today I woke up at 8 I had class until noon then I ate and I studied physics from 2 to 4 and after that I went to the gym for an hour => wake 8:00; class -12:00; meal; study:physics 14:00-16:00; sport:gym 60m
+alors ce matin je me suis levé à 7 heures j'ai fait une heure de maths puis je suis allé en cours jusqu'à 16 heures et ce soir j'ai joué au foot pendant 1 heure et demie => wake 7:00; study:maths 60m; class -16:00; sport:football 90m
+I got up at 9 did nothing special in the morning then chemistry for two hours and I watched a movie with my girlfriend => wake 9:00; rest; study:chemistry 120m; social
+aujourd'hui j'ai pas fait grand chose j'ai scrollé une heure et j'ai fait 30 minutes de physique => scrolling 60m; study:physics 30m
+okay so I had my maths exam this morning it went really well then I had lunch with friends and I took a nap for 45 minutes => exam:maths; social; nap 45m
+j'ai travaillé sur mon site de 10 heures à midi puis j'ai mangé puis j'ai révisé l'informatique pendant 2 heures => business 10:00-12:00; meal; study:cs 120m
+I went running this morning for 30 minutes then I worked on my physics homework until 1 and in the afternoon I sold two pairs of shoes for 80 euros => sport:running 30m; study:physics -13:00; +80.00
+je suis rentré à 18 heures j'ai fait mes devoirs de maths pendant une heure j'ai mangé et je me couche à 23 heures => study:maths 60m; meal; bed 23:00
+today was pretty bad I slept only 5 hours I was late for class and I played video games all evening => mood 2; sleep 300m; class; video-games
+ce matin muscu pendant une heure ensuite chimie pendant deux heures ensuite repas avec ma famille et ce soir 20 minutes d'anki => sport:gym 60m; study:chemistry 120m; family; anki 20m
+I spent the whole morning on my business I sent 40 emails and got 2 clients then I did an hour of maths => business; study:maths 60m
+j'ai mal au genou donc pas de foot aujourd'hui à la place j'ai fait 2 heures de physique => pain knee; not sport:football; study:physics 120m
+woke up at 10 because I went to bed at 3 I feel terrible I did one hour of cs and that's it => wake 10:00; lastbed 27:00; mood 1; study:cs 60m
+je me suis levé à 6 heures 30 j'ai couru 5 kilomètres puis cours de 8 heures à midi et cet après-midi révision de maths de 14 heures à 17 heures => wake 6:30; sport:running; class 8:00-12:00; study:maths 14:00-17:00
+I had two beers with Tom last night and today I studied maths for 3 hours => study:maths 180m
+cet après-midi j'ai aidé ma mère à faire les courses et après j'ai fait mon exposé d'anglais pendant une heure et demie => chores; study 90m
+I did my flashcards for 20 minutes on the bus then lectures from 9 to 1 then lunch then the library from 2 to 6 for chemistry => anki 20m; class 9:00-13:00; meal; study:chemistry 14:00-18:00
+aujourd'hui repos complet j'ai dormi jusqu'à 11 heures j'ai regardé des séries et j'ai appelé ma grand-mère => rest; wake 11:00; hobby; family
+I played tennis from 6 to 7 30 then dinner then an hour of physics and I'm going to bed at 11 => sport:tennis 18:00-19:30; meal; study:physics 60m; bed 23:00
+j'ai eu 12 en maths je suis un peu déçu mais j'ai retravaillé le chapitre pendant une heure => grade maths 12; mood 2; study:maths 60m

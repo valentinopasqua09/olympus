@@ -15,6 +15,10 @@ export interface ReadingContext {
   /** Habits I added myself, with the words I use for them. */
   habits: { key: string; words: string[] }[];
   learned: { word: string; activity: Activity; subject: Subject | null; sport: string | null }[];
+  /** I drank the day before, and that day already counts it: a hangover is not a second party. */
+  drankBefore?: boolean;
+  /** I tapped the worst mood for this day. */
+  awful?: boolean;
 }
 export interface DayText { text: string; /** Minutes of my day. More than 28 h = written the next morning. */ writtenAt: number; /** Written on the day after: "yesterday" is the day I tell. */ late?: boolean }
 
@@ -31,6 +35,10 @@ export interface ReadBlock {
 }
 export interface NotDone { activity: Activity; subject: Subject | null; sport: string | null; why: 'denied' | 'intended' | 'skipped' | 'almost' }
 export interface Wish { activity: Activity; subject: Subject | null; sport: string | null }
+/** In so many days, or the next day with this number (Monday 1 … Sunday 7). */
+export interface Announced { start: number | null; days: number | null; weekday: number | null; /** "On 24 november", "the 24th". */ date?: number; month?: number | null; /** "Moved to friday": the exam I already have changes its day. */ moved?: true }
+/** Away, or no classes, from this day until a day I said: one of the three is known. */
+export interface Away { type: 'holiday' | 'trip'; days: number | null; weekday: number | null; /** "Until the 28th". */ date: number | null }
 export interface Money { type: 'investment' | 'cost' | 'revenue'; cents: number; business: string | null }
 /** One tap to answer. `options` are values, the screen writes the words. */
 export type Question =
@@ -47,14 +55,16 @@ export type Question =
 export interface Understood {
   blocks: ReadBlock[];
   wake: number | null; bed: number | null; /** Going to bed the night before: belongs to the day before. */ lastBed: number | null; sleepMinutes: number | null;
-  mood: number | null; drinks: number | null; sick: boolean; pains: string[]; weightKg: number | null;
+  mood: number | null; drinks: number | null; sick: boolean; pains: string[]; /** What does not hurt any more. */ healed: string[]; weightKg: number | null;
   grades: { subject: Subject; value: number }[];
   money: Money[];
   /** Habit key -> how many times. Only what is certain: a doubt becomes a question. */
   slips: Record<string, number>;
-  notDone: NotDone[]; /** What I say about the days to come. `later`: not tomorrow ("next friday"). */ tomorrow: (Wish & { later?: true })[];
+  notDone: NotDone[]; /** What I say about the days to come. `later`: not tomorrow ("next friday"). */ tomorrow: (Wish & { later?: true; /** An exam I announce: its hour, and its day when I said one. */ exam?: Announced })[];
   questions: Question[];
   /** Words that meant nothing to Zeus. Shown, never hidden. */
   unknown: { quote: string; span: Span }[];
-  distress: boolean;
+  distress: boolean; away: Away | null;
+  /** "Did nothing all day": nothing planned was done, so nobody asks about it. */
+  idle?: true;
 }

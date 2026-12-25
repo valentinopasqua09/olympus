@@ -6,7 +6,7 @@ import type { World } from '../world.ts';
 import type { Condition, ConditionKind, Data } from '../types.ts';
 import { dayName, duration, plural, SUBJECT_NAME } from '../words.ts';
 import { bodyOf } from '../hercules/body.ts';
-import { painful } from '../hercules/hercules.ts';
+import { painful, soreOf } from '../hercules/hercules.ts';
 import { fun, mood } from '../life/life.ts';
 import { stopSignal } from '../money/money.ts';
 import { minutesOf } from '../world.ts';
@@ -21,13 +21,15 @@ export function conditionsFor(world: World, day: Day = world.today): Condition[]
   // --- 1. health ---
   if (light) {
     const why = light === 'sick' ? 'You are ill. Rest comes first.' : 'Hard moment. Today stays light.';
-    out.push(make('hercules', 'requireRest', {}, day, day, 1, `${light}/rest`, {}, why), make('money', 'maxMinutes', { minutes: 0 }, day, day, 1, `${light}/money`, {}, why), make('job', 'maxMinutes', { minutes: 30 }, day, day, 1, `${light}/job`, { minutes: 30 }, why));
+    // After a dark evening nobody owes any work, unless an exam is one or two days away: then 30 minutes make the fear smaller.
+    const work = light === 'distress' && !world.exams.some((e) => e.grade === null && e.day > day && e.day <= addDays(day, 2)) ? 0 : 30;
+    out.push(make('hercules', 'requireRest', {}, day, day, 1, `${light}/rest`, {}, why), make('money', 'maxMinutes', { minutes: 0 }, day, day, 1, `${light}/money`, {}, why), make('job', 'maxMinutes', { minutes: work }, day, day, 1, `${light}/job`, { minutes: work }, why));
   }
   const ease = light ? null : easing(world, day);
   if (ease) out.push(make('hercules', 'maxMinutes', { minutes: 30 }, day, day, 1, 'sick/easy', { days: ease.since }, ease.heard ? 'You were ill. Start again gently: a short day, 30 min of easy sport at most.' : 'Ill, and no news since. A short day, 30 min of easy sport at most.'));
   const pain = painful(world);
   if (pain.words.length) {
-    const last = world.days.filter((d) => d.pains.length && d.day <= day).at(-1)!.day, until = addDays(last, 7), first = world.days.find((d) => d.day >= addDays(last, -6) && d.pains.length)!.day;
+    const last = world.days.filter((d) => soreOf(world, d).length && d.day <= day).at(-1)!.day, until = addDays(last, 7), first = world.days.find((d) => d.day >= addDays(last, -6) && soreOf(world, d).length)!.day;
     if (until >= day) for (const m of pain.muscles) out.push(make('hercules', 'forbidTag', { tag: `muscle:${m}` }, first, until, 1, 'pain', { where: pain.words.join(', '), muscle: m }, `Pain: ${pain.words.join(', ')}. No ${pain.muscles.join(', ')} until ${dayName(until)}. See a doctor if it stays.`));
   }
   if (body.jump > 1.6 && body.weekLoad > 1200) out.push(make('hercules', 'maxMinutes', { minutes: 40 }, day, addDays(day, 1), 1, 'load-jump', { jump: body.jump.toFixed(1) }, `${body.jump.toFixed(1)} times your usual week of training. 40 min at most.`));
@@ -43,7 +45,7 @@ export function conditionsFor(world: World, day: Day = world.today): Condition[]
   const next = world.exams.filter((e) => e.day > day && e.grade === null && daysBetween(day, e.day) <= 5)[0];
   if (next) {
     const name = SUBJECT_NAME[next.subject], left = daysBetween(day, next.day);
-    out.push(make('money', 'maxMinutes', { minutes: 30 }, addDays(next.day, -5), addDays(next.day, -1), 3, 'exam/money', { subject: name, days: left }, `${name} exam in ${plural(left, 'day')}. Money: 30 min a day at most.`));
+    out.push(make('money', 'maxMinutes', { minutes: 30 }, addDays(next.day, -5), addDays(next.day, -1), 3, 'exam/money', { subject: name, days: left }, `${name} exam ${left === 1 ? 'tomorrow' : `in ${plural(left, 'day')}`}. Money: 30 min a day at most.`));
     if (left === 1) out.push(make('hercules', 'maxMinutes', { minutes: 45 }, day, day, 3, 'exam/sport', { subject: name }, `${name} exam tomorrow. Light sport only.`));
   }
   // --- 4. the rest ---

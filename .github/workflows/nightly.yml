@@ -6,10 +6,23 @@ on:
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
+  date:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { day: '${{ steps.d.outputs.day }}' }
+    steps: [{ id: d, run: 'echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"' }]
+  # Zeus against his rivals, on whole lives never seen before. As many lives as at a gate: with fewer, luck decides (D143).
+  # The right subject has its own check, "Right subject" (D146). It starts when this run ends and reads the scores "night-scores".
+  lives:
+    needs: date
+    uses: ./.github/workflows/lives.yml
+    with: { group: night, date: '${{ needs.date.outputs.day }}' }
   night:
+    needs: date
     runs-on: ubuntu-latest
     timeout-minutes: 340
     env:
+      SIM_DATE: ${{ needs.date.outputs.day }}
       VITE_BACKEND_URL: ${{ vars.BACKEND_URL }}
       VITE_BACKEND_KEY: ${{ vars.BACKEND_KEY }}
     steps:
@@ -19,14 +32,8 @@ jobs:
       - run: npm ci
       - run: npm test
       # Twelve people, new luck every night. The failing seed is written in the log.
-      - run: SIM_GROUP=night SIM_SEEDS=6 SIM_DATE=$(date -u +%F) npx vitest run tests/sim/life.test.ts
-      - run: SIM_GROUP=night SIM_SEEDS=4 SIM_DAYS=365 SIM_DATE=$(date -u +%F) npx vitest run tests/sim/reading.test.ts
-      # Zeus against his rivals, on whole lives never seen before. As many lives as at a gate: with fewer, luck decides (D143).
-      - run: SIM_GROUP=night SIM_SEEDS=5 SIM_DAYS=365 ZEUS_FULL=1 SIM_DATE=$(date -u +%F) npx vitest run tests/sim/zeus.test.ts
-      # The right subject has its own check, "Right subject" (D146). It starts when this job ends and reads these scores.
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with: { name: night-scores, path: .cache/score-night.json, include-hidden-files: true, if-no-files-found: ignore }
+      - run: SIM_GROUP=night SIM_SEEDS=6 npx vitest run tests/sim/life.test.ts
+      - run: SIM_GROUP=night SIM_SEEDS=4 SIM_DAYS=365 npx vitest run tests/sim/reading.test.ts
       # The next two run even after a red test: the last one is what keeps Supabase awake.
       - run: node scripts/planted.ts
         if: ${{ !cancelled() }}
@@ -35,7 +42,7 @@ jobs:
         if: ${{ !cancelled() }}
   report:
     # The page of the night, on its own branch: https://github.com/valentinopasqua09/olympus/blob/night-report/SIM_REPORT.md
-    needs: night
+    needs: [date, night, lives]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -48,12 +55,12 @@ jobs:
         continue-on-error: true
         with: { name: night-scores, path: .cache }
       - run: git fetch -q origin night-report && git show FETCH_HEAD:SIM_HISTORY.json > SIM_HISTORY.json || true
-      - run: RUN="night of $(date -u +%F)" node scripts/sim-report.ts night 5 $(date -u +%F)
+      - run: RUN="night of ${{ needs.date.outputs.day }}" node scripts/sim-report.ts night 5 ${{ needs.date.outputs.day }}
       # A green night opens the lock of the page online for these engines (scripts/lab.ts).
-      - if: needs.night.result == 'success'
-        run: node scripts/lab.ts write "night of $(date -u +%F)" night
+      - if: needs.night.result == 'success' && needs.lives.result == 'success'
+        run: node scripts/lab.ts write "night of ${{ needs.date.outputs.day }}" night
       - name: Keep the page
-        env: { RESULT: '${{ needs.night.result }}' }
+        env: { RESULT: "${{ needs.night.result == 'success' && needs.lives.result == 'success' && 'success' || 'failure' }}" }
         run: |
           mkdir .page && cp SIM_REPORT.md SIM_HISTORY.json .page/ && if [ "$RESULT" = success ]; then cp LAB.json .page/; fi
           { [ "$RESULT" = success ] && echo "# 🟢 The night of $(date -u +%F) is green" || echo "# 🔴 Something failed in the night of $(date -u +%F): see the tab Actions, Night"; echo; cat SIM_REPORT.md; } > .page/SIM_REPORT.md

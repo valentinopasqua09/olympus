@@ -89,6 +89,12 @@ describe('what Hercules never does', () => {
     const d = new Desk(); for (let i = 1; i <= 14; i++) d.told(ago(i)); const said = (minute: number) => health(d.world(minute)).first;
     expect(said(600)).toEqual({ code: 'training', text: 'No session in 7 days. Move today.' }); expect(said(1385).text).toBe('No session in 7 days. Move tomorrow.');
   });
+  it('the same week told twice is not a jump, even in my first days; and silence never is', () => {
+    const life = (first: number, last: number) => { const d = new Desk().me(); for (let i = first; i >= last; i--) { d.told(ago(i)); if (i % 2) d.block(ago(i), 'sport', 1080, { minutes: 75, sport: 'climbing' }); } return d.world(); };
+    for (const first of [8, 9, 10, 11, 12, 13, 14, 16]) { const w = life(first, 1); expect(bodyOf(w).jump, `day ${first}`).toBeLessThan(1.5); expect(conditionsFor(w).some((x) => x.code === 'load-jump'), `day ${first}`).toBe(false); }
+    // Two days told, then nine days of nothing: nobody says that I train too much.
+    for (const last of [5, 8, 10]) { const w = life(last + 2, last); expect(bodyOf(w).jump, `silent for ${last}`).toBeLessThan(1.6); expect(conditionsFor(w).some((x) => x.code === 'load-jump'), `silent for ${last}`).toBe(false); }
+  });
   it('a sudden jump of training is cut', () => {
     const d = new Desk().usual(50); for (let i = 1; i <= 6; i++) d.block(ago(i), 'sport', 700, { sport: 'running', minutes: 110, effort: 8 });
     const w = d.world(); expect(bodyOf(w).jump).toBeGreaterThan(1.6); expect(conditionsFor(w).some((x) => x.code === 'load-jump' && x.params.minutes === 40)).toBe(true); expect(['load-jump', 'fatigue']).toContain(health(w).first.code);

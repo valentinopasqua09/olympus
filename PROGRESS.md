@@ -1,6 +1,6 @@
 # Progress
 
-**Step 5 of 9 finished. Steps 6 and 7 are built; one joint gate judges them** (first try refused, D153; locked v15/v16, D185, on GitHub: `gh run list --workflow gate.yml`, D178). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since
+**Step 5 of 9 finished. Steps 6 and 7 are built; one joint gate judges them** (first try refused, D153; second cut by GitHub's time limit without a score, D199; now locked v17/v18, in parts on 5 machines: `gh run list --workflow gate.yml`). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -9,7 +9,7 @@
 - Step 3: Zeus reads the text (`src/parser/`): times, negation, corrections, other people, own words, learning, questions, distress
 ## Step 4, done (D47-D82)
 - The four agents (`src/agents/job|hercules|money|life`), planner, conditions, grade, questions, voice, reports, notifications (`src/agents/zeus`)
-- SimLab: exact judge (tested against a slow calculation), 3 rivals, dice instead of Hercules, critic with 60 rules, work-time check
+- SimLab: exact judge (tested against a slow calculation), 3 rivals, dice instead of Hercules, critic with 63 rules, work-time check
 - Job's engine (`src/agents/job/versions.ts`): 60 possible versions of me, corrected by my grades and cards (D67-D75)
 
 ## Right subject: about 64%. Neither 80% nor 90% is reached
@@ -23,16 +23,16 @@
 ## Step 6, built (D147-D152)
 - The tour: `src/app/setup.ts` (logic), `src/ui/screens/Start.tsx` (20 screens), `src/app/week.ts`, `src/core/secret.ts`, `src/app/link.ts`. Tests: `tests/e2e/start.spec.ts` (robot beginner: 6 to 7 minutes), `tests/unit/setup.test.ts`, `tests/sim/start.test.ts`
 
-## Step 7, built, waiting for the gate (D154-D185)
+## Step 7, built, waiting for the gate (D154-D199)
 - Two devices: `src/core/exchange.ts`, `src/app/between.ts` (worker), `src/app/sync.ts` (screen side), `src/app/link.ts`. Calls: `src/app/calls.ts`, `src/app/push.ts`. Updates: `src/app/update.ts`, `src/sw.ts`. Self-check: `src/app/care.ts`, `src/ui/care.ts`, `src/ui/screens/Care.tsx`
 - The lock of the page online: `scripts/lab.ts`, `LAB.json`. History of the scores: `SIM_HISTORY.json`. Days played by three different people on 24 December: every "no" fixed (D170-D172, D176, D182, D183). 328 new messages read, all repaired (D185); about 1 unseen message in 7 still has a fault
 - The server's own database code runs in the tests (`tests/server/local.ts`, PGlite). The 16 disasters are listed in `tests/unit/disasters.test.ts`. `NERVOUS=1` doubles every tap of the screen tests
 - **The real sync server is full** (5 spaces of 5, made by my own tests, D160). The owner pastes `supabase/cleanup-2026-12-24.sql` once in the project olympus; then `npm run test:real` and the two-device test on the real server
 
 ## Exact next action
-1. Gate 6+7: when the run of `gate.yml` ends, `gh run download <id> -D .cache/gate-scores`, copy `score-locked*.json` to `.cache/`, `RUN="gate 7" OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`, `node scripts/lab.ts write "gate 7" locked,locked-b`, decision, commit, push. Red: fix the cause, raise the locked versions, again
+1. Gate 6+7: when the run of `gate.yml` ends, `gh run download <id> -D .cache/gate-scores`, copy `locked-scores/` and `locked-b-scores/` `score-locked*.json` to `.cache/`, `RUN="gate 7" OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`, `node scripts/lab.ts write "gate 7" locked,locked-b`, decision, commit, push. Red: fix the cause, raise the locked versions, again
 2. Then `PUBLISH = yes` (only if everything is green) and check the live page
-3. Step 8: first the seven reader faults of D186 (`.cache/step8-faults.txt`, answers already written). Then `gh workflow run round.yml -f name=round-a` (fresh names), read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
+3. Step 8: the first repairs are done (D188-D204: long, crossed and dictated messages, exam days, eight people played by hand, dark evenings). Now `gh workflow run round.yml -f name=round-a` (fresh names), read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
 4. MORNING.md and `review/` stay up to date (local only; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`). The owner asked on 24 December to go on without waiting
 ## Known bugs / risks
 - Run long things under `caffeinate -is` on the charger (`-i` alone is ignored once the Mac has slept)

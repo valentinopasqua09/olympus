@@ -49,7 +49,9 @@ export function capacity(world: World, day: Day): { minutes: number; usual: numb
   // Whatever the day, never close to twice what I usually manage.
   // Six hours of my own business say nothing about the studies I leave aside every day: the ask starts small, and grows with what I do of it.
   const lines = world.last(14).map((d) => kept(world, d.day)).filter((k) => k !== null), soon = world.exams.some((e) => e.grade === null && e.day > day && e.day <= addDays(day, 7)), small = lines.length >= 6 ? PACE.small + PACE.ramp * mean(lines.map((k) => k.done)) + (soon ? PACE.exam : 0) : Infinity;
-  const all = lately(world, day), most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown, top = Math.min(most, small, easing(world, day) || quiet(world, day) ? PACE.easy : Infinity); // the planner may go 30 minutes over
+  // A day I did not tell is more often an empty day than a full one: one in three counts for nothing done.
+  const heard = lately(world, day), since = world.last(28)[0]?.day, silent = since ? Math.max(0, daysBetween(since, day) - heard.length) : 0;
+  const all = heard.length >= 5 ? [...heard, ...new Array<number>(Math.floor(silent / 3)).fill(0)] : heard, most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown, top = Math.min(most, small, easing(world, day) || quiet(world, day) ? PACE.easy : Infinity); // the planner may go 30 minutes over
   return { minutes: clamp(usual * PACE.challenge * trust, 45, top), usual, days: like.length, done };
 }
 /** How many things in a day, from the share of my lists that I really do. */
@@ -72,6 +74,8 @@ export function bestHours(world: World): number[] {
       const plan = world.plans.get(d.day); if (!plan) continue;
       for (const b of plan.blocks) {
         if (b.rest || !USEFUL.includes(b.activity)) continue;
+        // I was in class at that hour: it says nothing about how well I work then.
+        if (d.blocks.some((x) => (x.activity === 'class' || x.activity === 'exam') && Math.min(x.end, b.end) - Math.max(x.start, b.start) > 0.5 * (b.end - b.start))) continue;
         const hit = d.blocks.some((x) => x.activity === b.activity && (!b.subject || x.subject === b.subject) && x.start < b.end + 45 && x.end > b.start - 45);
         asked[at(b.start)]!++; did[at(b.start)]! += Number(hit);
       }

@@ -45,6 +45,7 @@ test('very long names everywhere: no screen goes sideways', async ({ page }) => 
 });
 test('the inspector itself: it sees faults planted on purpose', async ({ page }) => {
   await open(page, 'nobody'); expect(await audit(page, 'before', { finger: 24 })).toEqual([]);
-  await page.evaluate(() => { document.querySelector('main')!.insertAdjacentHTML('beforeend', '<div class="card" style="background:#fff"><p style="color:#a9a9b5">too pale</p><button style="width:14px;height:14px"></button><p style="width:80px;overflow:hidden;white-space:nowrap">a long line that does not fit</p><p style="width:22px;overflow-wrap:anywhere">1234567.5</p><div style="width:3000px">wide</div></div>'); });
+  await page.evaluate(() => { document.querySelector('main')!.insertAdjacentHTML('beforeend', '<div class="card" style="background:#fff"><p style="color:#a9a9b5">too pale</p><button style="width:14px;height:14px"></button><p style="width:90px;height:2.4em;line-height:1.2;overflow:hidden;color:#a9a9b5;background:#fff">pale lines seen, and one more that is cut away below them</p><p style="width:80px;overflow:hidden;white-space:nowrap">a long line that does not fit</p><p style="width:22px;overflow-wrap:anywhere">1234567.5</p><div style="width:3000px">wide</div></div>'); });
   const seen = (await audit(page, 'after', { finger: 24 })).join('\n'); for (const fault of ['contrast', 'too small to touch', 'text is cut', 'goes sideways', 'button-name', 'number broken in two']) expect(seen).toContain(fault);
+  expect(seen, 'the visible lines of a cut text are still measured').toMatch(/contrast [\d.]+, needs 4.5: "pale lines seen/);
 });

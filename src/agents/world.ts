@@ -8,7 +8,7 @@ export type Block = RowOf<'block'>;
 export type Plan = RowOf<'plan'>;
 export interface DayRecord {
   day: Day; /** Did I tell this day? */ told: boolean;
-  wake: number | null; bed: number | null; slips: Record<string, number>; sick: boolean; distress: boolean; pains: string[];
+  wake: number | null; bed: number | null; slips: Record<string, number>; sick: boolean; distress: boolean; pains: string[]; /** Said that day: it does not hurt any more. */ healed: string[];
   wishes: { activity: Activity; subject: Subject | null; sport: string | null }[]; blocks: Block[];
 }
 /** Severity of a bad habit until I choose it myself in the tutorial. */
@@ -46,8 +46,8 @@ export class World {
   get days(): DayRecord[] {
     return this.once('days', () => {
       const map = new Map<Day, DayRecord>();
-      const of = (day: Day) => { let d = map.get(day); if (!d) map.set(day, d = { day, told: false, wake: null, bed: null, slips: {}, sick: false, distress: false, pains: [], wishes: [], blocks: [] }); return d; };
-      for (const f of this.all('dayFacts')) Object.assign(of(f.day), { told: f.told, wake: f.wake, bed: f.bed, slips: both(f.slips, f.tapped), sick: f.sick, distress: f.distress, pains: f.pains, wishes: f.wishes });
+      const of = (day: Day) => { let d = map.get(day); if (!d) map.set(day, d = { day, told: false, wake: null, bed: null, slips: {}, sick: false, distress: false, pains: [], healed: [], wishes: [], blocks: [] }); return d; };
+      for (const f of this.all('dayFacts')) Object.assign(of(f.day), { told: f.told, wake: f.wake, bed: f.bed, slips: both(f.slips, f.tapped), sick: f.sick, distress: f.distress, pains: f.pains, healed: f.healed, wishes: f.wishes });
       // Glasses typed in the quick log are the same fact as glasses told in the text.
       for (const h of this.all('healthDay')) if (h.drinks !== null) { const d = map.get(h.day); if (d?.told) { const { alcohol: _told, ...others } = d.slips; d.slips = h.drinks > 0 ? { ...others, alcohol: Math.max(1, d.slips.alcohol ?? 0) } : others; } }
       for (const b of this.all('block')) of(b.day).blocks.push(b);

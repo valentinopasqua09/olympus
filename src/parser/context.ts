@@ -1,5 +1,5 @@
 // Gathers from the log what Zeus must know before he reads the text of one day.
-import { weekday, type Day } from '../core/day.ts';
+import { addDays, weekday, type Day } from '../core/day.ts';
 import type { LogState } from '../core/log/state.ts';
 import { row, rows } from '../core/model/read.ts';
 import type { ReadingContext } from './types.ts';
@@ -18,6 +18,8 @@ export function contextOf(state: LogState, day: Day): ReadingContext {
     businesses: rows(state, 'business').filter((b) => !b.archived).map((b) => ({ id: b.key, title: b.title })),
     concepts: rows(state, 'concept').map((c) => ({ id: c.key, subject: c.subject, title: c.title })),
     habits: rows(state, 'habit').filter((h) => h.active && h.words.length > 0).map((h) => ({ key: h.key, words: h.words })),
+    drankBefore: (row(state, 'dayFacts', addDays(day, -1))?.slips.alcohol ?? 0) > 0 || (row(state, 'healthDay', addDays(day, -1))?.drinks ?? 0) > 0,
+    awful: row(state, 'mood', day)?.value === 1,
     learned: rows(state, 'learnedWord').filter((l) => lessonCounts(l, names)).map(({ word, activity, subject, sport }) => ({ word, activity, subject, sport })),
   };
 }

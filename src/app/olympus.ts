@@ -12,7 +12,9 @@ import { addDays, dayOf, dayStart, momentOf, weekday, type Day } from '../core/d
 import { createEvent, DELETED, type Json, type LogEvent } from '../core/log/event.ts';
 import { LogState } from '../core/log/state.ts';
 import type { Activity, FieldsOf, RowOf, Subject } from '../core/model/kinds.ts';
+import { stepIn } from '../agents/life/life.ts';
 import { blank, change, checkFields, problems, remove, row, rows, type Change, usualValue } from '../core/model/read.ts';
+import { didStep } from '../parser/step.ts';
 import { contextOf } from '../parser/context.ts';
 import type { Question, ReadBlock, Understood } from '../parser/types.ts';
 import { lessonFrom, understand } from '../parser/understand.ts';
@@ -46,6 +48,14 @@ const isTold = (day: Day, key: string): boolean => /^\d+$/.test(key.slice(day.le
 /** The day as Zeus read it, with my corrections. `anchors[i]` says where block i was said. */
 export interface Reading { u: Understood; anchors: string[]; texts: RowOf<'dayText'>[] }
 export interface Outcome { /** Points won now. */ won: Partial<Record<Player, number>> }
+/** "Cycling: done? Yes", planned at 18:15, but I was climbing from 18:00 to 20:00: the nearest free place, never later than what I told or planned. */
+export function free(b: { start: number; end: number }, told: readonly { start: number; end: number }[]): { start: number; end: number } {
+  const long = b.end - b.start, clash = (s: number) => told.some((x) => Math.min(x.end, s + long) - Math.max(x.start, s) > 0), last = Math.max(b.end, ...told.map((x) => x.end));
+  if (!clash(b.start)) return { start: b.start, end: b.end };
+  const places = told.flatMap((x) => [x.end, x.start - long]).filter((s) => s >= 300 && s + long <= last && !clash(s)).sort((x, y) => Math.abs(x - b.start) - Math.abs(y - b.start) || x - y);
+  return places.length ? { start: places[0]!, end: places[0]! + long } : { start: b.start, end: b.end };
+}
+
 
 export class Olympus {
   readonly state: LogState;
@@ -100,7 +110,7 @@ export class Olympus {
   }
   /** I change or erase a text. What only this text said is forgotten first. */
   rewrite(day: Day, key: string, text: string, at: At): void {
-    this.save([text.trim() ? change('dayText', key, { text: text.slice(0, 20_000) }) as Change : remove('dayText', key), change('dayFacts', day, { day, wake: null, bed: null, slips: {}, sick: false, distress: false, pains: [], wishes: [] }) as Change], at);
+    this.save([text.trim() ? change('dayText', key, { text: text.slice(0, 20_000) }) as Change : remove('dayText', key), change('dayFacts', day, { day, wake: null, bed: null, slips: {}, sick: false, distress: false, pains: [], healed: [], wishes: [] }) as Change], at);
     const told = this.#told(day);
     this.#ask(day, told, at); this.reread(day, at, told); if (told) this.#next(day, at);
   }
@@ -194,9 +204,11 @@ export class Olympus {
     // What I tapped or typed in a form is known: nothing to ask about it. During the day, only the words are asked, not the whole day.
     const heard: Understood = { ...u, blocks: [...u.blocks, ...taps.map((b): ReadBlock => ({ ...b, said: { start: b.start, end: b.end, minutes: b.end - b.start, vague: false }, spans: [], words: '' }))] };
     const list = (closes ? questionsFor(world, day, heard) : u.questions.filter((q) => ['slip', 'activity', 'subject', 'minutes'].includes(q.ask))).filter((q) => !('block' in q) || q.block === null || q.block < u.blocks.length);
-    const name = (q: Question) => ('block' in q && q.block !== null ? `${q.ask}/${anchors[q.block]}` : q.ask === 'slip' || q.ask === 'habit' ? `habit/${q.habit}` : q.ask === 'done' ? `done/${q.activity}/${q.subject ?? q.sport ?? ''}` : q.ask), old = new Set(done.map((q) => q.key.slice(day.length + 1)));
+    const name = (q: Question) => ('block' in q && q.block !== null ? `${q.ask}/${anchors[q.block]}` : q.ask === 'slip' || q.ask === 'habit' ? `habit/${q.habit}` : q.ask === 'done' ? `done/${q.activity}/${q.subject ?? q.sport ?? q.start}` : q.ask), old = new Set(done.map((q) => q.key.slice(day.length + 1)));
     const fresh = list.filter((q) => !old.has(name(q))).slice(0, Math.max(0, QUESTIONS - done.length)), names = new Set(fresh.map((q) => `${day}/${name(q)}`));
     this.save([...asked.filter((q) => q.answer === '' && !names.has(q.key)).map((q) => remove('question', q.key)), ...this.#changed(fresh.map((q, order) => ({ kind: 'question', key: `${day}/${name(q)}`, fields: { day, order, anchor: 'block' in q && q.block !== null ? anchors[q.block]! : '', question: JSON.stringify(q), answer: '', [DELETED]: false } }) as unknown as Change))], at);
+    // "Sold my old bike 80€", and that was the step: Zeus answers his own question. I can still tap another answer.
+    const texts = this.reading(day, at).texts.map((t) => t.text); for (const q of fresh) if (q.ask === 'done' && didStep(q.title, texts)) { this.answer(day, `${day}/${name(q)}`, 1, at); break; }
   }
   /** The questions about a day, with their line of the timetable found again. A question about a line that is gone is gone too. */
   questions(day: Day, at: At): { key: string; q: Question; answered: Json | undefined }[] {
@@ -214,7 +226,7 @@ export class Olympus {
       out.push(this.#edit(day, anchors[q.block]!, { ...(same ? {} : { relabel: true, activity: b.activity, subject: b.subject, sport: b.sport }), ...(q.ask === 'minutes' ? { start: b.start, end: b.end } : {}) }));
       if (q.ask === 'slip' && value !== true) out.push(this.#fix(day, { counts: { ...row(this.state, 'dayFix', day)?.counts, [q.habit]: u.slips[q.habit] ?? 0 } })); // it was never counted: nothing to take away
       else if (!same) out.push(...this.#lesson(o, b));
-    } else if (q.ask === 'done') { for (const b of after.blocks.slice(u.blocks.length)) out.push(this.#block(day, `a${q.start}`, { ...b, guessed: false, confidence: 0.8 })); }
+    } else if (q.ask === 'done') { for (const b of after.blocks.slice(u.blocks.length)) out.push(this.#block(day, `a${q.start}`, { ...b, ...free(b, (this.world(at).day(day)?.blocks ?? []).filter((x) => x.key !== `${day}/a${q.start}`)), guessed: false, confidence: 0.8 })); if (value === 1) out.push(...this.#step(day, q.title, true)); }
     else if (q.ask === 'slip' || q.ask === 'habit') { const n = after.slips[q.habit] ?? 0; out.push(this.#fix(day, { counts: { ...row(this.state, 'dayFix', day)?.counts, [q.habit]: n } })); }
     else if (q.ask === 'wake' || q.ask === 'bed') out.push(this.#fix(day, { [q.ask]: value }));
     this.save(out, at); this.#again(day, at);
@@ -224,7 +236,7 @@ export class Olympus {
   #unanswer(day: Day, key: string, q: Question, at: At): void {
     const out: Change[] = [], anchor = row(this.state, 'question', key)?.anchor ?? '', counts = { ...row(this.state, 'dayFix', day)?.counts };
     if (anchor && row(this.state, 'dayEdit', `${day}/${anchor}`)) out.push(this.#edit(day, anchor, q.ask === 'minutes' ? { start: null, end: null } : { relabel: false, activity: null, subject: null, sport: null }));
-    if (q.ask === 'done' && row(this.state, 'block', `${day}/a${q.start}`)) out.push(remove('block', `${day}/a${q.start}`));
+    if (q.ask === 'done' && row(this.state, 'block', `${day}/a${q.start}`)) out.push(remove('block', `${day}/a${q.start}`), ...this.#step(day, q.title, false));
     // A line drawn already counted for one, on its own: only this one goes back, the other lines keep their answers.
     const raw = this.raw(day, at), line = q.ask === 'slip' && anchor && raw.u.blocks[raw.anchors.indexOf(anchor)]?.activity === q.habit;
     if (line) { if (row(this.state, 'question', key)?.answer === 'true' && q.habit in counts) { counts[q.habit] = Math.max(0, counts[q.habit]! - 1); out.push(this.#fix(day, { counts })); } }
@@ -282,16 +294,25 @@ export class Olympus {
     if (Object.keys(health).length) out.push({ kind: 'healthDay', key: day, fields: { day, ...health } } as Change);
     if (Object.keys(fixed).length) out.push(this.#fix(day, fixed));
     this.save(out, at);
+    // The worst mood can change how my words are understood.
+    if (tap.mood !== undefined && rows(this.state, 'dayText').some((t) => t.day === day)) this.reread(day, at);
     if (this.#told(day)) this.#again(day, at); else if (day === this.world(at).today) this.adapt(at);
+  }
+  /** "Find five clients: done? Yes": a small step I finish is finished, and does not come back tomorrow. Taking the answer back opens it again. */
+  #step(day: Day, title: string, done: boolean): Change[] {
+    const out: Change[] = [];
+    for (const s of rows(this.state, 'planStep')) if (s.business === null && s.title === title && (done ? !s.done : s.done && s.doneOn === day)) out.push(change('planStep', s.key, { done, doneOn: done ? day : null }) as Change);
+    for (const d of rows(this.state, 'dream')) { const step = stepIn(d, title); if (step === null) continue; const others = d.did.filter((x) => x.step !== step), had = d.did.find((x) => x.step === step); if (done ? !had : had?.day === day) out.push(change('dream', d.key, { did: done ? [...others, { step, day }] : others }) as Change); }
+    return out;
   }
   /** A quest ticked: done as planned, or half of it. A second tap takes it back. */
   tick(day: Day, index: number, share: number, at: At): void {
     const plan = this.world(at).plans.get(day), b = plan?.blocks[index]; if (!b) return;
     const world = this.world(at), name = `t${b.start}`, minutes = Math.max(5, Math.round(((b.end - b.start) * share) / 5) * 5);
-    if (share <= 0) { this.save([remove('block', `${day}/${name}`)], at); this.#again(day, at); return; }
+    if (share <= 0) { this.save([remove('block', `${day}/${name}`), ...this.#step(day, b.title, false)], at); this.#again(day, at); return; }
     // Ticked long before or after its hour: it was really done just now.
     const now = day === world.today ? world.minute : b.end, end = now < b.start + minutes / 2 || now > b.end + 90 ? Math.max(minutes, Math.round(now / 5) * 5) : b.start + minutes;
-    this.save([this.#block(day, name, { ...b, sport: b.sport ?? null, start: end - minutes, end, details: b.sport && b.action ? { session: b.action } : {}, guessed: true })], at); this.#again(day, at);
+    this.save([this.#block(day, name, { ...b, sport: b.sport ?? null, start: end - minutes, end, details: b.sport && b.action ? { session: b.action } : {}, guessed: true }), ...(share >= 1 ? this.#step(day, b.title, true) : [])], at); this.#again(day, at);
   }
   /** Something added by hand, or from a form (a training session, an hour on a business, flash cards). Returns its name. */
   add(day: Day, block: Partial<FieldsOf<'block'>> & Pick<FieldsOf<'block'>, 'activity' | 'start' | 'end'>, at: At, more: readonly Change[] = []): string {
@@ -391,9 +412,9 @@ export class Olympus {
     const world = this.world(at), day = world.today, plan = world.plans.get(day), old = new Set(rows(this.state, 'notice').map((n) => n.key)), out: Change[] = [], today = () => [...old].filter((k) => k.startsWith(day)).length + out.length;
     const add = (key: string, n: FieldsOf<'notice'>) => { if (!old.has(key) && today() < 4) out.push(change('notice', key, n) as Change); };
     const minute = (m: number) => Math.min(at.now, momentOf(day, m, at.tz));
-    const before = world.days.some((d) => d.told && d.day < day);
-    if (before && weekday(day) === 1) add(`${day}/week`, { at: minute(world.me.wake), title: 'Your week is ready', body: 'Seven days, one page. Look at it before you start.', read: false, code: 'week' });
-    if (before && day.endsWith('-01')) add(`${day}/month`, { at: minute(world.me.wake), title: 'Your month is ready', body: 'Trends, records, and one decision to take.', read: false, code: 'month' });
+    /** A week or a month I told nothing about has no page to read. */ const since = (from: Day) => world.days.some((d) => d.told && d.day < day && d.day >= from), lastWeek = since(addDays(day, -7)), lastMonth = since(`${addDays(day, -1).slice(0, 8)}01` as Day);
+    if (lastWeek && weekday(day) === 1) add(`${day}/week`, { at: minute(world.me.wake), title: 'Your week is ready', body: 'Seven days, one page. Look at it before you start.', read: false, code: 'week' });
+    if (lastMonth && day.endsWith('-01')) add(`${day}/month`, { at: minute(world.me.wake), title: 'Your month is ready', body: 'Trends, records, and one decision to take.', read: false, code: 'month' });
     if (plan) for (const n of noticesOf(world, day, plan)) {
       // Not yet, or about a plan that did not exist at that hour: opened for the first time at 18:30, nothing was said at 7:15.
       if (n.at > at.now || n.at < plan.madeAt) continue;

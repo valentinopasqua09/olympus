@@ -28,6 +28,11 @@ describe('the self-check', () => {
     ['calls', { call: 'no' }, 'bad', 'I cannot call you any more', 'calls'], ['calls', { call: 'ask', wasOn: false }, 'note', 'Calls are off', 'calls'], ['calls', { sync: { ...sync, link: null } }, 'note', 'Calls need your secret words', 'words'],
     ['version', { newer: true }, 'note', 'A new version is ready', 'update'], ['version', { back: true }, 'note', 'You use the version before', 'update'],
   ])('%s: %j', (id, f, state, title, fix) => { const c = at(id, f); expect([c.state, c.title, c.fix?.do]).toEqual([state, title, fix]); expect(c.text.length).toBeGreaterThan(10); });
+  it('entries first, values after: a repair never writes over what is about to come back', () => {
+    const strange = { ...health, strange: [{ kind: 'block' as const, field: 'start', what: 'invalid' }] };
+    for (const f of [{ damaged: 2, health: strange }, { most: strange.size + 7, health: strange }]) { expect(at('values', f)).toMatchObject({ state: 'note' }); expect(at('values', f).fix).toBeUndefined(); expect(at('data', f).fix?.do).toBe('again'); }
+    expect(at('values', { health: strange }).fix?.do).toBe('repair');
+  });
   it('everything red has a button', () => fc.assert(fc.property(fc.record({ damaged: fc.nat(3), most: fc.nat(900), call: fc.constantFrom('yes', 'no', 'ask', 'install', 'never'), wasOn: fc.boolean(), newer: fc.boolean(), back: fc.boolean(), trouble: fc.constantFrom(null, 'offline', 'server', 'words', 'spaces', 'full', 'newer', 'broken'), last: fc.option(fc.nat(20)), linked: fc.boolean() }), (r) => { for (const c of checksOf(facts({ ...r, sync: { ...sync, link: r.linked ? sync.link : null, trouble: r.trouble, last: r.last === null ? null : NOW - r.last * DAY } } as Partial<Facts>))) if (c.state === 'bad') expect(c.fix, c.title).toBeDefined(); })));
 });
 

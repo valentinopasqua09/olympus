@@ -1,6 +1,7 @@
 // The grade of the day, out of 20: what I did of what was planned, the advice I followed, and my bad habits.
 import type { Activity, Agent, Severity, Subject } from '../../core/model/kinds.ts';
 import { AGENTS } from '../../core/model/kinds.ts';
+import { addDays } from '../../core/day.ts';
 import type { Plan, World } from '../world.ts';
 import { lates } from './timetable.ts';
 
@@ -11,7 +12,7 @@ const TINY = 1e-6, OBJECTIVES = 0.7, BONUS = 0.2, FULL_BONUS_MINUTES = 60;
 interface Wanted { activity: Activity; subject?: Subject | null; sport?: string | null; minutes: number }
 export interface Line extends Wanted { agent: Agent; title: string; weight: number; rest: boolean }
 export interface Advised extends Omit<Wanted, 'minutes'> { agent: Agent; title: string; priority: number; minutes: number | null }
-export interface DoneThing { activity: Activity; subject: Subject | null; sport: string | null; minutes: number }
+export interface DoneThing { activity: Activity; subject: Subject | null; sport: string | null; minutes: number; /** Sport with somebody: also time with a friend. */ company?: boolean }
 export interface GradeInput { lines: Line[]; advice: Advised[]; done: DoneThing[]; slips: Record<string, number>; severities: Record<string, Severity>; weights: Record<Agent, number> }
 /** One step of the waterfall: from 20 down to the grade. */
 export interface Step { kind: 'task' | 'advice' | 'bonus' | 'habit'; label: string; agent: Agent | null; points: number; /** Part of a task that is done, 0-1. */ done?: number }
@@ -28,6 +29,7 @@ const nameOf = (x: { activity: Activity; subject?: Subject | null; sport?: strin
 function match(wanted: readonly (Wanted & { rest?: boolean; weight: number })[], done: readonly DoneThing[]): { credit: number[]; restful: boolean; extra: Partial<Record<Agent, number>> } {
   const pool = new Map<string, number>();
   for (const d of done) pool.set(nameOf(d), (pool.get(nameOf(d)) ?? 0) + Math.max(0, d.minutes));
+  const together = new Map<string, number>(); for (const d of done) if (d.company && d.activity === 'sport') together.set(nameOf(d), (together.get(nameOf(d)) ?? 0) + Math.max(0, d.minutes));
   const got = wanted.map(() => 0), asked = new Set<string>();
   const take = (i: number, name: string) => { const w = wanted[i]!, m = Math.min(pool.get(name) ?? 0, w.minutes - got[i]!); if (m > 0) { got[i]! += m; pool.set(name, pool.get(name)! - m); } };
   // The most valuable minute first, so two lines about the same thing never depend on their order.
@@ -37,6 +39,10 @@ function match(wanted: readonly (Wanted & { rest?: boolean; weight: number })[],
   for (const i of order) { const w = wanted[i]!; if (['study', 'anki', 'sport'].includes(w.activity)) take(i, `${w.activity}/`); }
   // A line that names no subject or no sport accepts all of them.
   for (const i of order) { const w = wanted[i]!; if (nameOf(w).endsWith('/')) for (const n of [...pool.keys()].sort()) if (n.startsWith(`${kindOf(w.activity)}/`)) { asked.add(n); take(i, n); } }
+  // "See a friend" was asked, and I walked with one: what no training line took counts there.
+  for (const i of order) if (FUN.has(wanted[i]!.activity)) for (const [n, m] of [...together].sort((a, b) => (a[0] < b[0] ? -1 : 1))) { const before = pool.get(n) ?? 0, free = Math.min(before, m); if (free <= 0) continue; pool.set(n, free); take(i, n); const used = free - pool.get(n)!; pool.set(n, before - used); together.set(n, m - used); }
+  // Climbing was asked and I went to the gym: I did train. Half of it counts, the rest is the free choice.
+  for (const i of order) { const w = wanted[i]!; if (w.activity !== 'sport' || !w.sport) continue; let swapped = 0; for (const n of [...pool.keys()].sort()) if (n.startsWith('sport/') && !asked.has(n)) { const m = Math.min(pool.get(n)!, (w.minutes - got[i]!) * 2, w.minutes - swapped); swapped += Math.max(0, m); if (m > 0) { got[i]! += m / 2; pool.set(n, pool.get(n)! - m); } } }
   const restful = done.some((d) => d.minutes > 0 && RESTFUL.has(d.activity));
   const extra: Partial<Record<Agent, number>> = {};
   for (const [name, minutes] of pool) { const area = AREA[name.split('/')[0] as Activity]; if (area && !asked.has(name) && minutes > 0) extra[area] = (extra[area] ?? 0) + minutes; }
@@ -84,11 +90,11 @@ export function together(steps: readonly Step[]): Step[] {
   return [...map.values()];
 }
 /** The same thing told twice at the same hour counts once. */
-export function doneOf(blocks: readonly { activity: Activity; subject: Subject | null; sport: string | null; start: number; end: number }[]): DoneThing[] {
+export function doneOf(blocks: readonly { activity: Activity; subject: Subject | null; sport: string | null; start: number; end: number; details?: Record<string, string> }[]): DoneThing[] {
   const out: DoneThing[] = [], until = new Map<string, number>();
   for (const b of [...blocks].sort((x, y) => x.start - y.start || x.end - y.end)) {
     const name = nameOf(b), minutes = b.end - Math.max(b.start, until.get(name) ?? 0);
-    if (minutes > 0) out.push({ activity: b.activity, subject: b.subject, sport: b.sport, minutes });
+    if (minutes > 0) out.push({ activity: b.activity, subject: b.subject, sport: b.sport, minutes, ...(b.details?.with ? { company: true } : {}) });
     until.set(name, Math.max(until.get(name) ?? 0, b.end));
   }
   return out;
@@ -97,12 +103,14 @@ export function doneOf(blocks: readonly { activity: Activity; subject: Subject |
 /** How much of each line of the plan is done, from 0 to 1. The same rule as the grade, so a tick on the screen never lies. */
 export const progressOf = (plan: Pick<Plan, 'blocks'>, blocks: Parameters<typeof doneOf>[0]): number[] => match(plan.blocks.map((b) => ({ activity: b.activity, subject: b.subject, sport: b.sport ?? null, minutes: b.end - b.start, weight: b.weight, rest: b.rest })), doneOf(blocks)).credit;
 
-export type DayGrade = { grade: Grade; why: null } | { grade: null; why: 'no-log' | 'no-plan' | 'sick' | 'distress' | 'nothing-understood' };
+export type DayGrade = { grade: Grade; why: null } | { grade: null; why: 'no-log' | 'no-plan' | 'sick' | 'distress' | 'after-distress' | 'nothing-understood' };
 export function gradeDay(world: World, day: string): DayGrade {
   const d = world.day(day), plan = world.plans.get(day);
   if (!d?.told) return { grade: null, why: 'no-log' };
   if (d.distress) return { grade: null, why: 'distress' };
   if (d.sick || world.period(day, 'sick')) return { grade: null, why: 'sick' };
+  // The day after: being here is enough. A 6 out of 20 that day would be cruel, and false.
+  if (world.day(addDays(day, -1))?.distress) return { grade: null, why: 'after-distress' };
   if (!plan || (!plan.blocks.length && !plan.advice.length)) return { grade: null, why: 'no-plan' };
   const grade = gradeWith(world, plan, d);
   if (!d.blocks.length && !grade.slips.length && d.wake === null && d.bed === null) return { grade: null, why: 'nothing-understood' };

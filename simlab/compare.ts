@@ -1,5 +1,6 @@
 // Zeus against his rivals, on the same lives with the same luck, one life per thread. Used by scripts/sim-zeus.ts and tests/sim/zeus.test.ts.
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { deserialize, serialize } from 'node:v8';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { gradeDay } from '../src/agents/zeus/grade.ts';
@@ -121,4 +122,12 @@ export const RIGHT_FLOOR = 0.66;
 export const rightEnough = (r: Score['right']): boolean => r.same + r.wide >= RIGHT_FLOOR;
 /** Kept for the report (scripts/sim-report.ts), one file per group. */
 export function keep(group: string, seeds: number, days: number, s: Score): void { mkdirSync('.cache', { recursive: true }); writeFileSync(`.cache/score-${group}.json`, JSON.stringify({ group, seeds, days, score: s })); }
+/** A gate is cut into parts, one machine each: 300 lives of a year do not fit in the six hours of one machine (D199). The parts are kept as they are: a number that is not a number stays so. */
+export const keepLives = (file: string, lives: readonly LifeResult[]): void => { mkdirSync('.cache', { recursive: true }); writeFileSync(file, serialize(lives)); };
+/** Puts the parts together, in the order of the jobs. One life missing, twice or of another length: the whole is refused. */
+export function joinLives(files: readonly string[], jobs: readonly Job[]): LifeResult[] {
+  const id = (x: { person: string; seed: string; who: Name }) => `${x.person}/${x.seed}/${x.who}`, all = files.flatMap((f) => deserialize(readFileSync(f)) as LifeResult[]), by = new Map(all.map((x) => [id(x), x]));
+  if (by.size !== all.length || all.length !== jobs.length) throw new Error(`${all.length} lives in the parts, ${by.size} different, ${jobs.length} expected`);
+  return jobs.map((j) => { const x = by.get(id(j)); if (!x) throw new Error(`no life ${id(j)}`); return x; });
+}
 export const jobsFor = (people: readonly string[], list: readonly string[], who: readonly Name[], days: number, critic: boolean, sets: string[] = []): Job[] => people.flatMap((person) => list.flatMap((seed) => who.map((w) => ({ person, seed, who: w, days, sets, critic }))));

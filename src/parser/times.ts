@@ -62,14 +62,15 @@ const seq = (t: readonly Token[], i: number, ...words: string[]) => words.every(
 
 interface Read { clock: Clock; j: number; /** Could also be a length ("2h"). */ amb?: number; unmarked?: boolean }
 
-function dayHalf(t: readonly Token[], j: number): { half: 'am' | 'pm'; j: number } | null {
+/** `wide`: "in the morning", "le matin": "gym 1h in the morning" is an hour of gym, not one o'clock at night. */
+function dayHalf(t: readonly Token[], j: number): { half: 'am' | 'pm'; j: number; wide?: true } | null {
   if (eq(t[j], 'am', 'pm')) return { half: t[j]!.w as 'am' | 'pm', j: j + 1 };
   if (eq(t[j], 'a', 'p') && seq(t, j + 1, '.', 'm')) return { half: t[j]!.w === 'a' ? 'am' : 'pm', j: j + 3 + (eq(t[j + 3], '.') && t[j + 3]!.glued ? 1 : 0) };
-  if (eq(t[j], 'du', 'le') && eq(t[j + 1], 'mat', 'matin')) return { half: 'am', j: j + 2 };
+  if (eq(t[j], 'du', 'le') && eq(t[j + 1], 'mat', 'matin')) return { half: 'am', j: j + 2, ...(eq(t[j], 'le') ? { wide: true as const } : {}) };
   if ((eq(t[j], 'du') || (eq(t[j], 'le') && Number(t[j - 2]?.w ?? 0) >= 5)) && eq(t[j + 1], 'soir')) return { half: 'pm', j: j + 2 };
   if (eq(t[j], 'de') && eq(t[j + 1], 'l') && eq(t[j + 2], 'aprem', 'apres')) return { half: 'pm', j: j + (eq(t[j + 3], 'midi') ? 4 : 3) };
-  if (seq(t, j, 'in', 'the') && eq(t[j + 2], 'morning')) return { half: 'am', j: j + 3 };
-  if (seq(t, j, 'in', 'the') && eq(t[j + 2], 'afternoon', 'evening')) return { half: 'pm', j: j + 3 };
+  if (seq(t, j, 'in', 'the') && eq(t[j + 2], 'morning')) return { half: 'am', j: j + 3, wide: true };
+  if (seq(t, j, 'in', 'the') && eq(t[j + 2], 'afternoon', 'evening')) return { half: 'pm', j: j + 3, wide: true };
   return null;
 }
 
@@ -116,7 +117,7 @@ function clock(t: readonly Token[], i: number, strong: boolean): Read | null {
   if (!Number.isInteger(h.n)) return null;
   const finish = (minutes: number, j: number, style: 'fr' | 'free' | '24', amb?: number): Read | null => {
     const half = dayHalf(t, j), c = clockOf(h.n, minutes, half?.half ?? style);
-    return c && { clock: c, j: half?.j ?? j, ...(amb !== undefined && !half ? { amb } : {}) };
+    return c && { clock: c, j: half?.j ?? j, ...(amb !== undefined && (!half || (half.wide && h.n <= 4)) ? { amb } : {}) };
   };
   if (raw && eq(t[h.j], ':') && t[h.j]!.glued && t[h.j + 1]?.kind === 'number' && t[h.j + 1]!.w.length === 2) return finish(Number(t[h.j + 1]!.w), h.j + 2, raw.length === 2 && raw.startsWith('0') ? '24' : 'free');
   if (eq(t[h.j], 'h') && (raw !== null)) {
@@ -143,7 +144,9 @@ function clock(t: readonly Token[], i: number, strong: boolean): Read | null {
     if (strong || half) return finish(m.n, m.j, 'free');
   }
   const next = t[h.j];
-  if (strong && (raw !== null || h.n > 1) && !(next && (NOT_CLOCK.has(next.w) || ['/', '%', '€', '$', ':', '+'].includes(next.w)))) { const r = finish(0, h.j, 'free'); return r && { ...r, unmarked: true }; }
+  // "From ten until one", never "until one of them called".
+  const one = raw === null && h.n === 1 && t[i]!.w === 'one' && eq(t[i - 1], 'until', 'till', 'til', 'to', 'at') && (next === undefined || next.kind === 'sign' || eq(next, 'and', 'then', 'in', 'i', 'we', 'but', 'so', 'with', 'after', 'because'));
+  if (strong && (raw !== null || h.n > 1 || one) && !(next && (NOT_CLOCK.has(next.w) || ['/', '%', '€', '$', '+'].includes(next.w) || (next.w === ':' && next.glued && t[h.j + 1]?.kind === 'number' && t[h.j + 1]!.glued)))) { const r = finish(0, h.j, 'free'); return r && { ...r, unmarked: true }; }
   return null;
 }
 
@@ -175,6 +178,7 @@ function length(t: readonly Token[], i: number): { minutes: number; j: number; v
   // "4 x 25 min"
   if (n.n >= 2 && n.n <= 12 && eq(t[j], 'x', 'fois', 'times', '*')) { const each = number(t, j + 1); if (each && each.n >= 5 && each.n <= 120 && MIN.has(t[each.j]?.w ?? '')) return { minutes: n.n * each.n, j: each.j + 1 }; if (each && each.n >= 1 && each.n <= 3 && (HOUR.has(t[each.j]?.w ?? '') || eq(t[each.j], 'h'))) return { minutes: n.n * each.n * 60, j: each.j + 1 }; }
   if (eq(t[j], 'good', 'full', 'long', 'solid', 'bonnes', 'petites', 'grosses', 'longues', 'bonne', 'petite')) j++;
+  if (eq(t[j], 'pomodoro', 'pomodoros', 'pomo', 'pomos') && Number.isInteger(n.n) && n.n >= 1 && n.n <= 16) return { minutes: 25 * n.n, j: j + 1, vague: true };
   if (MIN.has(t[j]?.w ?? '') && n.n <= 600) return { minutes: Math.round(n.n), j: j + 1 };
   if (eq(t[j], 'and') && eq(t[j + 1], 'a') && eq(t[j + 2], 'half') && HOUR.has(t[j + 3]?.w ?? '')) return { minutes: n.n * 60 + 30, j: j + 4 };
   if (HOUR.has(t[j]?.w ?? '') || (eq(t[j], 'h') && t[i]!.kind === 'number')) {
@@ -239,7 +243,7 @@ function timeAt(t: readonly Token[], i: number): Time | null {
   let k = i, vague = false, prep = '';
   const about = (): void => {
     for (;;) {
-      if (seq(t, k, 'a', 'peu', 'pres')) { vague = true; k += 3; } else if (seq(t, k, 'more', 'or', 'less')) { vague = true; k += 3; } else if (seq(t, k, 'plus', 'ou', 'moins')) { vague = true; k += 3; }
+      if (seq(t, k, 'au', 'moins') || seq(t, k, 'au', 'minimum') || seq(t, k, 'au', 'total')) k += 2; else if (seq(t, k, 'a', 'peu', 'pres')) { vague = true; k += 3; } else if (seq(t, k, 'more', 'or', 'less')) { vague = true; k += 3; } else if (seq(t, k, 'plus', 'ou', 'moins')) { vague = true; k += 3; }
       else if (ABOUT.has(t[k]?.w ?? '')) { vague = true; if (t[k]!.w === 'vers') prep ||= 'at'; k += t[k]!.w === 'peut' && eq(t[k + 1], 'etre') ? 2 : 1; } else return;
     }
   };
@@ -250,13 +254,13 @@ function timeAt(t: readonly Token[], i: number): Time | null {
     const m = moment(t, from);
     // "après déjeuner 12h30-13h30": here "après" only means "then".
     const then = m && rel === 'after' && (m.m !== 'class' || eq(t[k], 'apres')) && ['lunch', 'dinner', 'breakfast', 'class'].includes(m.m) ? timeAt(t, m.j) : null;
-    if (m && !(then && !then.leansRight && ((then.from && then.to) || (eq(t[k], 'apres') && (then.from || then.minutes !== undefined))))) return { i, j: m.j, [rel]: m.m };
+    if (m && !(then && !then.leansRight && ((then.from && then.to) || (eq(t[k], 'apres') && (then.from || (then.minutes !== undefined && /* "maths 1h, après cours 2h" says then; "maths après les cours 1h" says after */ (i === 0 || t[i - 1]!.kind !== 'word' || HOUR.has(t[i - 1]!.w) || MIN.has(t[i - 1]!.w) || eq(t[i - 1], 'h', 'et', 'puis')))))))) return { i, j: m.j, [rel]: m.m };
     if (m) return null;
     // "avant de dormir vers 23h"
 
   }
   // "in bed after an hour of reading"
-  if (eq(t[i], 'after', 'apres')) { const l = length(t, i + 1); if (l && eq(t[l.j], 'of', 'de', 'd') && !clock(t, l.j + 1, true)) return { i, j: l.j, minutes: l.minutes, leansRight: true }; }
+  if (eq(t[i], 'after', 'apres')) { const l = length(t, i + 1); if (l && eq(t[l.j], 'of', 'de', 'd') && !clock(t, l.j + 1, true)) return { i, j: l.j, minutes: l.minutes, leansRight: true }; if (l && l.minutes <= 300 && eq(t[l.j], 'with', 'avec') && eq(t[l.j + 1], 'my', 'mon', 'ma', 'the', 'le', 'la', 'a', 'un', 'une') && /^(tutor|teacher|prof|professeur|coach)$/.test(t[l.j + 2]?.w ?? '')) return { i, j: l.j, minutes: l.minutes }; }
   // "the whole lesson", "pendant tout le cours"
   const whole0 = eq(t[i], 'pendant', 'during') ? i + 1 : eq(t[i], 'the') ? i + 1 : i;
   if (eq(t[whole0], 'whole', 'entire', 'tout', 'toute')) { const m = moment(t, whole0 + 1); if (m?.m === 'class') return { i, j: m.j, during: 'class' }; }
@@ -269,7 +273,7 @@ function timeAt(t: readonly Token[], i: number): Time | null {
 
   about();
   const start = k;
-  if (eq(t[k], 'from', 'de', 'des', 'between', 'entre', 'since', 'depuis', 'starting')) { prep = eq(t[k], 'since', 'depuis') ? 'since' : eq(t[k], 'between', 'entre') ? 'between' : 'from'; k++; }
+  if (eq(t[k], 'from', 'de', 'des', 'between', 'entre', 'since', 'depuis', 'starting')) { prep = eq(t[k], 'since', 'depuis') ? 'since' : eq(t[k], 'between', 'entre') ? 'between' : 'from'; k++; if (eq(t[k - 1], 'starting') && eq(t[k], 'at', 'from', 'around')) k++; }
   else if (eq(t[k], 'at', 'a', 'au')) { prep = 'at'; k++; }
   else if (eq(t[k], 'by')) { prep = 'until'; k++; }
   else if (eq(t[k], 'until', 'till', 'til')) { prep = 'until'; k++; }
@@ -291,13 +295,15 @@ function timeAt(t: readonly Token[], i: number): Time | null {
   const soon = number(t, k), after = soon ? t[soon.j] : undefined, whole = prep === '' && soon !== null && Number.isInteger(soon.n) && soon.n >= 1 && soon.n <= 24;
   const like = eq(t[start - 1], 'like', 'genre');
   const loose = whole && vague && (!like || after === undefined || /^([.,;!?]|for|then|and|i|we|until|to|later|after|but|with|pendant|pour|puis|et|j|je|did|was|had|went|ensuite|apres|jusqu)$/.test(after.w));
-  const isRange = whole && eq(after, '-', 'to') && (() => { const b = clock(t, soon.j + 1, true), end = b ? (b.clock[0]![0] / 60) % 24 : 0; return b !== null && (!b.unmarked || end > soon.n % 12 || (soon.n >= 6 && eq(after, 'to') && end !== soon.n)); })();
+  const isRange = whole && eq(after, '-', 'to') && (() => { const b = clock(t, soon.j + 1, true), end = b ? (b.clock[0]![0] / 60) % 24 : 0; return b !== null && (!b.unmarked || end > soon.n % 12 || (soon.n >= 9 && soon.n <= 12 && end >= 1 && end <= 6 && !t.slice(Math.max(0, i - 4), i).some((x) => /^(won|win|lost|loss|beat|drew|score|final|gagne|perdu|battu|match|game|set)$/.test(x.w))) || (soon.n >= 6 && eq(after, 'to') && end !== soon.n)); })();
   // "bed 10 45", "up 7"
   const body = whole && /^(bed|couche|couchee|leve|levee|lever|reveil|reveille|reveillee|up|wake|woke|dodo|lit|coucher)$/.test(t[i - 1]?.w ?? '') && (after === undefined || after.kind !== 'word' || (clock(t, k, true)?.j ?? 0) > soon.j);
+  // "wake up 6.45"
+  const dotted = prep === '' && t[k]?.kind === 'number' && /^\d\d?[.,][0-5]\d$/.test(t[k]!.w) && /^(up|wake|woke|bed|leve|levee|reveil|reveille|reveillee|couche|couchee|dodo)$/.test(t[i - 1]?.w ?? '');
   // "dinner 7 30", "it's 6 now"
   const spaced = whole && soon.n >= 5 && after?.kind === 'number' && /^[1-5][05]$/.test(after.w) && !NOT_CLOCK.has(t[soon.j + 1]?.w ?? '') && t[i - 1]?.kind === 'word' && !eq(t[soon.j + 1], ':', '€', '%', '/');
   const ish = whole && (eq(after, 'ish') || spaced || (eq(t[i - 1], 's', 'est') && eq(after, 'now', 'maintenant')));
-  const a = clock(t, k, prep !== '' || loose || isRange || body || ish);
+  const a = clock(t, k, prep !== '' || loose || isRange || body || ish || dotted);
   if (a && eq(t[a.j], 'ish')) { vague = true; a.j++; }
   if (a) {
     // A range?
@@ -325,7 +331,11 @@ function timeAt(t: readonly Token[], i: number): Time | null {
     // "2h" alone is a length, "at 2h" is a time.
     const say = length(t, k);
     const isLength = a.amb !== undefined && say !== null && (prep === '' ? a.amb <= 330 || eq(t[say.j], 'of', 'de', 'd') : eq(t[start], 'de') && a.amb <= 300 && !eq(t[a.j], 'a', '-'));
-    if (isLength) return { i: prep === '' ? i : k, j: say.j, minutes: say.minutes, ...(vague ? { vague: true } : {}), ...(eq(t[say.j], 'of', 'de', 'd') && !clock(t, say.j + 1, true) ? { leansRight: true } : {}) };
+    // "couché 1h", "dodo 1h30": one in the morning, not one hour.
+    const bedtime = isLength && prep === '' && say!.minutes >= 60 && /^(couche|couchee|coucher|dodo|lit|bed)$/.test(t[i - 1]?.w ?? '') && !/^(stayed|stay|in|reste|restee|traine)$/.test(t[i - 2]?.w ?? '') && (t[say!.j] === undefined || t[say!.j]!.kind === 'sign');
+    // "Home 2h in the morning", "bed 1h le matin": nobody sleeps or comes home for one hour in the morning.
+    const wide = isLength && prep === '' && dayHalf(t, say!.j), night = wide && wide.wide && /^(couche|couchee|coucher|dodo|lit|bed|asleep|home|back|rentre|rentree|endormi|endormie)$/.test(t[i - 1]?.w ?? '');
+    if (isLength && !bedtime && !night) return { i: prep === '' ? i : k, j: say.j, minutes: say.minutes, ...(vague ? { vague: true } : {}), ...(eq(t[say.j], 'of', 'de', 'd') && !clock(t, say.j + 1, true) ? { leansRight: true } : {}) };
     const soft = vague ? { vague: true } : {};
     if (prep === 'until') return { i, j: a.j, to: a.clock, ...soft };
     if (prep === 'after') return { i, j: a.j, from: a.clock, vague: true };

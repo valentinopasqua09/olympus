@@ -3,7 +3,7 @@ import type { Activity } from '../core/model/kinds.ts';
 import type { Clock, Moment, Time } from './times.ts';
 import type { ReadingContext } from './types.ts';
 
-export interface Draft { activity: Activity | 'wake' | 'bed'; times: Time[]; writtenAt: number; title: string; /** Known from the schedule. */ known?: { start: number; end: number } | undefined }
+export interface Draft { activity: Activity | 'wake' | 'bed'; times: Time[]; writtenAt: number; title: string; /** Known from the schedule. */ known?: { start: number; end: number } | undefined; /** How long it usually lasts, when that is known better: three episodes, two films. */ usual?: number | undefined }
 export interface Placed { start: number; end: number; said: { start: number | null; end: number | null; minutes: number | null; vague: boolean }; sure: number }
 
 const LENGTH: Record<Activity, number> = { study: 60, anki: 20, class: 120, exam: 120, sport: 60, business: 60, meal: 40, social: 110, family: 110, hobby: 50, chores: 35, transport: 30, rest: 30, nap: 30, scrolling: 30, 'video-games': 60, alcohol: 30, masturbation: 10, other: 45 };
@@ -12,6 +12,11 @@ const HOURS: Partial<Record<Draft['activity'], [number, number]>> = { wake: [5, 
 
 /** Hours people really mean: "a movie from 8 to 10" is the evening. */
 const USUAL: Record<string, [number, number]> = { wake: [5, 13], bed: [21, 28], class: [7.5, 18.5], exam: [7.5, 18], sport: [8, 22.5], study: [7.5, 25], watching: [12.5, 27], social: [11, 28], family: [10, 24], hobby: [9, 26], scrolling: [8, 28], 'video-games': [10, 28], lunch: [11, 15.5], dinner: [17.5, 23.5], breakfast: [5, 11.5], business: [8, 25] };
+
+/** "Dinner with my mother": the family, but at dinner time. */
+/** Without a length: a call is half an hour, not a whole evening together. */
+const lengthOf = (d: Draft): number => d.usual ?? (d.title === 'call' ? 30 : LENGTH[d.activity as Activity]);
+const eats = (d: Draft): boolean => d.activity === 'meal' || (['social', 'family'].includes(d.activity) && ['dinner', 'lunch', 'breakfast'].includes(d.title));
 
 interface Need { from?: Clock; to?: Clock; minutes?: number; vague: boolean; time?: Time }
 function gather(times: readonly Time[]): Need {
@@ -36,24 +41,28 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
   const outside = (d: Draft, m: number) => { const h = HOURS[d.activity] ?? [6, 28], u = (USUAL[d.title] ?? USUAL[d.activity]) ?? [8, 26]; return (m < h[0] * 60 || m > h[1] * 60 ? 2.5 : 0) + (m < u[0] * 60 || m > u[1] * 60 ? 0.9 : 0); };
   drafts.forEach((d, i) => {
     const n = needs[i]!, options: [number, number, number][] = [];
-    const usual = d.activity === 'wake' || d.activity === 'bed' ? 0 : LENGTH[d.activity];
+    const usual = d.activity === 'wake' || d.activity === 'bed' ? 0 : lengthOf(d);
     if (n.from && n.to) for (const [a, ca] of n.from) for (const [b, cb] of n.to) { const end = b < a && b + 1440 - a <= 600 && a >= 1020 ? b + 1440 : b; if (end > a) options.push([a, end, ca + cb + Math.max(0, (end - a) / 60 - (d.activity === 'class' ? 10 : 5)) * 0.8]); }
     if (!options.length && n.from) for (const [a, c] of n.from) { options.push([a, a + (n.minutes ?? usual), c]); if (d.activity === 'bed' && a < 480) options.push([a + 1440, a + 1440, c]); }
     if (!options.length && n.to) for (const [b, c] of n.to) options.push([b - (n.minutes ?? Math.min(usual, 60)), b, c]);
     // "had dinner then we played cards until 10": what follows a dinner is in the evening.
-    const table = d.activity === 'meal' && d.title === 'dinner' ? context.dinner - 60 : d.activity === 'meal' && d.title === 'lunch' ? context.lunch - 60 : 0;
+    const table = eats(d) && d.title === 'dinner' ? context.dinner - 60 : eats(d) && d.title === 'lunch' ? context.lunch - 60 : 0;
     if (!options.length) { for (const s of beam) { s.at.push(null); s.last = Math.max(s.last, table); } return; }
     const next: State[] = [];
     for (const s of beam) for (const [a, b, c] of options) {
-      let cost = s.cost + c + outside(d, n.from || d.activity === 'bed' ? a : b);
+      let cost = s.cost + c + outside(d, n.from || d.activity === 'bed' || (n.minutes === undefined && !(s.wake !== null && b > s.wake && b - s.wake <= 180) && ['sport', 'study', 'business'].includes(d.activity)) ? a : b);
       if (d.activity !== 'wake' && d.activity !== 'bed') {
         if (a < s.last - 5) cost += 0.9 + Math.min(1.5, (s.last - a) / 400);
         else cost += Math.min(0.8, (a - s.last) / 1500);
         if (s.wake !== null && a < s.wake - 5) cost += 4;
         if (a < 330) cost += 2;
+        // "Guitar at 8 this morning" is not at 20:00.
+        const half = n.from ? n.time?.part : undefined; if ((half === 'morning' && a >= 780) || (half === 'afternoon' && (a < 690 || a > 1200)) || (half === 'evening' && a < 1000)) cost += 2.5;
         if ((n.to ? b : a) > d.writtenAt + 15) cost += 3.5;
         for (const [x, y] of s.taken) { const over = Math.min(b, y) - Math.max(a, x); if (over > 5) cost += Math.min(1.6, 0.4 + over / 60); }
         if (d.activity !== 'class' && d.activity !== 'exam') for (const k of context.classes) if (Math.min(b, k.end) - Math.max(a, k.start) > 20) cost += 0.35;
+        // Nobody revises physics during the maths exam, when no hour was said.
+        if (d.activity !== 'exam' && !n.from && !n.to) for (const k of context.exams) if (k.start !== null && Math.min(b, k.start + 120) - Math.max(a, k.start - 15) > 5) cost += 2.5;
       }
       const isWake = d.activity === 'wake';
       next.push({ cost, at: [...s.at, [a, b]], last: d.activity === 'bed' || isWake ? s.last : a, wake: isWake ? a : s.wake, taken: isWake || d.activity === 'bed' ? s.taken : [...s.taken, [a, b]] });
@@ -66,7 +75,7 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
   const morning = wake ?? context.wakeTarget, night = bed ?? Math.min(written >= 1680 ? 1680 : Math.max(written, morning + 60), 1680);
 
   // 2. What "lunch" or "this evening" means today.
-  const saidMeal = (title: string) => { const i = drafts.findIndex((d, k) => d.activity === 'meal' && d.title === title && best[k]); return i >= 0 ? best[i]! : null; };
+  const saidMeal = (title: string) => { const i = drafts.findIndex((d, k) => eats(d) && d.title === title && best[k]); return i >= 0 ? best[i]! : null; };
   const moment = (m: Moment): [number, number] => {
     if (m === 'lunch') return saidMeal('lunch') ?? [context.lunch, context.lunch + 45];
     if (m === 'dinner') return saidMeal('dinner') ?? [context.dinner, context.dinner + 45];
@@ -80,16 +89,22 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
   // 3. Fill the holes, in the order of the story.
   const out: Placed[] = [], busy: [number, number][] = [];
   drafts.forEach((d, i) => { const b = best[i], n = needs[i]!; if (b && d.activity !== 'wake' && d.activity !== 'bed' && (n.from || (n.to && n.minutes !== undefined))) busy.push(b); });
-  const hole = (lo: number, hi: number, want: number): [number, number] => {
+  // "Physics homework 2h, class all morning": the class keeps its morning, whatever I said first.
+  const whole = drafts.map((d, i): [number, number] | null => { const x = needs[i]!.time; if (!x?.full || !x.part || x.part === 'day' || best[i] || d.known || needs[i]!.minutes !== undefined || d.activity === 'wake' || d.activity === 'bed') return null; const [a, b] = window(x.part); return [d.activity === 'class' || d.activity === 'exam' ? Math.max(a, Math.min(480, b - 60)) : a, b]; });
+  whole.forEach((x, i) => { if (x && i > 0) busy.push(x); });
+  // My exam is in my timetable: what I tell without an hour was before it or after it.
+  for (const k of context.exams) if (k.start !== null) busy.push([k.start, k.start + 120]);
+  const hole = (lo: number, hi: number, want: number, /** I said this length: it is never cut. */ keep = false): [number, number] => {
     const inside = busy.filter(([a, b]) => b > lo && a < hi).sort((x, y) => x[0] - y[0]);
     let t = lo, largest: [number, number] = [lo, lo];
     for (const [a, b] of [...inside, [hi, hi] as [number, number]]) { if (a - t >= want) return [t, t + want]; if (a - t > largest[1] - largest[0]) largest = [t, a]; t = Math.max(t, b); }
+    if (keep) return largest[1] - largest[0] >= 10 ? [largest[0], largest[0] + want] : [lo, lo + want];
     return largest[1] - largest[0] >= 10 ? largest : [lo, lo + want];
   };
   drafts.forEach((d, i) => {
-    const n = needs[i]!, b = best[i];
+    const n = needs[i]!, b = best[i], own = whole[i]; if (own && busy.includes(own)) busy.splice(busy.indexOf(own), 1);
     if (d.activity === 'wake' || d.activity === 'bed') { const m = b?.[0] ?? 0; out.push({ start: m, end: m, said: { start: b ? m : null, end: null, minutes: null, vague: n.vague }, sure: b ? 1 : 0 }); return; }
-    const usual = LENGTH[d.activity];
+    const usual = lengthOf(d as Draft);
     const said = { start: n.from && b ? b[0] : null, end: n.to && b ? b[1] : null, minutes: n.minutes ?? (n.from && n.to && b ? b[1] - b[0] : null), vague: n.vague };
     if (said.start !== null && said.minutes !== null && said.end === null) said.end = said.start + said.minutes;
     if (said.end !== null && said.minutes !== null && said.start === null) said.start = said.end - said.minutes;
@@ -108,6 +123,8 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
         [start, end] = window(x.part);
         // "Class all day" ends when schools close, and "all day" ends where the next hour I gave begins.
         if (d.activity === 'class' || d.activity === 'exam') { start = Math.max(start, Math.min(480, end - 60)); end = Math.min(end, Math.max(start + 60, 1050)); }
+        // "Beach all day" is not from the pillow to the pillow: the swim, the dinner and the book have their place.
+        else if (x.part === 'day' && d.activity !== 'rest') { start = Math.max(start, Math.min(600, end - 60)); end = Math.min(end, Math.max(start + 60, 1140)); }
         const stop = busy.filter(([a]) => a >= start + 60 && a < end).map(([a]) => a).sort((p, q) => p - q)[0]; if (stop !== undefined) end = stop;
         if (n.minutes !== undefined) end = start + n.minutes;
       }
@@ -115,10 +132,10 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
       else {
         let lo = x?.after ? moment(x.after)[1] : x?.during ? moment(x.during)[0] : before, hi = after(lo);
         if (x?.part) { const [a, b2] = window(x.part); lo = lo >= a && lo < b2 - 15 ? lo : a; hi = Math.max(lo + 20, Math.min(b2, hi > lo ? Math.max(hi, lo + 20) : b2)); }
-        if (d.activity === 'meal' && d.title !== 'meal' && !x) lo = moment(d.title === 'dinner' ? 'dinner' : d.title === 'breakfast' ? 'breakfast' : 'lunch')[0], hi = lo + 120;
+        if (eats(d) && d.title !== 'meal' && !x) lo = moment(d.title === 'dinner' ? 'dinner' : d.title === 'breakfast' ? 'breakfast' : 'lunch')[0], hi = lo + 120;
         // "Ate a pizza", said last and without an hour: dinner time, not midnight.
         if (d.activity === 'meal' && d.title === 'meal' && !x && lo > context.lunch + 120 && Math.abs(lo - context.dinner) > 120 && d.writtenAt > context.dinner && !saidMeal('dinner')) { lo = context.dinner; hi = Math.max(lo + 60, Math.min(lo + 150, d.writtenAt)); }
-        [start, end] = n.minutes !== undefined && hi - lo < want ? [lo, lo + want] : hole(lo, hi, want);
+        [start, end] = n.minutes !== undefined && hi - lo < want ? [lo, lo + want] : hole(lo, hi, want, n.minutes !== undefined);
       }
     }
     start = Math.max(240, Math.round(start / 5) * 5); end = Math.max(start + 5, Math.round(end / 5) * 5);

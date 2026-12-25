@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DayView, Line } from '../../app/views/day.ts';
 import { act, buzz } from '../hooks.ts';
 import { cx, hhmm, Icon } from './index.tsx';
-import { lanes, LEAST, PX, reach } from './lanes.ts';
+import { LEAST, PX, lanes, nameOf, reach } from './lanes.ts';
 
 const SNAP = 5;
 interface Hold { key: string; how: 'move' | 'end'; from: number; start: number; end: number; moved: boolean }
@@ -32,7 +32,7 @@ export function Timetable({ d, onOpen, onAdd, only }: { d: DayView; onOpen: (l: 
     <div class={cx('tt', only && 'single')} ref={box} style={{ height: `${y(to) + 14}px` }}>
       {Array.from({ length: (to - from) / 60 + 1 }, (_, i) => from + i * 60).map((m) => <div key={m} class={d.minute !== null && Math.abs(m - d.minute) < 20 ? 'hour under' : 'hour'} style={{ top: `${y(m)}px` }}><time class="num">{hhmm(m)}</time></div>)}
       {d.minute !== null && d.minute > from && d.minute < to && <div class="nowline" style={{ top: `${y(d.minute)}px` }}><time class="num">{hhmm(d.minute)}</time></div>}
-      <div class="lanes"><div class="behind">{d.busy.map((b, i) => <div key={i} class={`busy ${b.kind}`} style={{ top: `${y(b.start)}px`, height: `${Math.max(20, (b.end - b.start) * PX - 2)}px` }}><span>{b.title}</span></div>)}</div>
+      <div class="lanes"><div class="behind">{d.busy.map((b, i) => <div key={i} class={`busy ${b.kind} ${nameOf(b, only === 'plan' ? d.planned : d.real)}`} style={{ top: `${y(b.start)}px`, height: `${Math.max(20, (b.end - b.start) * PX - 2)}px` }}><span>{b.title}</span></div>)}</div>
         {only !== 'real' && <div class="col">{col(d.planned, true)}</div>}{only !== 'plan' && <div class="col real" onClick={(e) => { if (!onAdd || e.target !== e.currentTarget) return; const r = e.currentTarget.getBoundingClientRect(); onAdd(Math.round((from + (e.clientY - r.top) / PX) / 15) * 15); }}>{col(d.real, false)}</div>}</div>
       {d.bed !== null && only !== 'real' && <div class="bedline" style={{ top: `${y(d.bed)}px` }}><Icon name="moon" size={14} />Lights out</div>}
     </div>

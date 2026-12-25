@@ -47,7 +47,8 @@ export function bodyOf(world: World): BodyState {
     let fitness = usual, fatigue = usual; const curve: BodyState['curve'] = [];
     for (let i = Math.max(0, n - 120); i < n; i++) { const day = addDays(first, i), load = world.day(day)?.told ? byDay.get(day) ?? 0 : usual; fitness += (load - fitness) / 42; fatigue += (load - fatigue) / 7; curve.push({ day, fitness: Math.round(fitness), fatigue: Math.round(fatigue) }); }
     const loadOf = (from: number, to: number) => { let sum = 0; for (let i = from; i <= to; i++) { const day = addDays(world.today, -i); sum += world.day(day)?.told ? byDay.get(day) ?? 0 : i <= n ? usual : 0; } return sum; };
-    const weekLoad = loadOf(1, 7), weeks = clamp(n / 7, 1, 4), usualWeek = Math.max(300, loadOf(8, 28) / Math.max(1, weeks - 1) || weekLoad);
+    const weekLoad = loadOf(1, 7), weeks = clamp(n / 7, 1, 4), /** Two full weeks are needed to compare one with the other. Before that, with my average day: four days are not a week. */ usualWeek = Math.max(300, (n >= 14 ? loadOf(8, 28) / (weeks - 1) : usual * 7) || weekLoad);
+    let heard = 0; for (let i = 1; i <= 7; i++) heard += byDay.get(addDays(world.today, -i)) ?? 0;
     const nights = [0, 1, 2].map((i) => world.sleep(addDays(world.today, -i))).filter((h) => h !== null), sleep = nights.length ? nights.reduce((a, h) => a + h, 0) / nights.length : 7.5;
     const fresh = zero(), week = zero(), sets = zero(), since = zero(); let cardioMinutes = 0, count7 = 0, lastHard = 99;
     for (const m of MUSCLES) { fresh[m] = 0; since[m] = 99; }
@@ -65,7 +66,7 @@ export function bodyOf(world: World): BodyState {
     }
     for (const m of MUSCLES) fresh[m] = clamp(1 - fresh[m]);
     const form = fitness > 0 ? (fitness - fatigue) / Math.max(fitness, 60) : 0;
-    return { sessions, fitness, fatigue, curve, readiness: Math.round(100 * clamp(0.68 + 0.55 * form + 0.06 * clamp(sleep - 7.5, -3, 1))), jump: weekLoad / usualWeek, weekLoad, usualWeek, fresh, week, sets, since, cardioMinutes, count7, lastHard, days6: new Set(sessions.filter((s) => s.load >= 180 && s.day < world.today && daysBetween(s.day, world.today) <= 6).map((s) => s.day)).size };
+    return { sessions, fitness, fatigue, curve, readiness: Math.round(100 * clamp(0.68 + 0.55 * form + 0.06 * clamp(sleep - 7.5, -3, 1))), /** A week I told almost nothing about cannot be 'too much'. */ jump: heard >= weekLoad / 2 ? weekLoad / usualWeek : Math.min(1, weekLoad / usualWeek), weekLoad, usualWeek, fresh, week, sets, since, cardioMinutes, count7, lastHard, days6: new Set(sessions.filter((s) => s.load >= 180 && s.day < world.today && daysBetween(s.day, world.today) <= 6).map((s) => s.day)).size };
   });
 }
 

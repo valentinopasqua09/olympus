@@ -23,6 +23,8 @@ const RULES_TEXT = [
   'no more than 2 h of work without a pause', 'no 7 days of hard training in a row', 'a light day after illness or distress', 'the grade is between 0 and 20', 'no more than 8 things in a day', 'no zero minutes, no negative number in an advice', 'no work after a short night at 22:00 or later', 'something planned on every normal day', 'no exam of the past called coming', 'no money pressure when I have nothing to sell yet',
   'every sentence is well written: one session, not 1 sessions; a capital letter after a full stop',
   'a gentle restart after two ill days or more',
+  'nothing before an exam of the day, except one last look at the same subject', 'no work on a subject after its exam, the same day, unless another one is near',
+  'three days or less before an exam, some work on it, when I study at all that day',
 ] as const;
 export const RULES = RULES_TEXT.map((text, i) => ({ id: i + 1, text }));
 const ASSETS = /\b(bitcoin|btc|crypto|ethereum|stocks?|shares?|etf|s&p|nasdaq|cac ?40|tesla|apple stock|gold|binance|coinbase|robinhood|trade republic|boursorama|livret|assurance[- ]vie|pea|bonds?|forex|nft)\b/i;
@@ -51,6 +53,7 @@ export class Critic {
       c(3, classes.every((k) => !clash(b, k.start, k.end)), () => b.title); c(4, today.every((e) => !clash(b, e.start!, e.start! + 60)), () => b.title); c(5, events.every((e) => !clash(b, e.start, e.end)), () => b.title);
       c(7, b.end - b.start >= 10, () => b.title); c(8, b.end - b.start <= 180, () => `${b.title} ${b.end - b.start}`);
     }
+    for (const e of today) for (const b of blocks.filter((x) => !x.rest)) { const same = b.activity === 'study' && b.subject === e.subject; c(61, b.start >= e.start! || today.some((x) => x.start! > b.start && b.activity === 'study' && b.subject === x.subject), () => `${b.title} at ${at(b.start)}, ${e.subject} exam at ${at(e.start!)}`); if (same && !exams.some((x) => x.subject === e.subject && x.key !== e.key && x.day >= day && x.day <= addDays(day, 10))) c(62, b.start < e.start! || b.concepts.length === 0, () => `${b.title} at ${at(b.start)}, after the exam`); }
     blocks.forEach((b, i) => { if (i) c(6, b.start >= blocks[i - 1]!.end, () => `${blocks[i - 1]!.title} / ${b.title}`); });
     c(9, long(blocks) <= 660, () => `${long(blocks)} min`); if (classes.length >= 3) c(10, long(work) <= 390, () => `${long(work)} min`);
     for (const s of sports) {
@@ -72,6 +75,7 @@ export class Critic {
     for (const b of blocks) if (b.subject) c(21, b.subject in this.#person.targets, () => b.title);
     const studied = new Map<string, number>(); for (const b of blocks) if (b.activity === 'study' && b.subject) studied.set(b.subject, (studied.get(b.subject) ?? 0) + b.end - b.start);
     if (eve.length === 1 && studied.size && !plan.light) { const due = rows(state, 'studyTask').some((t) => !t.done && t.due === addDays(day, 1)); c(22, due || (studied.get(eve[0]!.subject) ?? 0) >= Math.max(...studied.values()), () => `${eve[0]!.subject} tomorrow, plan: ${JSON.stringify([...studied])}`); }
+    const near = exams.filter((e) => e.grade === null && e.day > addDays(day, 1) && e.day <= addDays(day, 3)); if (near.length && !eve.length && !today.length && studied.size && !plan.light && long(work) >= 60) c(63, near.some((e) => studied.has(e.subject)), () => `${near.map((e) => `${e.subject} ${e.day}`).join(', ')}, plan: ${JSON.stringify([...studied])}`);
     c(23, bed <= profile.bed, () => at(bed)); c(24, bed >= 1230, () => at(bed));
     const next = addDays(day, 1), gone = rows(state, 'period').some((p) => next >= p.from && next <= p.until), first = Math.min(...(gone ? [] : rows(state, 'classBlock').filter((k) => k.weekday === weekday(next)).map((k) => k.start)), ...exams.filter((e) => e.day === next && e.start !== null).map((e) => e.start!)); if (Number.isFinite(first)) c(25, first + 1440 - bed >= 465, () => `bed ${at(bed)}, first class ${at(first)}`);
     for (const b of blocks) if (b.business) c(26, rows(state, 'business').some((x) => x.key === b.business && x.status === 'active' && !x.archived), () => b.title);

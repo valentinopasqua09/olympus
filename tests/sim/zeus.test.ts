@@ -1,7 +1,8 @@
 // Gate 4: Zeus on whole lives. Every day: some lives, no absurd advice, no order forgotten. At a gate (OLYMPUS_GATE=1): all lives, all rivals.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { RULES } from '../../simlab/absurd.ts';
-import { everyone, jobsFor, keep, RIVALS, score, type Score } from '../../simlab/compare.ts';
+import { readdirSync } from 'node:fs';
+import { everyone, joinLives, jobsFor, keep, RIVALS, score, type Score } from '../../simlab/compare.ts';
 import { PEOPLE } from '../../simlab/people.ts';
 import { seeds, type Group } from '../../simlab/seeds.ts';
 
@@ -9,7 +10,8 @@ const env = process.env, big = env.OLYMPUS_GATE === '1' || env.ZEUS_FULL === '1'
 const people = big ? PEOPLE.map((p) => p.id) : ['irregular', 'silent', 'traveller', 'bad-month'];
 const engine = new URL('../../simlab/compare.ts', import.meta.url).href;
 let s: Score;
-beforeAll(async () => { s = score(await everyone(jobsFor(people, group, big ? [...RIVALS, 'dice'] : ['none', 'zeus'], days, true), engine)); if (big) keep(env.SIM_GROUP ?? 'training', group.length, days, s); }, 12 * 3_600_000 /* only stops a frozen run: a Mac that sleeps counts its sleep too */);
+// SIM_PARTS: the lives were played by several machines (scripts/lives.ts), and are judged here together.
+beforeAll(async () => { const jobs = jobsFor(people, group, big ? [...RIVALS, 'dice'] : ['none', 'zeus'], days, true), parts = env.SIM_PARTS; s = score(parts ? joinLives(readdirSync(parts).filter((f) => /^lives-.*\.bin$/.test(f)).map((f) => `${parts}/${f}`), jobs) : await everyone(jobs, engine)); if (big) keep(env.SIM_GROUP ?? 'training', group.length, days, s); }, 12 * 3_600_000 /* only stops a frozen run: a Mac that sleeps counts its sleep too */);
 
 describe('Zeus on whole lives', () => {
   it('at least 40 written rules, no absurd advice', () => { expect(RULES.length).toBeGreaterThanOrEqual(40); expect(s.checks).toBeGreaterThan(20_000); expect(s.faults.map((f) => `${f.person} ${f.day} rule ${f.rule}: ${f.detail}`)).toEqual([]); });

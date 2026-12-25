@@ -1,0 +1,45 @@
+# 300 lives of a year, played by five machines and judged together by one (D199). Used by the gate and by the night.
+name: Lives
+on:
+  workflow_call:
+    inputs:
+      group: { type: string, required: true }
+      gate: { type: string, default: '' }
+      date: { type: string, default: manual }
+permissions: { contents: read }
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy: { matrix: { seed: [1, 2, 3, 4, 5] } }
+    env: { OLYMPUS_GATE: '${{ inputs.gate }}', WORKERS: '4' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # Says every ten minutes how many lives are done: a part that does nothing is seen at once.
+      - env: { PROGRESS: .cache/progress.txt }
+        run: |
+          mkdir -p .cache && touch $PROGRESS
+          (while sleep 600; do tail -1 $PROGRESS; done) & CLOCK=$!
+          CODE=0; node scripts/lives.ts ${{ inputs.group }} ${{ matrix.seed }} 365 "${{ inputs.date }}" || CODE=$?
+          kill $CLOCK; exit $CODE
+      - uses: actions/upload-artifact@v7
+        with: { name: 'lives-${{ inputs.group }}-${{ matrix.seed }}', path: '.cache/lives-*.bin', include-hidden-files: true }
+  judge:
+    needs: part
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { OLYMPUS_GATE: '${{ inputs.gate }}', SIM_GROUP: '${{ inputs.group }}', SIM_SEEDS: '5', SIM_DAYS: '365', SIM_DATE: '${{ inputs.date }}', ZEUS_FULL: '1', SIM_PARTS: .parts }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'lives-${{ inputs.group }}-*', path: .parts, merge-multiple: true }
+      - run: npx vitest run tests/sim/zeus.test.ts
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: '${{ inputs.group }}-scores', path: '.cache/score-${{ inputs.group }}.json', include-hidden-files: true, if-no-files-found: ignore }

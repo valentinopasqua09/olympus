@@ -41,8 +41,8 @@ export async function audit(page: Page, where: string, { inside = 'body', finger
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const e = n.parentElement!; if (!n.textContent?.trim() || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.closest('.hide, :disabled, [aria-disabled=true], option, script, style, title')) continue;
       const s = getComputedStyle(e), color = rgb(e instanceof SVGElement ? s.fill : s.color); for (let p: Element | null = e; p; p = p.parentElement) color[3] *= Number(getComputedStyle(p).opacity);
-      const size = parseFloat(s.fontSize), range = document.createRange(); range.selectNodeContents(n); const clip = e.closest('.cut')?.getBoundingClientRect();
-      for (const r of range.getClientRects()) { const right = Math.min(r.right, clip?.right ?? r.right); if (right - r.left > 2 && r.height > 2) out.push({ text: n.textContent.trim().slice(0, 40), color, big: size >= 24 || (size >= 18.6 && Number(s.fontWeight) >= 700), box: [r.left + scrollX, r.top + scrollY, right - r.left, r.height] }); }
+      const size = parseFloat(s.fontSize), range = document.createRange(); range.selectNodeContents(n); const clip = e.closest('.cut')?.getBoundingClientRect(), /* A third line cut away by its own box is seen by nobody: only lines wholly outside it are left out. */ own = s.overflowY === 'hidden' || s.overflowY === 'clip' ? e.getBoundingClientRect() : null;
+      for (const r of range.getClientRects()) { if (own && own.height > 2 && (r.top >= own.bottom - 1 || r.bottom <= own.top + 1)) continue; const right = Math.min(r.right, clip?.right ?? r.right); if (right - r.left > 2 && r.height > 2) out.push({ text: n.textContent.trim().slice(0, 40), color, big: size >= 24 || (size >= 18.6 && Number(s.fontWeight) >= 700), box: [r.left + scrollX, r.top + scrollY, right - r.left, r.height] }); }
     }
     document.documentElement.classList.add('bare'); return out;
   }, { inside }) as Text[];
