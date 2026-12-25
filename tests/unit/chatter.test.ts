@@ -336,3 +336,11 @@ describe('empty hours, my phone in two words, a book in French', () => {
     expect(at('bossé 14h-16h aujourd\'hui').map((b) => [b[2], b[3]])).toEqual([[840, 960]]); expect(at("j'ai bossé 6h aujourd'hui").map((b) => (b[3] as number) - (b[2] as number))).toEqual([360]);
   });
 });
+describe('whole evenings told at once', () => {
+  const at = (x: string) => read(x).blocks.map((b) => [b.activity, b.subject ?? null, b.start, b.end]);
+  it('what I only meant to do gives nothing', () => { for (const x of ["J'avais dit que je ferais 3h de maths mais au final j'ai fait 1h15", 'I was supposed to do 3h of maths but I only did 1h 15']) expect([x, at(x).map((b) => [b[1], (b[3] as number) - (b[2] as number)])]).toEqual([x, [['maths', 75]]]); });
+  it('school again after lunch', () => { expect(at("cours de 8h30 à 12h, ensuite j'ai mangé à la cantine, j'ai repris à 13h30 jusqu'à 15h30")).toEqual([['class', null, 510, 720], ['meal', null, 750, 790], ['class', null, 810, 930]]); expect(at("j'ai repris la guitare à 18h").map((b) => b[0])).toEqual(['hobby']); });
+  it('a job has its hours', () => { expect(at('10h shift from 8am. got home, 15 min anki')[0]).toEqual(['chores', null, 480, 1080]); expect(at('Then worked my campus job 1 to 5')).toEqual([['chores', null, 780, 1020]]); });
+  it('an oral is an exam', () => { expect(at("j'ai eu mon oral de français ce matin à 9h, 30 min de prépa et 20 min de passage")).toMatchObject([['exam', null, 540, 590]]); expect(at('préparé mon oral de français 30 min')[0]?.[0]).toBe('study'); });
+  it('three classes, one list', () => { expect(at('three classes today: maths 9-10:30, chem 10:45-12:15, english 2-3:30. then physics 4-5').map((b) => [b[0], b[2]])).toEqual([['class', 540], ['class', 645], ['class', 840], ['study', 960]]); });
+});
