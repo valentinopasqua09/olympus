@@ -1,6 +1,6 @@
 # Progress
 
-**Step 5 of 9 finished. Steps 6 and 7 are built; one joint gate judges them** (first try refused, D153; second cut by GitHub's time limit without a score, D199; third red on locked-b on 25 December: 180 minutes asked just after a trip, a plan in 303 ms, both repaired, D220 and D222; fourth stopped after 8 minutes by a time limit, nothing read, D229; now locked v19/v20, in parts on 5 machines: `gh run list --workflow gate.yml`). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since
+**Steps 6 and 7 of 9: their joint gate is green** (run 51777602204 on `bfe7986`, 25 December: whole lab on v19 and v20, 409 planted bugs, all tests). One part of gate 7 waits for the owner: the disasters on the real server, which is full (D160). Earlier tries: D153, D199, D220. **Step 8 is open.**
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -30,8 +30,8 @@
 - **The real sync server is full** (5 spaces of 5, made by my own tests, D160). The owner pastes `supabase/cleanup-2026-12-24.sql` once in the project olympus; then `npm run test:real` and the two-device test on the real server
 
 ## Exact next action
-1. Gate 6+7: when the run of `gate.yml` ends, `gh run download <id> -D .cache/gate-scores`, copy `locked-scores/` and `locked-b-scores/` `score-locked*.json` to `.cache/`, `RUN="gate 7" OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`, `node scripts/lab.ts write "gate 7" locked,locked-b`, decision, commit, push. Red: fix the cause, raise the locked versions, again
-2. Then `PUBLISH = yes` (only if everything is green) and check the live page
+1. After a green gate: `gh run download <id> -D .cache/gate-scores`, copy both `score-locked*.json` to `.cache/`, `RUN="gate 8" OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`, `node scripts/lab.ts write "gate 8" locked,locked-b`, `node scripts/right-subject.ts locked,locked-b`
+2. The page online: `PUBLISH = yes` lets a version out only if `LAB.json` knows its engines (D168). Check the live page after each publication
 3. Step 8: the first repairs are done (D188-D232: long, crossed and dictated messages, exam days, eight people played by hand, dark evenings). Now `gh workflow run round.yml -f name=round-a` (fresh names), read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
 4. MORNING.md and `review/` stay up to date (local only; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`). The owner asked on 24 December to go on without waiting
 ## Known bugs / risks
@@ -53,7 +53,7 @@
 - Gate only, 3 h 20: `OLYMPUS_GATE=1 SIM_GROUP=locked SIM_SEEDS=5 SIM_DAYS=365 npx vitest run tests/sim`, then `locked-b`, then `OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`
 - `node scripts/right-subject.ts locked,locked-b` (the right subject alone, from the saved scores) | `gh workflow run iphone.yml` (Apple Silicon since 24 December). Check that the run uses the latest commit
 
-## Last simulation scores (locked v9 / v10, 120 lives of a year). See SIM_REPORT.md
-Reading 98.5% (target 90%), 0 false bad habits in 33,568 texts, 4,960 of them traps, 96% of real ones seen.
-Gains: no app +0.43/+0.43, equal time +0.30/+0.25, nearest deadline +0.24/+0.21. Fair grade 0.81/0.81. Exams 81% in range, 1.2 points off. Work time 21%.
-0 absurd in 6.91 M checks, 0 orders broken of 59,232, nobody harmed. These groups are now used: raise the versions before the next gate.
+## Last simulation scores (gate 7, locked v19 / v20, 120 lives of a year). See SIM_REPORT.md
+Reading 98.5% (target 90%), 0 false bad habits in 33,713 texts, 4,981 of them traps, 96% of real ones seen.
+Gains: no app +0.41/+0.41, equal time +0.24/+0.30, nearest deadline +0.22/+0.22. Fair grade 0.81/0.81. Exams 80% and 82% in range, 1.2 points off. Work time 21% and 20%.
+Right subject 66.9% and 64.8% (floor 66%, the second only with its margin of luck). 0 absurd in 6.93 M checks, 0 orders broken of 56,491, nobody harmed. These groups are now used.

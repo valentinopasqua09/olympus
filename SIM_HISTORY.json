@@ -1,3 +1,4 @@
 [
- {"name":"gate 5","date":"2026-12-24","fair":0.808,"exams":0.814,"work":0.214,"right":0.639,"none":0.429,"equal":0.277,"deadline":0.224,"absurd":0,"broken":0,"falseSlips":0,"reading":0.985}
+ {"name":"gate 5","date":"2026-12-24","fair":0.808,"exams":0.814,"work":0.214,"right":0.639,"none":0.429,"equal":0.277,"deadline":0.224,"absurd":0,"broken":0,"falseSlips":0,"reading":0.985},
+ {"name":"gate 7","date":"2026-12-25","fair":0.806,"exams":0.81,"work":0.207,"right":0.658,"none":0.412,"equal":0.271,"deadline":0.219,"absurd":0,"broken":0,"falseSlips":0,"reading":0.985}
 ]
