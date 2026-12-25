@@ -323,3 +323,16 @@ describe('three days of new messages, written like a tired student', () => {
   });
   it('"before that" came first', () => { expect(what('boulot de 18h à 23h, avant ça 1h de chimie').map((b) => b[0])).toEqual(['study', 'chores']); });
 });
+describe('empty hours, my phone in two words, a book in French', () => {
+  const at = (x: string) => read(x).blocks.map((b) => [b.activity, b.subject ?? null, b.start, b.end]);
+  it('nothing is nothing, and it moves the clock', () => {
+    expect(at('1-3 maths, 3-5 nothing, 8-9 gym').map((b) => [b[0], b[2], b[3]])).toEqual([['study', 780, 900], ['rest', 900, 1020], ['sport', 1200, 1260]]);
+    for (const x of ['babysat 2-6pm, no work until 9, then 1h maths', "rien d'utile avant 21h, puis 1h de maths"]) expect([x, at(x).at(-1)]).toEqual([x, ['study', 'maths', 1260, 1320]]);
+  });
+  it('one hour of phone', () => { for (const x of ['douche, 1h tel, dodo 23h30', '1h on phone']) expect([x, read(x).slips.scrolling, at(x).map((b) => (b[3] as number) - (b[2] as number))]).toEqual([x, 1, [60]]); });
+  it('the word "lecture"', () => { expect(at('debout 6h, cours 8h-12h, piscine 18h, lecture, dodo 22h30').at(-1)?.[0]).toBe('hobby'); expect(at('gym, lecture, lunch')[1]?.[0]).toBe('class'); });
+  it('how long I worked today is not an hour of the clock', () => {
+    expect(at("j'ai bossé 6h aujourd'hui, record! 3 maths 2 physique 1 chimie").map((b) => [b[1], (b[3] as number) - (b[2] as number)])).toEqual([['maths', 180], ['physics', 120], ['chemistry', 60]]);
+    expect(at('bossé 14h-16h aujourd\'hui').map((b) => [b[2], b[3]])).toEqual([[840, 960]]); expect(at("j'ai bossé 6h aujourd'hui").map((b) => (b[3] as number) - (b[2] as number))).toEqual([360]);
+  });
+});
