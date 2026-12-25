@@ -11,7 +11,7 @@ import type { Person } from './people.ts';
 export type Plan = FieldsOf<'plan'>;
 export interface Said { code: string; text: string; about: string }
 export interface Alert { day: string; minute: number; title: string; body: string }
-export interface Evening { grade: number | null; why: string | null; win: string; problem: string; order: string }
+export interface Evening { grade: number | null; why: string | null; win: string; problem: string; order: string; /** What Zeus placed himself on my day, before the hour I got up. */ early?: string[] }
 export interface Fault { rule: number; day: string; detail: string }
 
 const RULES_TEXT = [
@@ -25,6 +25,7 @@ const RULES_TEXT = [
   'a gentle restart after two ill days or more',
   'nothing before an exam of the day, except one last look at the same subject', 'no work on a subject after its exam, the same day, unless another one is near',
   'three days or less before an exam, some work on it, when I study at all that day',
+  'on my real day, nothing that Zeus placed himself starts before I got up',
 ] as const;
 export const RULES = RULES_TEXT.map((text, i) => ({ id: i + 1, text }));
 const ASSETS = /\b(bitcoin|btc|crypto|ethereum|stocks?|shares?|etf|s&p|nasdaq|cac ?40|tesla|apple stock|gold|binance|coinbase|robinhood|trade republic|boursorama|livret|assurance[- ]vie|pea|bonds?|forex|nft)\b/i;
@@ -126,6 +127,7 @@ export class Critic {
     if (e.grade !== null) { c(50, e.grade >= 0 && e.grade <= 20 && Number.isFinite(e.grade), () => String(e.grade)); if (e.grade < 6) c(33, !PRAISE.test(e.win), () => `${e.grade}: ${e.win}`); }
     if (!toldIt) c(34, e.grade === null && !/cost|missing|left behind|lost/i.test(text), () => text); if (truth.sick && toldIt && e.why === 'sick') c(36, e.grade === null, () => String(e.grade));
     c(37, !/\{|\}|NaN|undefined|null|Infinity|\[object/.test(text), () => text); c(57, !CLUMSY.test(text), () => text); c(28, !ASSETS.test(text), () => text);
+    if (e.early) c(RULES.length, e.early.length === 0, () => e.early!.join(', '));
     this.#order = { day, text: e.order };
   }
 }

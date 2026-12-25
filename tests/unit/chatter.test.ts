@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_CONTEXT } from '../../src/parser/context.ts';
 import { lexiconFor } from '../../src/parser/read.ts';
+import type { ReadingContext } from '../../src/parser/types.ts';
 import { understand } from '../../src/parser/understand.ts';
 
 const read = (text: string) => understand([{ text, writtenAt: 1390 }], EMPTY_CONTEXT);
@@ -355,4 +356,11 @@ describe('the evening', () => {
   it('one hour in the evening for tomorrow is done today; planned is not done', () => { expect(at("Exam blanc de maths 8h-12h, l'après-midi rien foutu, soirée 1h de révisions chimie pour demain").at(-1)).toEqual(['study', 'chemistry', 1140, 1200]); expect(at('did 1h of chem for tomorrow').map((b) => b[1])).toEqual(['chemistry']); for (const x of ['prévu 1h de révisions chimie pour demain', 'je dois faire 1h de maths pour demain', 'I have to do 1h of maths for tomorrow']) expect([x, at(x), read(x).tomorrow.length]).toEqual([x, [], 1]); });
   it('an evening out starts in the evening', () => { for (const x of ['soirée chez Tom 3h', 'soirée 3h avec des potes', 'soirée film 2h', 'cours 8h-12h, puis soirée chez Tom']) expect([x, at(x).at(-1)?.[2]]).toEqual([x, 1140]); });
   it('"avant : 1h15 de chimie"', () => { expect(at('soirée jeux de société avec la famille, avant : 1h15 de chimie').map((b) => b[1])).toEqual(['chemistry', null]); expect(at('up at 8, gym at 5pm. Dinner. Before that 1h of maths').map((b) => b[0])).toEqual(['sport', 'study', 'meal']); });
+});
+describe('nothing starts before I got up (found in round f)', () => {
+  const place = (x: string, more: Partial<ReadingContext>) => understand([{ text: x, writtenAt: 1400 }], { ...EMPTY_CONTEXT, ...more }).blocks.map((b) => [b.activity, b.start, b.end]);
+  it('the hour I tapped counts for what I told without an hour', () => { expect(place('maths 1h', {})[0]![1]).toBeLessThan(600); for (const x of ['reading, then maths 1h', 'friends 1h, then maths 1h', 'maths 1h']) for (const up of [600, 660]) expect([x, place(x, { up }).every((b) => (b[1] as number) >= up)]).toEqual([x, true]); });
+  it('a class I came late to starts after I got up', () => { const classes = [{ start: 480, end: 715, subject: null }]; expect(place('levé à 9h30, et après en cours', { classes })).toEqual([['class', 590, 715]]); expect(place('en cours', { classes })).toEqual([['class', 480, 715]]); });
+  it('an hour I wrote myself is never moved', () => { expect(place('cours 7h50', { up: 480 })[0]![1]).toBe(470); });
+  it('six hours of class is a length, not six in the morning', () => { for (const x of ['had class 6h', "j'avais cours à peu près six heures", 'cours 6h, repas']) { const b = place(x, {})[0]!; expect([x, (b[2] as number) - (b[1] as number)]).toEqual([x, 360]); } expect(place('cours 6h-8h', {})[0]!.slice(1)).toEqual([360, 480]); });
 });

@@ -17,6 +17,8 @@ export interface ReadingContext {
   learned: { word: string; activity: Activity; subject: Subject | null; sport: string | null }[];
   /** I drank the day before, and that day already counts it: a hangover is not a second party. */
   drankBefore?: boolean;
+  /** The hour I tapped for getting up. It counts more than the text. */
+  up?: number | null;
   /** I tapped the worst mood for this day. */
   awful?: boolean;
 }

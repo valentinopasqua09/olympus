@@ -7,7 +7,7 @@ import { conditionsFor } from '../agents/zeus/conditions.ts';
 import { usualLength } from '../agents/zeus/habits.ts';
 import { noticesOf, useful } from '../agents/zeus/notices.ts';
 import { basisOf, morningPlan, planDay, whyChange, type DayPlan } from '../agents/zeus/plan.ts';
-import { answer, confirm, fix, settle } from '../agents/zeus/timetable.ts';
+import { answer, confirm, fix, settle, untangle } from '../agents/zeus/timetable.ts';
 import { frozen } from '../agents/zeus/zeus.ts';
 import { addDays, dayOf, dayStart, momentOf, weekday, type Day } from '../core/day.ts';
 import { createEvent, DELETED, type Json, type LogEvent } from '../core/log/event.ts';
@@ -49,11 +49,11 @@ const isTold = (day: Day, key: string): boolean => /^\d+$/.test(key.slice(day.le
 /** The day as Zeus read it, with my corrections. `anchors[i]` says where block i was said. */
 export interface Reading { u: Understood; anchors: string[]; texts: RowOf<'dayText'>[] }
 export interface Outcome { /** Points won now. */ won: Partial<Record<Player, number>> }
-/** "Cycling: done? Yes", planned at 18:15, but I was climbing from 18:00 to 20:00: the nearest free place, never later than what I told or planned. */
-export function free(b: { start: number; end: number }, told: readonly { start: number; end: number }[]): { start: number; end: number } {
-  const long = b.end - b.start, clash = (s: number) => told.some((x) => Math.min(x.end, s + long) - Math.max(x.start, s) > 0), last = Math.max(b.end, ...told.map((x) => x.end));
-  if (!clash(b.start)) return { start: b.start, end: b.end };
-  const places = told.flatMap((x) => [x.end, x.start - long]).filter((s) => s >= 300 && s + long <= last && !clash(s)).sort((x, y) => Math.abs(x - b.start) - Math.abs(y - b.start) || x - y);
+/** "Cycling: done? Yes", planned at 18:15, but I was climbing from 18:00 to 20:00: the nearest free place. Never before I got up. Later than what I told only until `until`: now, or my bedtime. */
+export function free(b: { start: number; end: number }, told: readonly { start: number; end: number }[], up = 300, until = 0): { start: number; end: number } {
+  const long = b.end - b.start, clash = (s: number) => told.some((x) => Math.min(x.end, s + long) - Math.max(x.start, s) > 0), last = Math.max(b.end, until, ...told.map((x) => x.end));
+  if (b.start >= up && !clash(b.start)) return { start: b.start, end: b.end };
+  const places = [up, ...told.flatMap((x) => [x.end, x.start - long])].filter((s) => s >= up && s + long <= last && !clash(s)).sort((x, y) => Math.abs(x - b.start) - Math.abs(y - b.start) || x - y);
   return places.length ? { start: places[0]!, end: places[0]! + long } : { start: b.start, end: b.end };
 }
 
@@ -125,7 +125,7 @@ export class Olympus {
   /** What Zeus understood, with what I corrected and tapped. */
   reading(day: Day, at: At): Reading {
     const raw = this.raw(day, at), world = this.world(at, day), edits = new Map(rows(this.state, 'dayEdit').filter((e) => e.day === day).map((e) => [e.anchor, e])), fixed = row(this.state, 'dayFix', day);
-    let u = settle(raw.u, world.plans.get(day)?.blocks ?? [], usualLength(world));
+    let u = untangle(settle(raw.u, world.plans.get(day)?.blocks ?? [], usualLength(world)), (n) => Math.round((raw.texts[n]!.order - dayStart(day, at.tz)) / 60_000) + 240, fixed?.wake ?? raw.u.wake ?? world.me.wake);
     raw.anchors.forEach((a, i) => {
       const e = edits.get(a); if (!e) return;
       if (e.relabel && e.activity) u = fix(u, i, { activity: e.activity, subject: e.subject, sport: e.sport });
@@ -227,7 +227,7 @@ export class Olympus {
       out.push(this.#edit(day, anchors[q.block]!, { ...(same ? {} : { relabel: true, activity: b.activity, subject: b.subject, sport: b.sport }), ...(q.ask === 'minutes' ? { start: b.start, end: b.end } : {}) }));
       if (q.ask === 'slip' && value !== true) out.push(this.#fix(day, { counts: { ...row(this.state, 'dayFix', day)?.counts, [q.habit]: u.slips[q.habit] ?? 0 } })); // it was never counted: nothing to take away
       else if (!same) out.push(...this.#lesson(o, b));
-    } else if (q.ask === 'done') { for (const b of after.blocks.slice(u.blocks.length)) out.push(this.#block(day, `a${q.start}`, { ...b, ...free(b, (this.world(at).day(day)?.blocks ?? []).filter((x) => x.key !== `${day}/a${q.start}`)), guessed: false, confidence: 0.8 })); if (value === 1) out.push(...this.#step(day, q.title, true)); }
+    } else if (q.ask === 'done') { for (const b of after.blocks.slice(u.blocks.length)) out.push(this.#block(day, `a${q.start}`, { ...b, ...free(b, (this.world(at).day(day)?.blocks ?? []).filter((x) => x.key !== `${day}/a${q.start}`), u.wake ?? 300, Math.min(this.world(at, day).minute, u.bed ?? this.world(at, day).me.bed)), guessed: false, confidence: 0.8 })); if (value === 1) out.push(...this.#step(day, q.title, true)); }
     else if (q.ask === 'slip' || q.ask === 'habit') { const n = after.slips[q.habit] ?? 0; out.push(this.#fix(day, { counts: { ...row(this.state, 'dayFix', day)?.counts, [q.habit]: n } })); }
     else if (q.ask === 'wake' || q.ask === 'bed') out.push(this.#fix(day, { [q.ask]: value }));
     this.save(out, at); this.#again(day, at);
@@ -295,8 +295,8 @@ export class Olympus {
     if (Object.keys(health).length) out.push({ kind: 'healthDay', key: day, fields: { day, ...health } } as Change);
     if (Object.keys(fixed).length) out.push(this.#fix(day, fixed));
     this.save(out, at);
-    // The worst mood can change how my words are understood.
-    if (tap.mood !== undefined && rows(this.state, 'dayText').some((t) => t.day === day)) this.reread(day, at);
+    // The worst mood can change how my words are understood, and the hour I got up where they are placed.
+    if ((tap.mood !== undefined || tap.wake !== undefined) && rows(this.state, 'dayText').some((t) => t.day === day)) this.reread(day, at);
     if (this.#told(day)) this.#again(day, at); else if (day === this.world(at).today) this.adapt(at);
   }
   /** "Find five clients: done? Yes": a small step I finish is finished, and does not come back tomorrow. Taking the answer back opens it again. */

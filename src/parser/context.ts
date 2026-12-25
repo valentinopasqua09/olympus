@@ -19,7 +19,7 @@ export function contextOf(state: LogState, day: Day): ReadingContext {
     concepts: rows(state, 'concept').map((c) => ({ id: c.key, subject: c.subject, title: c.title })),
     habits: rows(state, 'habit').filter((h) => h.active && h.words.length > 0).map((h) => ({ key: h.key, words: h.words })),
     drankBefore: (row(state, 'dayFacts', addDays(day, -1))?.slips.alcohol ?? 0) > 0 || (row(state, 'healthDay', addDays(day, -1))?.drinks ?? 0) > 0,
-    awful: row(state, 'mood', day)?.value === 1,
+    awful: row(state, 'mood', day)?.value === 1, up: row(state, 'dayFix', day)?.wake ?? null,
     learned: rows(state, 'learnedWord').filter((l) => lessonCounts(l, names)).map(({ word, activity, subject, sport }) => ({ word, activity, subject, sport })),
   };
 }

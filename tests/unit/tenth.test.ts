@@ -36,6 +36,25 @@ describe('one tap, one true line', () => {
   it('free: the planned hour when nothing is there, the nearest place when something is, the planned hour when there is no place', () => {
     expect(free({ start: 600, end: 660 }, [])).toEqual({ start: 600, end: 660 }); expect(free({ start: 600, end: 660 }, [{ start: 580, end: 630 }, { start: 700, end: 760 }])).toEqual({ start: 630, end: 690 }); expect(free({ start: 600, end: 660 }, [{ start: 300, end: 1300 }])).toEqual({ start: 600, end: 660 });
   });
+  // Round f: "photo, physics", then "running: done", went before the hour I got up.
+  it('a "Yes" never lands before I got up: the evening I did not tell is free', () => {
+    expect(free({ start: 1110, end: 1155 }, [{ start: 435, end: 1120 }], 435, 1360)).toEqual({ start: 1120, end: 1165 }); expect(free({ start: 1110, end: 1155 }, [{ start: 480, end: 1120 }], 435, 1125)).toEqual({ start: 435, end: 480 }); expect(free({ start: 1110, end: 1155 }, [{ start: 435, end: 1120 }], 435, 1125)).toEqual({ start: 1110, end: 1155 });
+    for (const [text, minute] of [["levé à 7h15, lycée 8h-16h, photo 16h-17h, physique 17h-18h40", 1330], ["levé à 7h15, lycée 8h-16h, photo 16h-17h, physique 17h-18h40", 1330 + 600]] as const) {
+      const a = app(); plan(a, [line('Running', 'sport', 1110, 1155, { sport: 'running', agent: 'hercules' })]); a.tell(TODAY, text, at(1320)); const q = a.questions(TODAY, at(1320)).find((x) => x.q.ask === 'done')!; a.answer(TODAY, q.key, 1, at(minute));
+      const run = a.world(at(1320)).day(TODAY)!.blocks.find((b) => b.sport === 'running')!; expect([run.start, run.end]).toEqual([1120, 1165]);
+    }
+  });
+  it('two things are never drawn at the same time when one of them has no hour of its own', () => {
+    const lines = (text: string, usual: [number, number]) => { const a = app(); plan(a, [line('Physics', 'study', usual[0], usual[1], { subject: 'physics', agent: 'job' })]); a.tell(TODAY, text, at(1400)); return [...a.world(at(1401)).day(TODAY)!.blocks].sort((x, y) => x.start - y.start); };
+    const clash = (l: readonly { start: number; end: number }[]) => l.some((x, i) => l.slice(i + 1).some((y) => Math.min(x.end, y.end) - Math.max(x.start, y.start) > 0)), long = (l: readonly { subject: string | null; start: number; end: number }[], who: string) => l.filter((b) => b.subject === who).map((b) => b.end - b.start);
+    // The usual length of physics (2 h) must not cover the maths at 6: a length I did not say stops there. One I said is kept, and slides.
+    const a = lines('up at 8, class 9 to 5, then physics, maths from 6pm to 7pm', [1020, 1140]); expect([clash(a), long(a, 'maths')]).toEqual([false, [60]]); expect(long(a, 'physics')[0]).toBeGreaterThanOrEqual(30);
+    const b = lines('up at 8, class 9 to 5, physics 1h30, then maths 1h, gym 8 to 9pm', [1020, 1140]); expect([clash(b), long(b, 'physics'), long(b, 'maths')]).toEqual([false, [90], [60]]);
+    // The usual length of physics pushes the maths, which keeps its hour.
+    const d = lines('up at 8, class 9 to 5, physics, then maths 1h, gym 8 to 9pm', [1020, 1140]); expect([clash(d), long(d, 'physics')[0]! > 60, long(d, 'maths')]).toEqual([false, true, [60]]);
+    // Hours I wrote myself are mine, even when they say two things at once.
+    const c = lines('maths 5pm to 7pm, physics 6pm to 7pm', [1020, 1140]); expect(c.map((x) => [x.start, x.end])).toEqual([[1020, 1140], [1080, 1140]]);
+  });
   it('a dream step is asked with its own minutes, and my friends stay another question', () => {
     const a = app((d) => d.put('dream', 'd', { title: 'Live by the sea', deadlineAge: 30, importance: 5 })); plan(a, [line('Live by the sea: Choose a date', 'hobby', 555, 600), line('Something you love', 'hobby', 1230, 1350)]); a.tell(TODAY, 'maths 1h', at(1300));
     expect(a.questions(TODAY, at(1300)).flatMap((x) => (x.q.ask === 'done' ? [[x.q.title, x.q.minutes]] : []))).toEqual(expect.arrayContaining([['Live by the sea: Choose a date', 45]]));

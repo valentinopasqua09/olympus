@@ -1,6 +1,6 @@
 // Olympus with a critic behind the shoulder: everything Zeus shows, morning and evening, is checked by simlab/absurd.ts,
 // and his orders to the agents are checked by an independent reading of the plan.
-import type { Plan } from '../src/agents/world.ts';
+import type { Plan, World } from '../src/agents/world.ts';
 import { noticesOf, prepare, useful } from '../src/agents/zeus/notices.ts';
 import { dayReport, monthReport, weekReport } from '../src/agents/zeus/report.ts';
 import { say } from '../src/agents/zeus/voice.ts';
@@ -43,6 +43,11 @@ export class Watched extends Olympus {
       if (c.kind === 'forbidTag') { const muscle = String(d.tag).replace('muscle:', ''); for (const b of mine) { const s = SPORTS[b.sport ?? ''], work = (s?.sessions?.[b.action] ?? s?.work ?? {}) as Record<string, number>; if ((work[muscle] ?? 0) >= 0.6) no(`${b.title} works the ${muscle}`); } }
     }
   }
+  /** Lines without an hour of mine, before the hour I got up. An hour I wrote or corrected myself is mine. */
+  woke(m: Message, world: World): { early?: string[] } {
+    const d = world.day(m.day), { u, anchors } = this.app.reading(m.day, { now: m.now, tz: m.tz }); if (d?.wake == null) return {}; const up = d.wake;
+    return { early: d.blocks.filter((b) => { const line = u.blocks[anchors.indexOf(b.anchor)]; return b.start < up && (/\/a\d+$/.test(b.key) || (line !== undefined && line.said.start === null && line.said.end === null)); }).map((b) => `${b.title} ${b.start} < ${up}`) };
+  }
   override receive(m: Message): void {
     super.receive(m);
     // Read again after the quick answers: the report comes once the day is confirmed.
@@ -50,7 +55,7 @@ export class Watched extends Olympus {
     // The evening: grade, one win, one problem, one order for tomorrow.
     const world = this.world(m.now, m.tz, m.day), next = addDays(m.day, 1), late = this.started.has(next), r = dayReport(world, m.day, late ? null : world.plans.get(next) ?? null), truth = this.life.history.find((d) => d.day === m.day);
     if (!truth) return;
-    this.critic.evening(m.day, { grade: r.result.grade?.shown ?? null, why: r.result.why, win: r.win, problem: r.problem, order: late ? '' : r.order }, truth, true);
+    this.critic.evening(m.day, { grade: r.result.grade?.shown ?? null, why: r.result.why, win: r.win, problem: r.problem, order: late ? '' : r.order, ...this.woke(m, world) }, truth, true);
     // What is still waiting for today must not be about something already done.
     const plan = world.plans.get(m.day); if (plan) for (const n of noticesOf(world, m.day, plan).filter((x) => x.about && useful(world, x))) this.critic.useless(m.day, n, this.state);
   }
