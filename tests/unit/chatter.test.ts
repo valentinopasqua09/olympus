@@ -272,3 +272,8 @@ describe('round b: an exam is never lost', () => {
   it('after what my mother cooked', () => { expect(at('mum made pasta the cs exam was 10:00-11:50')).toEqual([['exam', 'cs']]); expect(at('mum made pasta was at school 3h30')).toEqual([['class', null]]); expect(at('mum made pasta was good')).toEqual([]); });
   it('this week is still to come', () => { for (const x of ['maths exam this week', "j'ai un ds de maths cette semaine"]) { const u = read(x); expect([x, u.blocks, u.tomorrow[0]?.activity]).toEqual([x, [], 'exam']); } });
 });
+describe('short everyday lines', () => {
+  const at = (x: string) => read(x).blocks.map((b) => b.activity);
+  it('a repair is not a ride', () => { for (const x of ["j'ai dû faire réparer mon vélo", 'had to do a broken bike', "j'ai réparé mon vélo 1h", 'fixed my bike 30 min']) expect([x, at(x)]).toEqual([x, ['chores']]); expect(at('vélo 1h')).toEqual(['sport']); expect(at('ma jambe est cassée, vélo impossible')).toEqual([]); });
+  it('"et après" is "then"', () => { expect(at('et après lecture 30 min')).toEqual(['hobby']); expect(at('maths 1h et après physique 1h')).toEqual(['study', 'study']); expect(at('et après déjeuner. sieste')).toEqual(['meal', 'nap']); expect(read('après déjeuner, maths 1h').blocks.map((b) => [b.activity, b.start])).toEqual([['study', 795]]); });
+});

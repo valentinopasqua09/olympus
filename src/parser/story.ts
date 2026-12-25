@@ -140,6 +140,15 @@ export function story(t: Token[]): void {
     if (w(i) === 'ish' && t[i - 1]?.kind === 'number') { t.splice(i, 1); i--; continue; }
     // "Maths exam this week", "j'ai un DS de maths cette semaine": still to come.
     if (((/^(this|later)$/.test(w(i)) && w(i + 1) === 'week') || (w(i) === 'cette' && w(i + 1) === 'semaine')) && t.slice(Math.max(0, i - 4), i).some((x) => /^(exams?|tests?|ds|partiels?|controles?|examens?|interros?|midterms?|finals?)$/.test(x.w)) && !t.slice(Math.max(0, i - 8), i).some((x) => /^(had|sat|passed|went|did|failed|eu|passe|rate|reussi|fini|over|done|revised|studied|worked|bosse|revise)$/.test(x.w))) { if (w(i) === 'cette') { t[i] = say(i, 'la'); t.splice(i + 2, 0, say(i + 1, 'prochaine')); } else t[i] = say(i, 'next'); i++; continue; }
+    // "J'ai dû réparer mon vélo", "a broken bike": a repair, not a ride.
+    if (/^(reparer|repare|fixing|repairing|fix|repair|broken|casse|cassee)$/.test(w(i))) { const k = /^(mon|my|le|the|ton|un|a|son)$/.test(w(i + 1)) ? i + 2 : i + 1; if (/^(velo|bike|bicycle|scooter|trottinette|skateboard|skate)$/.test(w(k))) { t.splice(i, k + 1 - i, say(i, 'fixed'), say(i, 'my'), say(k, 'bike')); i += 2; continue; } }
+    // "Et après lecture", "après piano 30 min": then. After a meal it may be the hour: "après déjeuner, maths".
+    if (w(i) === 'apres' && (i === 0 || !/^(juste|d|un|peu|heures?|jours?)$/.test(w(i - 1)))) {
+      const words = t.map((p) => p.w), x = match(DICTIONARY, words, i + 1), n = x ? i + 1 + x.words.length : 0, meal = x?.sense.k === 'act' && x.sense.a === 'meal';
+      if (x && (x.sense.k === 'subject' || (x.sense.k === 'act' && (!meal || w(i - 1) === 'et'))) && (n >= t.length || (meal ? /^[.;!?]$/.test(w(n)) || /^(puis|ensuite|apres)$/.test(w(n)) : SIGN.test(w(n)) || num(n) > 0 || /^(puis|ensuite|apres|pendant|de|jusqu|environ|vers|a)$/.test(w(n))))) { t[i] = say(i, 'puis'); continue; }
+    }
+    // "Vélo impossible": not done.
+    if (w(i) === 'impossible' && i > 0 && (i + 1 >= t.length || SIGN.test(w(i + 1))) && match(DICTIONARY, t.map((p) => p.w), i - 1)?.sense.k === 'act') { t.splice(i - 1, 2, say(i - 1, 'no'), { ...t[i - 1]!, glued: false }); continue; }
     // "Avec une pause midi": lunch.
     if (w(i) === 'pause' && /^(midi|du|de|le)$/.test(w(i + 1)) && (w(i + 1) === 'midi' || w(i + 2) === 'midi')) { put(i, w(i + 1) === 'midi' ? 2 : 3, 'pause', 'dejeuner'); i++; continue; }
     // "Film en famille": one evening, not two.
