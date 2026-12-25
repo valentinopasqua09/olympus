@@ -31,6 +31,11 @@ describe('telling my day', () => {
     app.tell(TODAY, 'physics 17 to 18, bed soon', at(1300)); expect(lines(app)).toHaveLength(3); expect(day(app).told).toBe(true); expect(day(app).confirmed).toBe(false);
     expect(app.world(at(1300)).plans.has(NEXT)).toBe(true); app.seal(TODAY, at(1305)); expect(day(app).confirmed).toBe(true); expect(gradeDay(app.world(at(1310)), TODAY).grade).not.toBeNull();
   });
+  it.each(['constructor', '__proto__', 'toString', 'has own property'])('my lessons, my business, my habit and my steps may be called "%s"', (name) => {
+    const app = student(20, (d) => d.put('concept', 'odd', { subject: 'cs', title: name, importance: 5, difficulty: 3, since: ago(10), hours: 4 }).put('business', 'odd', { title: name }).put('habit', name, { title: name, severity: 'major' }).put('dream', 'odd', { title: name }));
+    app.tell(TODAY, `cs ${name} 1h, ${name} 30 min, gym 14 to 15, bed soon`, at(1300)); const b = rows(app.state, 'block').find((x) => x.day === TODAY && x.activity === 'study')!; app.editBlock(b.key, { right: { activity: 'hobby', subject: null, sport: null } }, at(1301));
+    app.seal(TODAY, at(1305)); expect(gradeDay(app.world(at(1310)), TODAY).grade).not.toBeNull(); app.open(at(480, NEXT)); expect(app.world(at(480, NEXT)).plans.has(NEXT)).toBe(true); expect(rows(app.state, 'concept').find((x) => x.key === 'odd')!.title).toBe(name);
+  });
   it('told in the afternoon, "that was all" closes the day', () => {
     const app = student(); app.tell(TODAY, 'maths from 9 to 10', at(900)); app.close(TODAY, at(901)); expect(day(app, 901).told).toBe(true); expect(app.world(at(901)).plans.has(NEXT)).toBe(true);
   });

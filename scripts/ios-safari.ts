@@ -69,8 +69,8 @@ try {
   await call('POST', `${session}/url`, { url: 'about:blank' });
   await call('POST', `${session}/url`, { url: APP });
   for (const x of AGAIN) await until(x.what, () => js<boolean>(x.js), x.seconds);
-  picture();
-  console.log('ok   picture taken');
+  // The picture is a souvenir, not a check: a slow machine once needed more than 90 seconds for it, after every check had passed.
+  try { picture(); console.log('ok   picture taken'); } catch { console.log('no picture this time: the simulator took too long'); }
 } catch (e) {
   console.error(e); if (about) console.log('the page says:', await about().catch((x: unknown) => String(x)));
   process.exitCode = 1;

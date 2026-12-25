@@ -7,6 +7,24 @@ const SIGN = /^[.,;!?+&-]$/, NIL = /^(0|none|zero|nil|nada|nothing|rien|aucune?|
 const RESULT = /^(got|get|scored?|eu|note|grade|mark|exams?|examen|tests?|quiz|colle|kholl?e|ds|dm|controle|partiel|interro|won|lost|lose|win|gagne|perdu|draw|match|game|bench|squat|weight|poids|mood|humeur|moral|temperature|degrees|at|a|vers|around|of|sur|by|to|minus|below)$/;
 const HOURS = /^(h|hr|hrs|hour|hours|heures?)$/, FELT = ['felt terrible', 'felt bad', 'so so', 'felt good', 'felt great'];
 
+const PLACE = /^(restaurant|resto|restau|bar|pub|cafe|mcdo|macdo|mcdonald|mcdonalds|kfc|quick|starbucks|subway|mac|supermarket|supermarche|carrefour|lidl|auchan|leclerc|aldi|tesco|magasin|shop|store|boulangerie|bakery|hotel|warehouse|entrepot|pharmacie|pharmacy|cinema|snack|fastfood)$/;
+/** My paid job, said again as "worked at the restaurant" with its hours. 0: it is something else. */
+function job(t: Token[], i: number): number {
+  const w = (k: number) => t[k]?.w ?? '', make = (said: string): Token => ({ w: said, kind: 'word', from: t[i]!.from, to: t[i]!.to, glued: false });
+  let b = i, e = i; while (b > 0 && !/^[.,;!?]$/.test(w(b - 1))) b--; while (e < t.length && !/^[.;!?]$/.test(w(e)) && !(w(e) === ',' && e > i)) e++;
+  const mine = t.slice(b, e), shift = mine.findIndex((x) => /^shifts?$/.test(x.w)), place = mine.findIndex((x, k) => PLACE.test(x.w) && /^(at|in|au|a|the|la|le|l|un|une|chez|my|mon|ma)$/.test(mine[k - 1]?.w ?? '') && mine.slice(Math.max(0, k - 2), k).some((y) => /^(at|in|au|a|chez|dans)$/.test(y.w)));
+  if ((shift < 0 && place < 0) || (w(i) === 'service' && place < 0) || !mine.some((x) => x.kind === 'number')) return 0;
+  // "Worked on maths at the café 2h": studying there. "Worked out, then dinner at the restaurant": two things.
+  if (mine.some((x, k) => match(DICTIONARY, mine.map((y) => y.w), k)?.sense.k === 'subject' || /^(then|puis|and|et|after|apres|before|avant|with|avec|out|essay|homework|thesis|project|projet|dm|exos?)$/.test(x.w))) return 0;
+  const gone = new Set<number>(); if (place >= 0) { gone.add(place); for (let k = place - 1; k >= 0 && /^(at|in|au|a|the|la|le|l|un|une|chez|dans|my|mon|ma)$/.test(mine[k]!.w); k--) gone.add(k); }
+  if (shift >= 0) { gone.add(shift); for (let k = shift - 1; k >= 0 && /^(my|a|an|the|double|long|short|late|early|worked|did|had|finished|un|mon)$/.test(mine[k]!.w); k--) gone.add(k); }
+  gone.add(i - b); const rest = mine.filter((_, k) => !gone.has(k)), at = [...gone].sort((x, y) => x - y)[0]!, said = ['worked', 'at', 'the', 'restaurant'].map(make);
+  t.splice(b, e - b, ...rest.slice(0, at), ...said, ...rest.slice(at)); return b + at + said.length - 1;
+}
+const colon = (t: Token[], i: number): number => { for (let k = i + 2; k < Math.min(t.length, i + 7); k++) if (t[k]!.w === ':') return k; else if (t[k]!.kind !== 'word') return -1; return -1; };
+/** "3 de maths", "1 d'anglais". */
+const part = (t: Token[], k: number): boolean => t[k]?.kind === 'number' && Number(t[k]!.w.replace(',', '.')) <= 8 && /^(de|d|of)$/.test(t[k + 1]?.w ?? '') && (/^(anglais|english|espagnol|allemand|philo|francais|histoire|svt|bio)$/.test(t[k + 2]?.w ?? '') || match(DICTIONARY, t.slice(k + 2, k + 6).map((x) => x.w), 0)?.sense.k === 'subject');
+const parts = (t: Token[], i: number): number => { const c = colon(t, i); if (c < 0) return 0; let n = 0; for (let k = c + 1; k < t.length && !/^[.;!?]$/.test(t[k]!.w); k++) if (part(t, k)) n++; return part(t, c + 1) ? n : 0; };
 export function sentences(t: Token[]): Token[] {
   const w = (k: number) => t[k]?.w ?? '', num = (k: number) => (t[k]?.kind === 'number' ? Number(w(k).replace(',', '.')) : NaN), like = (k: number, said: string): Token => ({ w: said, kind: 'word', from: t[k]!.from, to: t[k]!.to, glued: false });
   const put = (i: number, n: number, ...said: string[]) => t.splice(i, n, ...said.map((x) => like(i, x)));
@@ -109,6 +127,25 @@ export function sentences(t: Token[]): Token[] {
     else if (/^(youtube|yt|tiktok|insta)$/.test(w(i)) && /^(channel|chaine|account|compte|page)$/.test(w(i + 1)) && /^(the|my|our|for|a|la|ma|le|mon|for|pour)$/.test(w(i - 1))) t.splice(i, 1);
     // "Paid 29€ for shopify, worked on the site 2h": the site of my business.
     else if (/^(the|le)$/.test(w(i)) && /^(on|sur)$/.test(w(i - 1)) && /^(worked|working|work|bosse|travaille|avance)$/.test(w(i - 2)) && /^(site|website)$/.test(w(i + 1)) && t.some((x) => /^(shopify|etsy|vinted|clients?|customers?|orders?|commandes?|ventes?|sales?|boutique|shop|store)$/.test(x.w))) t.splice(i, 1, { ...t[i]!, w: w(i) === 'the' ? 'my' : 'mon' });
+    // "Maths exam tomorrow at 10, prepared 1h30": revision of today.
+    else if (/^(prepared|prepare|prepped)$/.test(w(i)) && num(i + 1) > 0 && /^(h|hours?|heures?|min|mins|minutes?)$/.test(w(i + 2)) && t.slice(Math.max(0, i - 14), i).some((x) => /^(exam|examen|test|oral|quiz|ds|colle|partiel|interro|controle|midterm)$/.test(x.w))) t[i] = { ...t[i]!, w: t[i]!.w === 'prepare' ? 'revise' : 'revised' };
+    // "Stayed the evening with her": an evening with somebody.
+    else if (/^(spent|stayed|passe|reste)$/.test(w(i)) && /^(the|la|l|all|toute)$/.test(w(i + 1)) && t.slice(i + 2, i + 5).some((x) => /^(evening|afternoon|night|day|soiree|aprem|journee)$/.test(x.w))) { for (let k = i + 3; k < i + 7; k++) if (/^(with|avec)$/.test(w(k)) && /^(her|him|them|elle|lui|eux|elles)$/.test(w(k + 1)) && (k + 2 >= t.length || /^([.,;!?]|and|then|et|puis)$/.test(w(k + 2)))) { t[k + 1] = { ...t[k + 1]!, w: w(k) === 'with' ? 'friends' : 'amis' }; if (w(k) === 'avec') t.splice(k + 1, 0, { ...t[k + 1]!, w: 'des', glued: false }); if (w(i) === 'stayed') t[i] = { ...t[i]!, w: 'spent' }; break; } }
+    // "Worked 5pm to 11pm at the restaurant", "bossé au mcdo", "shift 5pm-11pm": my paid job, not a dinner and not my studies.
+    else if (/^(worked|working|work|bosse|bosser|travaille|travailler|taffe|taffer|service|shifts?)$/.test(w(i)) && !/^(home|team|group|house|course|school|homework|on|sur)$/.test(w(i + 1)) && job(t, i)) i = job(t, i);
+    // "Tuteur de maths à un collégien": I give a lesson.
+    else if (/^(tuteur|tutrice|tutorat)$/.test(w(i)) && /^(de|en|d)$/.test(w(i + 1)) && !/^(mon|ma|le|la|un|une|avec|du|au|my|son)$/.test(w(i - 1))) put(i, 1, 'donne', 'un', 'cours');
+    // "Wake 8, gym 17, sleep 23": an hour after a bare word. Never after a subject: "maths 15" may be a grade.
+    else if (Number.isInteger(num(i + 1)) && (i + 2 >= t.length || SIGN.test(w(i + 2)) || (t[i + 2]!.kind === 'word' && !HOURS.test(w(i + 2)) && !/^(min|mins|minutes?|pm|am|x|km|k|times?|fois|sur|out|reps?|laps?|to|a|till|until|and|et|or|ou)$/.test(w(i + 2)))) && !/^[:/x-]$/.test(w(i + 2)) && (i === 0 || SIGN.test(w(i - 1)) || t[i - 1]!.kind === 'number')
+      && ((/^(sleep|slept|bed|dodo|coucher|couche|asleep)$/.test(w(i)) && num(i + 1) >= 20 && num(i + 1) <= 23) || (/^(woke|wake|up|reveil|leve|lever)$/.test(w(i)) && num(i + 1) >= 4 && num(i + 1) <= 12) || (/^(gym|sport|muscu|run|foot|tennis|basket|piscine|climbing|escalade|dinner|diner|class|cours)$/.test(w(i)) && num(i + 1) >= 13 && num(i + 1) <= 22))) { if (/^(sleep|slept|dodo)$/.test(w(i))) put(i, 1, 'in', 'bed'); const k = /^(in)$/.test(w(i)) && w(i + 1) === 'bed' ? i + 2 : i + 1; t.splice(k, 0, like(k, 'at')); t.splice(k + 2, 0, { ...like(k + 1, 'h'), glued: true }); if (k + 3 < t.length && !SIGN.test(w(k + 3))) t.splice(k + 3, 0, { ...like(k + 1, ','), kind: 'sign' }); i = k + 2; }
+    // "6h: 3 de maths 2 de physique 1 d'anglais", "5h of work: 3 of maths, 2 of physics": the parts of a total are hours too.
+    else if (num(i) > 1 && HOURS.test(w(i + 1)) && parts(t, i) >= 2) {
+      const list: Token[] = []; let k = colon(t, i) + 1;
+      while (part(t, k)) { if (list.length) list.push({ ...like(k, ','), kind: 'sign' }); let e = k + 2; while (e < t.length && !SIGN.test(w(e)) && t[e]!.kind === 'word' && !/^(and|et|puis|then)$/.test(w(e))) e++; list.push(t[k]!, { ...like(k, 'h'), glued: true }, ...t.slice(k + 1, e)); k = e; if (/^(,|and|et|&|\+)$/.test(w(k)) && part(t, k + 1)) k++; }
+      t.splice(i, k - i, ...list); i += list.length - 1;
+    }
+    // "Pas tout compris": I did work, it was hard.
+    else if (/^(pas|didn|not)$/.test(w(i)) && /^(tout|all|everything|t)$/.test(w(i + 1)) && /^(compris|understand|understood|capte|get)$/.test(w(i + 2)) && (i + 3 >= t.length || SIGN.test(w(i + 3)))) put(i, 3, 'difficult');
     // "Zombie all day": how I felt.
     else if (/^zombies?$/.test(w(i)) && /^(all day|toute la)$/.test(`${w(i + 1)} ${w(i + 2)}`)) t.splice(i, w(i + 1) === 'all' ? 3 : 4);
     // "Overslept until 10": I got up at 10.

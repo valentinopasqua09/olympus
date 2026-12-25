@@ -2,6 +2,7 @@
 import type { Activity } from '../core/model/kinds.ts';
 import type { Clock, Moment, Time } from './times.ts';
 import type { ReadingContext } from './types.ts';
+import { table } from './text.ts';
 
 export interface Draft { activity: Activity | 'wake' | 'bed'; times: Time[]; writtenAt: number; title: string; /** Known from the schedule. */ known?: { start: number; end: number } | undefined; /** How long it usually lasts, when that is known better: three episodes, two films. */ usual?: number | undefined }
 export interface Placed { start: number; end: number; said: { start: number | null; end: number | null; minutes: number | null; vague: boolean }; sure: number }
@@ -11,7 +12,7 @@ const LENGTH: Record<Activity, number> = { study: 60, anki: 20, class: 120, exam
 const HOURS: Partial<Record<Draft['activity'], [number, number]>> = { wake: [5, 13.5], bed: [20, 29], class: [7.5, 19], exam: [7.5, 19], sport: [6, 23], business: [7, 26], study: [6, 27], nap: [11, 20], chores: [7, 24], family: [8, 26], meal: [6, 24], transport: [6, 27] };
 
 /** Hours people really mean: "a movie from 8 to 10" is the evening. */
-const USUAL: Record<string, [number, number]> = { wake: [5, 13], bed: [21, 28], class: [7.5, 18.5], exam: [7.5, 18], sport: [8, 22.5], study: [7.5, 25], watching: [12.5, 27], social: [11, 28], family: [10, 24], hobby: [9, 26], scrolling: [8, 28], 'video-games': [10, 28], lunch: [11, 15.5], dinner: [17.5, 23.5], breakfast: [5, 11.5], business: [8, 25] };
+const USUAL: Record<string, [number, number]> = table({ wake: [5, 13], bed: [21, 28], class: [7.5, 18.5], exam: [7.5, 18], sport: [8, 22.5], study: [7.5, 25], watching: [12.5, 27], social: [11, 28], family: [10, 24], hobby: [9, 26], scrolling: [8, 28], 'video-games': [10, 28], lunch: [11, 15.5], dinner: [17.5, 23.5], breakfast: [5, 11.5], business: [8, 25] });
 
 /** "Dinner with my mother": the family, but at dinner time. */
 /** Without a length: a call is half an hour, not a whole evening together. */

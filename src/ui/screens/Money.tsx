@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import type { BusinessView, MoneyView, StepView } from '../../app/views/agents.ts';
 import { PARTS, type Part } from '../../core/model/kinds.ts';
 import { useView } from '../hooks.ts';
-import { erase, euro, make, round, newKey, save, spell } from '../forms.ts';
+import { about, erase, euro, make, round, newKey, save, spell } from '../forms.ts';
 import { Bar, Button, Card, DayField, Empty, Icon, More, NumberField, Ready, Round, Row, Segmented, SelectField, Sheet, Tag, TextField, type IconName } from '../kit/index.tsx';
 import { Bars, Figure } from '../kit/Chart.tsx';
 import { AgentTop, Behind, Stat, useKey } from './Agent.tsx';
@@ -32,7 +32,7 @@ function Steps({ steps, business, part, today }: { steps: StepView[]; business: 
     <form class="addstep" onSubmit={(e) => { e.preventDefault(); add(); }}><input class="input" type="text" aria-label="Next step" placeholder="Next step" maxLength={200} value={text} onInput={(e) => set(e.currentTarget.value)} /><Round icon="plus" tone="money" label="Add this step" disabled={!text.trim()} onClick={add} /></form></div>;
 }
 function Forecast({ f, points }: { f: BusinessView['forecast']; points: number }) {
-  return <Card title="Next 30 days">{f ? <><p class="line"><b class="big num">{signed(f.middle)}</b><span class="sub">most likely, between<br />{round(f.low)} and {round(f.high)}</span></p><p class="small">An estimate from your last {points} weeks.</p></> : <><Bar value={points / 8} tone="money" /><p class="sub">I need 8 weeks and 8 entries before I dare a number. You have {points}.</p></>}</Card>;
+  return <Card title="Next 30 days">{f ? <><p class="line"><b class="big num">{signed(f.middle)}</b><span class="sub">most likely, between<br />{about(f.low)} and {about(f.high)}</span></p><p class="small">An estimate from your last {points} weeks.</p></> : <><Bar value={points / 8} tone="money" /><p class="sub">I need 8 weeks and 8 entries before I dare a number. You have {points}.</p></>}</Card>;
 }
 function Entries({ list, today, all }: { list: BusinessView['entries']; today: string; all?: boolean }) {
   const [more, set] = useState(Boolean(all)), [open, setOpen] = useState<string | null>(null), e = useKey(list, open);

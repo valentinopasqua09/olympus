@@ -1,5 +1,6 @@
 // Reads every way of saying a time: "from 2 to 4", "vers 15h", "an hour and a half", "9 30", "until dinner".
 import type { Token } from './text.ts';
+import { table } from './text.ts';
 
 /** Possible minutes of the day with their cost: "at 5" can be 5:00 or 17:00. */
 export type Clock = readonly (readonly [minutes: number, cost: number])[];
@@ -17,11 +18,11 @@ export interface Time {
   bare?: number;
 }
 
-const ONES: Record<string, number> = {
+const ONES: Record<string, number> = table({
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
   un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16,
-};
-const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
+});
+const TENS: Record<string, number> = table({ twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 });
 export const NUMBER_WORDS = [...Object.keys(ONES), ...Object.keys(TENS)];
 const set = (s: string) => new Set(s.split(' '));
 const MIN = set('min mins minute minutes mn mns minuts minuites minnutes minites mintes'), HOUR = set('hour hours hr hrs heure heures');
@@ -194,7 +195,7 @@ function length(t: readonly Token[], i: number): { minutes: number; j: number; v
   return null;
 }
 
-const MOMENTS: Record<string, Moment> = { manger: 'lunch', eating: 'lunch', lunch: 'lunch', lunchtime: 'lunch', dejeuner: 'lunch', dinner: 'dinner', diner: 'dinner', supper: 'dinner', souper: 'dinner', breakfast: 'breakfast', class: 'class', classes: 'class', school: 'class', cours: 'class', lycee: 'class', lectures: 'class', lesson: 'class', lecture: 'class', lessons: 'class', bed: 'bed', bedtime: 'bed', sleep: 'bed', sleeping: 'bed', dormir: 'bed', coucher: 'bed', waking: 'wake', reveil: 'wake' };
+const MOMENTS: Record<string, Moment> = table({ manger: 'lunch', eating: 'lunch', lunch: 'lunch', lunchtime: 'lunch', dejeuner: 'lunch', dinner: 'dinner', diner: 'dinner', supper: 'dinner', souper: 'dinner', breakfast: 'breakfast', class: 'class', classes: 'class', school: 'class', cours: 'class', lycee: 'class', lectures: 'class', lesson: 'class', lecture: 'class', lessons: 'class', bed: 'bed', bedtime: 'bed', sleep: 'bed', sleeping: 'bed', dormir: 'bed', coucher: 'bed', waking: 'wake', reveil: 'wake' });
 function moment(t: readonly Token[], i: number): { m: Moment; j: number } | null {
   let k = i;
   while (eq(t[k], 'the', 'le', 'la', 'les', 'my', 'mon', 'mes', 'going', 'to', 'me', 'l', 'de', 'd')) k++;
@@ -202,7 +203,7 @@ function moment(t: readonly Token[], i: number): { m: Moment; j: number } | null
   const m = MOMENTS[t[k]?.w ?? ''];
   return m ? { m, j: k + 1 } : null;
 }
-const PARTS: Record<string, Time['part']> = { morning: 'morning', matin: 'morning', mat: 'morning', matinee: 'morning', afternoon: 'afternoon', aprem: 'afternoon', arvo: 'afternoon', evening: 'evening', night: 'evening', soir: 'evening', soiree: 'evening', day: 'day', journee: 'day' };
+const PARTS: Record<string, Time['part']> = table({ morning: 'morning', matin: 'morning', mat: 'morning', matinee: 'morning', afternoon: 'afternoon', aprem: 'afternoon', arvo: 'afternoon', evening: 'evening', night: 'evening', soir: 'evening', soiree: 'evening', day: 'day', journee: 'day' });
 
 function part(t: readonly Token[], i: number): Time | null {
   const word = (k: number): { p: Time['part']; j: number } | null => {

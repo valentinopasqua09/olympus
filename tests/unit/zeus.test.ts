@@ -205,6 +205,13 @@ describe('words', () => {
     expect(month({ scrolling: 3 }, 90)).toMatchObject({ code: 'habit', text: expect.stringContaining('Scrolling: 21 times a week') });
     for (const [slips, minutes] of [[{ scrolling: 3 }, 90], [{}, 10]] as const) expect(month(slips as Record<string, number>, minutes).code).not.toBe('continue');
   });
+  it('the arrow of the month says the same thing as its sentence', () => {
+    const month = (start: number, step: number) => { const d = new Desk().usual(40); for (let i = 40; i >= 1; i -= 2) d.told(ago(i)).block(ago(i), 'sport', 1080, { minutes: 30, sport: 'running', details: { km: String(Math.round((start + step * (40 - i)) * 100) / 100) } }); return monthReport(d.world(), ago(1), 's'); };
+    const slower = month(6, -0.03), faster = month(5, 0.03); expect(slower.progress.hercules).toMatch(/-\d/); expect(slower.trend.hercules).toBe('down'); expect(faster.progress.hercules).toMatch(/\+\d/); expect(faster.trend.hercules).toBe('up');
+    const money = (old: number, now: number) => { const d = new Desk().usual(70).put('moneyEntry', 'a', { day: ago(45), type: 'revenue', cents: old, business: null }).put('moneyEntry', 'b', { day: ago(5), type: 'revenue', cents: now, business: null }); return monthReport(d.world(), ago(1), 's').trend.money; };
+    expect(money(10000, 2000)).toBe('down'); expect(money(2000, 10000)).toBe('up');
+  });
+  it('one hour of study in a week is never "0 min a day"', () => { const d = new Desk().me(); for (let i = 1; i <= 7; i++) d.told(ago(i)); d.block(ago(3), 'study', 1000, { subject: 'maths', minutes: 70 }); expect(job.assess(d.world(), { from: ago(7), until: ago(1) }, 's').evidence.find((e) => e.label === 'Study per day')!.value).toBe(10); });
   it('no exam in sight: what I do is enough only if my grades say so', () => {
     const text = (grade: number | null) => { const d = new Desk().usual(30); if (grade !== null) d.put('exam', 'old', { subject: 'maths', title: 'Test', day: ago(12), start: 600, grade }).put('subject', 'maths', { subject: 'maths', target: 15 }); return quiet(d.world(), 14); };
     expect(text(8)).toMatch(/Maths: 8\/20, you want 15.*not enough/); expect(text(17)).not.toMatch(/not enough|hold/); expect(text(null)).toMatch(/Half an hour/);

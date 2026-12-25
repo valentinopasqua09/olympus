@@ -1,9 +1,10 @@
 // "On holiday until thursday", "en vacances pour une semaine": days that are not like the others. The words arrive without accents and apostrophes.
 import { DICTIONARY, match } from './lexicon.ts';
 import type { Away, Stop } from './types.ts';
+import { table } from './text.ts';
 
-const DAYS: Record<string, number> = { monday: 1, mon: 1, lundi: 1, tuesday: 2, tue: 2, tues: 2, mardi: 2, wednesday: 3, wed: 3, mercredi: 3, thursday: 4, thu: 4, thurs: 4, jeudi: 4, friday: 5, fri: 5, vendredi: 5, saturday: 6, sat: 6, samedi: 6, sunday: 7, sun: 7, dimanche: 7 };
-const COUNT: Record<string, number> = { a: 1, an: 1, one: 1, un: 1, une: 1, two: 2, deux: 2, three: 3, trois: 3, four: 4, quatre: 4, five: 5, cinq: 5, six: 6, seven: 7, sept: 7, ten: 10, dix: 10, quinze: 15 };
+const DAYS: Record<string, number> = table({ monday: 1, mon: 1, lundi: 1, tuesday: 2, tue: 2, tues: 2, mardi: 2, wednesday: 3, wed: 3, mercredi: 3, thursday: 4, thu: 4, thurs: 4, jeudi: 4, friday: 5, fri: 5, vendredi: 5, saturday: 6, sat: 6, samedi: 6, sunday: 7, sun: 7, dimanche: 7 });
+const COUNT: Record<string, number> = table({ a: 1, an: 1, one: 1, un: 1, une: 1, two: 2, deux: 2, three: 3, trois: 3, four: 4, quatre: 4, five: 5, cinq: 5, six: 6, seven: 7, sept: 7, ten: 10, dix: 10, quinze: 15 });
 const OFF = '(?:on (?:my |our |a )?(?:holidays?|vacations?|break)|holidays?|vacations?|(?:winter|summer|spring|christmas|easter|half term|school) break|half term|away(?! from)|abroad|travell?ing|on a trip|off to \\w+|off school|en (?:vacances|voyage|deplacement|week end)|vacances|a l etranger|partie? (?:en|a|au|aux|chez) \\w+|pars (?:en|a|au|aux|chez) \\w+)', DAY = Object.keys(DAYS).join('|');
 const UNTIL = `(?:until|till|til|to|jusqu a|jusqu au|jusqu|jusque) (?:(?:next|the|this|le|a|au|ce) )?(${DAY}|tomorrow|demain|\\d{1,2})(?:st|nd|rd|th|er)?(?! (?:am|pm|h|min|minutes|heures|euros))`, LASTING = '(?:for|pour|pendant) (?:the |a |les )?(?:next |full |whole |prochaine?s? )?(\\w+) (days?|weeks?|jours?|semaines?)', ONE = '(?:one|une|a) (week|semaine) (?:in|en|au|a|aux) ';
 /** Going somewhere else, or only no classes? */

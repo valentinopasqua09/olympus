@@ -31,7 +31,7 @@ export function AgentTop({ head, today, picture, first, children }: { head: Head
 /** The proof of the advice, and what this agent knows about me. I can make it forget. */
 export function Behind({ head, today }: { head: Head; today: string }) {
   const [ask, set] = useState(false), { agent, report } = head;
-  return <Card title={`Why ${NAME[agent]} says this`}><Facts list={report.evidence.map((e) => ({ label: e.label, text: fact(e) }))} /><p class="small">{TRUST[report.knowledge]}</p>
+  return <Card title={`Why ${NAME[agent]} says this`} end={<span class="small">Last 7 days</span>}><Facts list={report.evidence.map((e) => ({ label: e.label, text: fact(e) }))} /><p class="small">{TRUST[report.knowledge]}</p>
     <More title="What I learned about you">{head.learned.length > 0 ? <ul class="learned">{head.learned.map((l) => <li key={l.label}><span>{l.label}</span><b class="num">{fact(l)}</b><small>{SURE[l.knowledge]}</small></li>)}</ul> : <p class="sub">Nothing yet. Tell me a few days.</p>}{head.forgotAt && <p class="small">Learning again since {head.forgotAt.split('-').reverse().join('/')}.</p>}{head.learned.length > 0 && <Button kind="plain" icon="refresh" onClick={() => set(true)}>Forget and start again</Button>}</More>
     <Sheet open={ask} onClose={() => set(false)} title={`Make ${NAME[agent]} forget?`}><div class="stack"><p>{NAME[agent]} will only look at what happens from today. Your days, grades and points stay.</p><Button kind="danger" large wide onClick={() => void save(make('setting', `forget/${agent}`, { value: today }), `${NAME[agent]} starts again`).then((x) => x && set(false))}>Forget</Button><Button wide onClick={() => set(false)}>Keep it</Button></div></Sheet></Card>;
 }

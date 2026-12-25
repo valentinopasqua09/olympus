@@ -149,6 +149,7 @@ function examToCome(reading: Reading, g: Group, text_: string): boolean {
 function handOver(reading: Reading, g: Group, last: Item | undefined, text: number): 'revenue' | 'cost' | null {
   const w = reading.tokens.map((t) => t.w), before = w.slice(Math.max(0, g.i - 4), g.i).join(' '), after = w.slice(g.j, g.j + 5).join(' ');
   if (/^(but |mais )?(my |mon |ma )?(dad|mum|mom|parents|papa|maman|pere|mere|he|she|they|il|elle|ils|\w+) (paid|paye|a paye|ont paye|m a|treated|invited)/.test(after)) return null;
+  if (/^(de |d |of |in )?(pourboires?|tips?|salaire|paie)( |$)/.test(after)) return 'revenue';
   if (/(^| )(gave me|m a donne|m ont donne|won|found|trouve|gagne|argent de poche|pocket money|got|recu|eu)( \w+)?$/.test(before)) return 'revenue';
   if (/(^| )(customers?|clients?|sales|ventes|commandes|orders)( |$)/.test(w.slice(Math.max(0, g.i - 8), g.j).join(' '))) return 'revenue';
   if (/(^| )(cafe|resto|restaurant|bar|cantine|cinema|cine|snack|kebab|mcdo)( ,)?( pour| for)?$/.test(before)) return 'cost';

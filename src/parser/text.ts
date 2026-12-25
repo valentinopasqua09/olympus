@@ -11,14 +11,16 @@ export interface Token {
   /** Written with an accent: French. */
   accent?: boolean;
 }
-const GLUE_SPLIT: Record<string, string[]> = {
+/** A list of words to look my words up in. It knows only what is written: "constructor", a word every programmer types, is hidden in every ordinary object. */
+export const table = <T>(list: Record<string, T>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, list);
+const GLUE_SPLIT: Record<string, string[]> = table({
   didnt: ['didn', 't'], doesnt: ['doesn', 't'], wasnt: ['wasn', 't'], werent: ['weren', 't'], havent: ['haven', 't'], hasnt: ['hasn', 't'], hadnt: ['hadn', 't'], couldnt: ['couldn', 't'], wouldnt: ['wouldn', 't'], shouldnt: ['shouldn', 't'], isnt: ['isn', 't'], cant: ['can', 't'],
   im: ['i', 'm'], ive: ['i', 've'], jai: ['j', 'ai'], jetais: ['j', 'etais'], javais: ['j', 'avais'], cetait: ['c', 'etait'], cest: ['c', 'est'], jusqua: ['jusqu', 'a'], jusquau: ['jusqu', 'au'], aujourdhui: ['aujourd', 'hui'], daccord: ['d', 'accord'], oclock: ['o', 'clock'],
   // text messages
   dont: ['don', 't'], wont: ['won', 't'], jsuis: ['je', 'suis'], chui: ['je', 'suis'], chuis: ['je', 'suis'], jme: ['je', 'me'], jfais: ['je', 'fais'], jdois: ['je', 'dois'], jvais: ['je', 'vais'], jpeux: ['je', 'peux'], jveux: ['je', 'veux'], ct: ['c', 'etait'], cetais: ['c', 'etait'], yavait: ['il', 'y', 'avait'], yest: ['j', 'y', 'suis'], ajd: ['aujourd', 'hui'], auj: ['aujourd', 'hui'], aujourd: ['aujourd'],
   bcp: ['beaucoup'], pdt: ['pendant'], pcq: ['parce', 'que'], psq: ['parce', 'que'], pck: ['parce', 'que'], qd: ['quand'], mtn: ['maintenant'], tjrs: ['toujours'], tjr: ['toujours'], jms: ['jamais'], qqn: ['quelqu', 'un'], tt: ['tout'], ts: ['tous'], ds: ['ds'], dc: ['donc'], ptit: ['petit'], ptite: ['petite'], pis: ['puis'], apm: ['aprem'], prr: ['pour'], msg: ['message'], tlm: ['tout', 'le', 'monde'],
   bc: ['because'], cuz: ['because'], cos: ['because'], hw: ['homework'], hrs: ['hours'], tmr: ['tomorrow'], tmrw: ['tomorrow'], tmw: ['tomorrow'], yday: ['yesterday'], bf: ['boyfriend'], gf: ['girlfriend'], bday: ['birthday'], thru: ['through'], gonna: ['gonna'], abt: ['about'], w: ['with'], ish: ['ish'],
-};
+});
 
 export function tokenize(raw: string): Token[] {
   let clean = '';
@@ -26,6 +28,8 @@ export function tokenize(raw: string): Token[] {
   // "✅ maths ❌ gym" or "maths ✓ gym ✗": the first mark says on which side they stand.
   const marksFirst = /^\s*[-*•]?\s*(\[[ xX]?\]|[✓✔✅☑✗✘❌✖])/u.test(raw), box = (i: number) => /^\[([ xX]?)\]/.exec(raw.slice(i, i + 3));
   for (let i = 0; i < raw.length; i++) {
+    // Plain letters, digits and spaces need none of the rules below.
+    const code = raw.charCodeAt(i); if (code === 32 || code === 44 || code === 46 || (code >= 48 && code <= 57) || (code >= 97 && code <= 122)) { clean += raw[i]!; place.push(i); continue; } if (code >= 65 && code <= 90) { clean += String.fromCharCode(code + 32); place.push(i); continue; }
     const c = raw[i]!, tick = box(i), no = /[✗✘❌✖]/u.test(c) || (tick !== null && tick[1]!.trim() === '');
     if (no || tick || /[✓✔✅☑]/u.test(c)) { for (const x of !no ? ' . ' : marksFirst ? ' . no ' : ' no . ') { clean += x; place.push(i); } if (tick) i += tick[0].length - 1; continue; }
     // "Maths (series) 50 min": a chapter, not television.
@@ -56,8 +60,8 @@ export function tokenize(raw: string): Token[] {
   return figures(out);
 }
 
-const SMALL: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16 };
-const TEN: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
+const SMALL: Record<string, number> = table({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16 });
+const TEN: Record<string, number> = table({ twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 });
 /** "Eighty five", "a hundred and twenty", "soixante-dix-huit", "quatre-vingt-dix": a whole number said in words. */
 function inWords(out: readonly Token[], i: number): { n: number; j: number } | null {
   const w = (k: number) => out[k]?.w ?? '', small = (k: number): { n: number; j: number } | null => {

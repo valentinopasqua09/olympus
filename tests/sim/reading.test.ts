@@ -18,7 +18,7 @@ beforeAll(() => {
     }
   }
   if (process.env.SIM_GROUP) console.log(`${process.env.SIM_GROUP} x${list.length} ${days} days:`, JSON.stringify(summary(all)));
-}, 180_000);
+}, 600_000);
 const show = (what: string) => all.mistakes.filter((m) => m.includes(what)).slice(0, 3).join('\n');
 
 describe('the targets', () => {

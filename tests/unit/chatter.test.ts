@@ -123,3 +123,24 @@ describe('fourteen messages about money', () => {
   ] as const)('%s', (t, want) => { expect(euros(t)).toEqual(want); });
   it('messages to clients are not homework', () => { expect(names('2h de prospection insta, 15 dm envoyés')).toEqual([['business', 120]]); expect(names('dm de maths 2h')).toEqual([['maths', 120]]); });
 });
+describe('the evening before an exam, an evening with her', () => {
+  it('what I prepared today counts today', () => { expect(names('maths exam tomorrow at 10, prepared 1h30')).toEqual([['maths', 90]]); expect(names('ds de physique demain, préparé 2h')).toEqual([['physics', 120]]); });
+  it('an evening with her is an evening with somebody', () => { const l = lines('drove 3h to see my gf, stayed the evening with her'); expect(l).toHaveLength(2); expect(l[0]![1]).toBeLessThan(900); expect(names("j'ai passé la soirée avec elle")).toHaveLength(1); });
+});
+describe('words that every programmer types', () => {
+  it.each(['constructor', 'wrote a constructor in java 1h', 'cs 2h: toString valueOf hasOwnProperty __proto__ prototype', 'constructor constructor 2h maths', 'gym constructor', 'at constructor', 'no constructor today', 'constructor euros'])('%s', (t) => { expect(() => read(t)).not.toThrow(); });
+  it('they never change the rest', () => { expect(names('cs 2h: constructor and toString')).toEqual([['cs', 120]]); });
+});
+describe('a paid job', () => {
+  const euros = (t: string) => read(t).money.map((m) => [m.type, m.cents / 100]);
+  it.each(['worked my shift 5pm to 11pm at the restaurant, 60€', 'shift 5pm-11pm, 60€', 'worked 5pm to 11pm at the restaurant, made 60€'])('%s', (t) => { expect(lines(t)).toHaveLength(1); expect(lines(t)[0]!.slice(1)).toEqual([1020, 1380]); expect(read(t).blocks[0]!.activity).toBe('chores'); expect(euros(t)).toEqual([['revenue', 60]]); });
+  it('a fast food is a place of work when I work there', () => { expect(read('bossé au mcdo de 11h à 15h').blocks.map((b) => b.activity)).toEqual(['chores']); expect(euros('service au resto 18h-23h, 55€ de pourboires')).toEqual([['revenue', 55]]); });
+  it('studying at the café stays studying, a dinner stays a dinner', () => { expect(names('worked on maths at the cafe 2h')).toEqual([['maths', 120]]); expect(read('worked out 1h then dinner at the restaurant').blocks.map((b) => b.activity)).toEqual(['sport', 'social']); expect(read('worked 3h').blocks[0]!.activity).toBe('study'); });
+  it('I am the tutor', () => { expect(euros('tuteur de maths à un collégien 1h30, 30€')).toEqual([['revenue', 30]]); expect(read('tuteur de maths à un collégien 1h30, 30€').blocks[0]!.activity).not.toBe('study'); });
+});
+describe('hours after a bare word, a total and its parts', () => {
+  it('wake 8, gym 17, sleep 23', () => { const u = read('wake 8, study 9-12 phys, 14-16 math, gym 17, sleep 23'); expect([u.wake, u.bed]).toEqual([480, 1380]); expect(u.blocks.map((b) => b.start)).toEqual([540, 840, 1020]); expect(read('woke 8 sleep 23')).toMatchObject({ wake: 480, bed: 1380 }); });
+  it('a number of cards or a grade is not an hour', () => { expect(read('anki 20').blocks[0]!.start).toBeLessThan(1200); expect(read('maths 15').blocks[0]?.start).not.toBe(900); });
+  it('the parts of a total', () => { expect(names("bossé comme un fou, 6h: 3 de maths 2 de physique 1 d'anglais").slice(0, 2)).toEqual([['maths', 180], ['physics', 120]]); expect(names('6h of work: 3 of maths, 2 of physics, 1 of chem')).toEqual([['maths', 180], ['physics', 120], ['chemistry', 60]]); });
+  it('hard to understand is still work', () => { expect(read('physique 50 min, pas tout compris').notDone).toEqual([]); });
+});

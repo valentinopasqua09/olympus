@@ -65,5 +65,5 @@ jobs:
           mkdir .page && cp SIM_REPORT.md SIM_HISTORY.json .page/ && if [ "$RESULT" = success ]; then cp LAB.json .page/; fi
           { [ "$RESULT" = success ] && echo "# 🟢 The night of $(date -u +%F) is green" || echo "# 🔴 Something failed in the night of $(date -u +%F): see the tab Actions, Night"; echo; cat SIM_REPORT.md; } > .page/SIM_REPORT.md
           cat .page/SIM_REPORT.md >> "$GITHUB_STEP_SUMMARY"
-          cd .page && git init -q -b night-report && git add . && git -c user.name=Olympus -c user.email=olympus@olympus.invalid commit -q -m "Night of $(date -u +%F)"
+          cd .page && git init -q -b night-report && git add . && git -c user.name=Olympus -c user.email=olympus@users.noreply.github.com commit -q -m "Night of $(date -u +%F)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" night-report

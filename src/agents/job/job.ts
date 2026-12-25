@@ -130,7 +130,7 @@ function assess(world: World, period: Period, seed: string): AgentReport {
   return {
     score: Math.round(100 * chance), trend, confidence: known / 3, knowledge: known,
     evidence: [
-      { label: 'Study per day', value: minutes.length ? Math.round(robustMean(minutes)) : 0, unit: 'min' },
+      { label: 'Study per day', value: minutes.length ? Math.round(minutes.reduce((s, x) => s + x, 0) / minutes.length) : 0, unit: 'min' },
       ...rated.map((x) => ({ label: `${SUBJECT_NAME[x.subject]} expected`, value: Math.round(x.forecast!.grade * 10) / 10, unit: '/20' })),
       ...(a.count ? [{ label: 'Usual prediction error', value: Math.round(a.error * 10) / 10, unit: 'points' }] : []),
     ],

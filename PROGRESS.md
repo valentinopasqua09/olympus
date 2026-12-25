@@ -1,6 +1,6 @@
 # Progress
 
-**Step 5 of 9 finished. Steps 6 and 7 are built; one joint gate judges them** (first try refused, D153; second cut by GitHub's time limit without a score, D199; third red on locked-b on 25 December: 180 minutes asked just after a trip, a plan in 303 ms, both repaired, D220 and D222; now locked v19/v20, in parts on 5 machines: `gh run list --workflow gate.yml`). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since
+**Step 5 of 9 finished. Steps 6 and 7 are built; one joint gate judges them** (first try refused, D153; second cut by GitHub's time limit without a score, D199; third red on locked-b on 25 December: 180 minutes asked just after a trip, a plan in 303 ms, both repaired, D220 and D222; fourth stopped after 8 minutes by a time limit, nothing read, D229; now locked v19/v20, in parts on 5 machines: `gh run list --workflow gate.yml`). Gates 1, 2, 3 open since 22 December 2026, gate 4 since 23 December, gate 5 since 24 December (D145). Real Safari passed on 7dd50ae; no free Mac at GitHub since
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -32,7 +32,7 @@
 ## Exact next action
 1. Gate 6+7: when the run of `gate.yml` ends, `gh run download <id> -D .cache/gate-scores`, copy `locked-scores/` and `locked-b-scores/` `score-locked*.json` to `.cache/`, `RUN="gate 7" OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`, `node scripts/lab.ts write "gate 7" locked,locked-b`, decision, commit, push. Red: fix the cause, raise the locked versions, again
 2. Then `PUBLISH = yes` (only if everything is green) and check the live page
-3. Step 8: the first repairs are done (D188-D226: long, crossed and dictated messages, exam days, eight people played by hand, dark evenings). Now `gh workflow run round.yml -f name=round-a` (fresh names), read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
+3. Step 8: the first repairs are done (D188-D232: long, crossed and dictated messages, exam days, eight people played by hand, dark evenings). Now `gh workflow run round.yml -f name=round-a` (fresh names), read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
 4. MORNING.md and `review/` stay up to date (local only; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`). The owner asked on 24 December to go on without waiting
 ## Known bugs / risks
 - Run long things under `caffeinate -is` on the charger (`-i` alone is ignored once the Mac has slept)

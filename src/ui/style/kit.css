@@ -47,3 +47,5 @@ a.small, button.small { position: relative; z-index: 1; } a.small::after, button
 .input.blank:not(:focus)::-webkit-datetime-edit { opacity: 0; } .field:has(> .unset) > .input, .unset { grid-area: 2 / 1; } .unset { z-index: 1; padding: 0 .85rem; display: flex; align-items: center; justify-content: space-between; color: var(--ink3); pointer-events: none; } .input:focus + .unset { display: none; } .field:has(> .unset) .input::-webkit-calendar-picker-indicator { opacity: 0; }
 /* A message never stands between my finger and the line under it: only its button catches a tap. */
 .toast button, .toast.bad { pointer-events: auto; } .toast.bad { cursor: pointer; }
+/* A list never touches the button under it. */
+.card ul + .btn.wide, .card ul + p + .btn.wide { margin-top: .7rem; }
