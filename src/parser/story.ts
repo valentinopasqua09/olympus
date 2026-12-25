@@ -112,6 +112,8 @@ export function story(t: Token[]): void {
       const words = t.map((p) => p.w), said: Token[] = []; let x = i + 5, sum = 0; for (;;) { const n = num(x), s = match(DICTIONARY, words, x + 1); if (!(n > 0) || !s || !(s.sense.k === 'subject' || (s.sense.k === 'act' && s.sense.a === 'study') || /^(english|anglais|french|francais|history|histoire|philo|spanish|espagnol|german|allemand|biology|biologie|bio)$/.test(w(x + 1)))) break; sum += n; said.push(...t.slice(x + 1, x + 1 + s.words.length).map((p) => ({ ...p, glued: false })), say(x, String(n)), say(x, 'h'), say(x, ',')); x += 1 + s.words.length; if (/^(,|and|et)$/.test(w(x))) x++; else break; }
       if (said.length && sum === num(i) && (x >= t.length || SIGN.test(w(x)))) { said.pop(); t.splice(i, x - i, ...said); i += said.length - 1; continue; }
     }
+    // "Website de 13h à 13h30, mon projet coding homework 1h": a project for school, not my business again.
+    if (/^(mon|my)$/.test(w(i)) && /^(projet|project)$/.test(w(i + 1))) { const k = /^(de|d|in|en)$/.test(w(i + 2)) ? i + 3 : i + 2; if (match(DICTIONARY, t.map((p) => p.w), k)?.sense.k === 'subject') { t.splice(i, 1); continue; } }
     // "Avec une pause midi": lunch.
     if (w(i) === 'pause' && /^(midi|du|de|le)$/.test(w(i + 1)) && (w(i + 1) === 'midi' || w(i + 2) === 'midi')) { put(i, w(i + 1) === 'midi' ? 2 : 3, 'pause', 'dejeuner'); i++; continue; }
     // "Film en famille": one evening, not two.

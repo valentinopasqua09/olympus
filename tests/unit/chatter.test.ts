@@ -226,3 +226,10 @@ describe('the hour I come home', () => {
   it('what I tell next comes after it', () => { expect(at('back at 4. physics 1h')).toEqual([['study', 960]]); expect(at('rentré à 17h30, goûter, puis 1h30 de maths')).toEqual([['meal', 1050], ['study', 1090]]); expect(at('class 8-12, home by 1, maths 1h, gym at 6')).toEqual([['class', 480], ['study', 780], ['sport', 1080]]); });
   it('but not what was before, nor a back that hurts', () => { expect(at('got home at 6, before that maths 1h')[0]![1]).toBeLessThan(1080); expect(read('my back hurts at 4').blocks).toEqual([]); expect(at('home at 5, maths at 2')).toEqual([['study', 840]]); });
 });
+describe('what the improvement rounds found', () => {
+  const at = (x: string) => read(x).blocks.map((b) => [b.activity, b.subject ?? null, b.start, b.end]);
+  it('round a: a project for school, just after my business', () => {
+    expect(at('website building from 1pm to 1:30pm, mon projet coding homework tried to understand cs like 4pm for 1 hour').at(-1)).toEqual(['study', 'cs', 960, 1020]);
+    expect(at('website from 1 to 2, my store at 4pm for 1 hour cs homework 30 min')).toEqual([['business', null, 780, 840], ['business', null, 960, 1020], ['study', 'cs', 1020, 1050]]);
+  });
+});

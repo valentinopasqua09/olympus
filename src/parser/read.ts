@@ -335,6 +335,8 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     if (f.act?.id === 'scrolling:youtube' && (s.k === 'subject' || s.k === 'concept') && ['none', 'verb'].includes(l) && far <= 4) return true;
     // "chem at 3:30 for an hour chem homework noon-12:30": a time in between, so two sessions.
     if (s.k === 'subject' && l === 'none' && far === 0 && !(timeBetween && times.some((x) => x.i >= a.j && x.i - a.j <= 3 && (x.from || x.minutes !== undefined))) && !g.times.length && g.senses.some((x) => x.k === 'subject' && x.s === s.s)) return true;
+    // "My store at 4 for 1 hour cs homework 30 min": the store has its hours, the homework is another thing.
+    if (f.act?.id === 'business:business' && s.k === 'subject' && timeBetween && !f.subject && l === 'none' && !/^(d|de|of|in|en|on|sur)$/.test(prep)) return false;
     if (f.act?.id === 'business:business' && s.k === 'subject' && (far === 0 || /^(d|de|of|in|en)$/.test(prep)) && far <= 1) return true;
     if ((s.k === 'business' || s.k === 'part') && g.senses.some((x) => x.k === 'subject' && x.s === 'cs') && ['none', 'verb'].includes(l) && !g.times.length && far <= 5) return true;
     // "tidied my notes", "bike in front of a series"
