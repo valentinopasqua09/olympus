@@ -392,6 +392,8 @@ export function read(text: string, context: ReadingContext, late = false): Readi
         if (isTag(s, 'work')) return (f.has('homework') || (/^practi[cs]e$/.test(a.words) && (f.muscle || ['sport', 'hobby'].includes(f.act?.a ?? '')))) && far <= 1;
         // "Cs homework at 6 for 1 hour did my anki": the time closes the homework, the cards come after.
         if (isTag(s, 'cards') && timeBetween && /^(did|fait|reviewed|revised|my|mes|then)$/.test(w[a.i - 1] ?? '') && !f.has('cards')) return false;
+        // "Flashcards at 11pm 30 cards, did my anki 23:15-23:30 97 cards": twice.
+        if (isTag(s, 'cards') && f.has('cards') && nextIsTime && a.i > g.i + 1 && inTime.slice(g.i, a.i).some(Boolean) && /^(did|fait|reviewed|revised|my|mes|then|cards|cartes)$/.test(w[a.i - 1] ?? '')) return false;
         if (isTag(s, 'homework', 'cards')) return (f.subject || f.has('homework', 'cards', 'work')) && far <= 2;
         if (isTag(s, 'exam')) return (f.subject && far <= 2 && !f.has('class')) || f.has('homework');
         if (isTag(s, 'class') && /^(for|pour|in|dans)$/.test(prep) && !timeBetween && f.subject && f.has('work', 'homework')) return true;

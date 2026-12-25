@@ -248,4 +248,6 @@ describe('what the improvement rounds found', () => {
     expect(at('did my anki at 12:35pm for 15 mins 60 cards did some physics at 1:15pm for an hour')).toEqual([['anki', null, 755, 770], ['study', 'physics', 795, 855]]);
     expect(at('lectures 8:00-noon a run session about half past one').map((b) => [b[0], b[2]])).toEqual([['class', 480], ['sport', 810]]); expect(at("ds de maths jusqu'à 10h en cours 10h05-15h").map((b) => [b[0], b[3]])).toEqual([['exam', 600], ['class', 900]]);
   });
+  it('cards twice, an hour each', () => { expect(at('did my anki like 11pm 30 cards did my anki between 11:05 and 23:25 97 cards').length).toBe(2); expect(at('anki 20 min 60 cards').length).toBe(1); expect(at('did 60 cards on anki for 20 min').length).toBe(1); });
+  it('typing mistakes in common words', () => { expect(read('woke up ta 7').wake).toBe(420); expect(read('wokeup at 7').wake).toBe(420); expect(at('had calss 8am-11:55')).toEqual([['class', null, 480, 715]]); expect(at('gmy 1h').map((b) => b[0])).toEqual(['sport']); });
 });
