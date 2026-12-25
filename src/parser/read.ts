@@ -334,7 +334,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     if (f.act?.id === 'chores:helping' && ['none', 'verb', 'and'].includes(l) && far <= 5 && !w.slice(g.j, a.i).some((x) => /^(i|j|je)$/.test(x)) && (s.k === 'subject' || s.k === 'concept' || isTag(s, 'homework', 'work', 'exam', 'cards'))) return true;
     if (f.act?.id === 'scrolling:youtube' && (s.k === 'subject' || s.k === 'concept') && ['none', 'verb'].includes(l) && far <= 4) return true;
     // "chem at 3:30 for an hour chem homework noon-12:30": a time in between, so two sessions.
-    if (s.k === 'subject' && l === 'none' && far === 0 && !(timeBetween && times.some((x) => x.i >= a.j && x.i - a.j <= 3 && (x.from || x.minutes !== undefined))) && !g.times.length && g.senses.some((x) => x.k === 'subject' && x.s === s.s)) return true;
+    if (s.k === 'subject' && l === 'none' && far === 0 && !(f.has('cards') && inTime.slice(g.i, a.i).some(Boolean)) && !(timeBetween && times.some((x) => x.i >= a.j && x.i - a.j <= 3 && (x.from || x.minutes !== undefined))) && !g.times.length && g.senses.some((x) => x.k === 'subject' && x.s === s.s)) return true;
     // "My store at 4 for 1 hour cs homework 30 min": the store has its hours, the homework is another thing.
     if (f.act?.id === 'business:business' && s.k === 'subject' && timeBetween && !f.subject && l === 'none' && !/^(d|de|of|in|en|on|sur)$/.test(prep)) return false;
     if (f.act?.id === 'business:business' && s.k === 'subject' && (far === 0 || /^(d|de|of|in|en)$/.test(prep)) && far <= 1) return true;
@@ -351,7 +351,10 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     if ((l === 'comma' || l === 'none') && s.k === 'act' && s.id === 'business:business' && f.business && !nextIsTime) return true;
     // "stayed in bed until 7:15 scrolling"
     if (f.act?.a === 'rest' && !last!.words.some((x) => /^medit/.test(x)) && s.k === 'act' && s.a === 'scrolling' && l === 'none' && far <= 1) return true;
-    if (timeBetween && !linking) return false;
+    // "Lectures 8-12 a run session at 5", "DS de maths jusqu'à 10h en cours 10h05-15h": another moment.
+    if (timeBetween && (!linking || (prep === 'a' && s.k === 'act' && languageAt(w, a.i) !== 'fr') || (prep === 'en' && isTag(s, 'class')))) return false;
+    // "My cards 30 min 56 cards did some physics at 1": the cards are finished.
+    if (f.has('cards') && inTime.slice(g.i, a.i).some(Boolean) && ((s.k === 'subject' && w.slice(g.j, a.i).some((x) => /^(did|do|studied|worked|revised|grinded|tried|fait|bosse|taffe|travaille|revise|sat|some)$/.test(x))) || (s.k === 'subject' && match(lexicon.index, w, a.j)?.sense.k === 'tag' && isTag(match(lexicon.index, w, a.j)!.sense, 'homework')))) return false;
     if (l === 'comma' && s.k === 'act' && s.a === 'sport' && f.act?.id === 'sport:sport' && !g.times.length && far <= 2) return true;
     if (l === 'comma' || l === 'and') return (s.k === 'muscle' && f.muscle) || (drinkTags.some((x) => isTag(s, x)) && f.has(...drinkTags)) || (isTag(s, 'people') && f.has('people')) || (l === 'and' && s.k === 'act' && s.a === 'family' && f.act?.a === 'family');
     // Only a general word so far ("worked on", "played", "watched"): what comes next completes it.
@@ -554,7 +557,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     if (last && fixAt >= last.j && !scope.neg.on && (s?.k === 'concept' || s?.k === 'subject') && last.senses.some((x) => x.k === 'concept' || x.k === 'subject') && /^(, )?(it|that|this|c|ca) (was|etait)$/.test(w.slice(fixAt, a.i).join(' ')) && (fixSoft || !clauseOf(last.j, a.i))) { last.senses = last.senses.filter((x) => x.k !== 'concept' && x.k !== 'subject'); last.senses.push(s); continue; }
     const g = newGroup(a);
     absorb(g, a);
-    if (last && fixAt >= last.j && a.i - fixAt <= 3 && !fixSoft && !scope.neg.on && sameKind(last, g)) { last.dropped = true; g.times.push(...last.times); if (last.day !== 'today') g.day = last.day; if (last.intent) g.intent = true; }
+    if (last && fixAt >= last.j && a.i - fixAt <= 3 && !fixSoft && !scope.neg.on && /* "1h no wait 45 min then chemistry": only the time was wrong */ (!inTime.slice(fixAt, a.i).some(Boolean) || /^(of|de|d|du|in|en|on|sur)$/.test(prepBefore(a.i))) && sameKind(last, g)) { last.dropped = true; g.times.push(...last.times); if (last.day !== 'today') g.day = last.day; if (last.intent) g.intent = true; }
     if (isTag(s, 'alcohol', 'glass', 'drank')) countDrinks(g, a.i);
     last = g; link = 'none';
   }

@@ -344,6 +344,8 @@ const BUGS: Bug[] = [
   ['after "my teacher was funny" nothing is mine', 'src/parser/story.ts', "/^(teachers?|profs?|professor|lecturer)$/.test(w(i))", "/^(teaches)$/.test(w(i))", 'tests/unit/chatter.test.ts'],
   ['homework told with its hour becomes cards', 'src/parser/read.ts', "test(w[a.i - 1] ?? '') && !f.has('cards')) return false;", "test(w[a.i - 1] ?? '') && !f.has('cards')) void 0;", 'tests/unit/chatter.test.ts'],
   ['homework that was only given is done', 'src/parser/read.ts', "g.tags.has('homework') && !g.tags.has('work') && !g.neg && !g.dropped", "g.tags.has('drunk') && !g.tags.has('work') && !g.neg && !g.dropped", 'tests/unit/chatter.test.ts'],
+  ['a corrected length erases the subject', 'src/parser/read.ts', "(!inTime.slice(fixAt, a.i).some(Boolean) ||", "(!inTime.slice(fixAt, a.i).some(() => false) ||", 'tests/unit/chatter.test.ts'],
+  ['a run after the lectures is the lectures', 'src/parser/read.ts', "(prep === 'a' && s.k === 'act' && languageAt(w, a.i) !== 'fr')", "(prep === 'z' && s.k === 'act' && languageAt(w, a.i) !== 'fr')", 'tests/unit/chatter.test.ts'],
   ['"alcohol: 0" is a drink', 'src/parser/list.ts', "if (NIL.test(w(v)) && ends", "if (NIL.test('x') && ends", 'tests/unit/list.test.ts'],
   ['"sleep: 7h" is going to bed at seven', 'src/parser/list.ts', "/^(sleep|sommeil|dodo)$/.test(w(i)) && long", "/^(sleep|sommeil|dodo)$/.test('x') && long", 'tests/unit/list.test.ts'],
   ['a cross is a thing done', 'src/parser/text.ts', "/[✗✘❌✖]/u.test(c)", "/[]/u.test(c)", 'tests/unit/list.test.ts'],

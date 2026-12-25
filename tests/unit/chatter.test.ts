@@ -240,4 +240,12 @@ describe('what the improvement rounds found', () => {
     expect(at('cs homework about 6 for 1 hour did my anki like 8:30').map((x) => x.slice(0, 3))).toEqual([['study', 'cs', 1080], ['anki', null, 1230]]); expect(at('studied chem for 45 min did my anki 118 cards').map((x) => x[0])).toEqual(['study', 'anki']);
   });
   it('homework that was only given', () => { for (const x of ['the teacher gave us homework', 'my teacher gave us maths homework for monday', 'le prof nous a donné un dm de maths', 'we got homework in maths', 'on a eu des devoirs en physique']) expect([x, at(x)]).toEqual([x, []]); expect(at('I had maths homework, 1h').length).toBe(1); });
+  it('a corrected length, then something new', () => {
+    for (const x of ['maths 1h no wait 45 min then chemistry 1h', 'maths 1h, no wait 45 min, chemistry 1h', 'maths 1h non en fait 45 min puis chimie 1h']) expect([x, at(x).map((b) => [b[1], Number(b[3]) - Number(b[2])])]).toEqual([x, [['maths', 45], ['chemistry', 60]]]);
+    expect(at('maths 1h no wait physics').map((b) => b[1])).toEqual(['physics']); expect(at('studied for 2 hours actually no 3 hours in chemistry')).toEqual([['study', 'chemistry', 510, 690]]);
+  });
+  it('the time closes what was before', () => {
+    expect(at('did my anki at 12:35pm for 15 mins 60 cards did some physics at 1:15pm for an hour')).toEqual([['anki', null, 755, 770], ['study', 'physics', 795, 855]]);
+    expect(at('lectures 8:00-noon a run session about half past one').map((b) => [b[0], b[2]])).toEqual([['class', 480], ['sport', 810]]); expect(at("ds de maths jusqu'à 10h en cours 10h05-15h").map((b) => [b[0], b[3]])).toEqual([['exam', 600], ['class', 900]]);
+  });
 });
