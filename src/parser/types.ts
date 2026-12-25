@@ -39,6 +39,8 @@ export interface Wish { activity: Activity; subject: Subject | null; sport: stri
 export interface Announced { start: number | null; days: number | null; weekday: number | null; /** "On 24 november", "the 24th". */ date?: number; month?: number | null; /** "Moved to friday": the exam I already have changes its day. */ moved?: true }
 /** Away, or no classes, from this day until a day I said: one of the three is known. */
 export interface Away { type: 'holiday' | 'trip'; days: number | null; weekday: number | null; /** "Until the 28th". */ date: number | null }
+/** "Doctor said no sport for 2 weeks": every sport (null), or one of them. */
+export interface Stop { sport: string | null; days: number | null; weekday: number | null; date: number | null }
 export interface Money { type: 'investment' | 'cost' | 'revenue'; cents: number; business: string | null }
 /** One tap to answer. `options` are values, the screen writes the words. */
 export type Question =
@@ -59,12 +61,12 @@ export interface Understood {
   grades: { subject: Subject; value: number }[];
   money: Money[];
   /** Habit key -> how many times. Only what is certain: a doubt becomes a question. */
-  slips: Record<string, number>;
+  slips: Record<string, number>; /** Bad habits I said, in the evening, that I did not have today: nothing left to ask. */ clean?: string[];
   notDone: NotDone[]; /** What I say about the days to come. `later`: not tomorrow ("next friday"). */ tomorrow: (Wish & { later?: true; /** An exam I announce: its hour, and its day when I said one. */ exam?: Announced })[];
   questions: Question[];
   /** Words that meant nothing to Zeus. Shown, never hidden. */
   unknown: { quote: string; span: Span }[];
-  distress: boolean; away: Away | null;
+  distress: boolean; away: Away | null; /** A doctor stops my sport for a while. */ stop?: Stop;
   /** "Did nothing all day": nothing planned was done, so nobody asks about it. */
   idle?: true;
 }

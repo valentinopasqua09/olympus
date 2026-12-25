@@ -188,7 +188,7 @@ function length(t: readonly Token[], i: number): { minutes: number; j: number; v
     if (eq(t[j], 'et') && eq(t[j + 1], 'demi', 'demie')) return { minutes: n.n * 60 + 30, j: j + 2 };
     if (eq(t[j], 'et') && eq(t[j + 1], 'quart')) return { minutes: n.n * 60 + 15, j: j + 2 };
     const m = number(t, eq(t[j], 'and', 'et') ? j + 1 : j);
-    if (m && Number.isInteger(m.n) && m.n < 60 && (MIN.has(t[m.j]?.w ?? '') || (m.n >= 5 && !eq(t[j], 'and', 'et') && t[m.j - 1]!.kind === 'number' && !NOT_CLOCK.has(t[m.j]?.w ?? '') && !eq(t[m.j], ':', 'h', '/', '-', '€')))) return { minutes: Math.round(n.n * 60 + m.n), j: MIN.has(t[m.j]?.w ?? '') ? m.j + 1 : m.j };
+    if (m && Number.isInteger(m.n) && m.n < 60 && (MIN.has(t[m.j]?.w ?? '') || (m.n >= 5 && !eq(t[j], 'and', 'et') && t[m.j - 1]!.kind === 'number' && !NOT_CLOCK.has(t[m.j]?.w ?? '') && !eq(t[m.j], 'h', '/', '-', '€') && !(eq(t[m.j], ':') && t[m.j + 1]?.kind === 'number' && t[m.j + 1]!.glued)))) return { minutes: Math.round(n.n * 60 + m.n), j: MIN.has(t[m.j]?.w ?? '') ? m.j + 1 : m.j };
     return { minutes: Math.round(n.n * 60), j };
   }
   return null;
@@ -295,7 +295,7 @@ function timeAt(t: readonly Token[], i: number): Time | null {
   const soon = number(t, k), after = soon ? t[soon.j] : undefined, whole = prep === '' && soon !== null && Number.isInteger(soon.n) && soon.n >= 1 && soon.n <= 24;
   const like = eq(t[start - 1], 'like', 'genre');
   const loose = whole && vague && (!like || after === undefined || /^([.,;!?]|for|then|and|i|we|until|to|later|after|but|with|pendant|pour|puis|et|j|je|did|was|had|went|ensuite|apres|jusqu)$/.test(after.w));
-  const isRange = whole && eq(after, '-', 'to') && (() => { const b = clock(t, soon.j + 1, true), end = b ? (b.clock[0]![0] / 60) % 24 : 0; return b !== null && (!b.unmarked || end > soon.n % 12 || (soon.n >= 9 && soon.n <= 12 && end >= 1 && end <= 6 && !t.slice(Math.max(0, i - 4), i).some((x) => /^(won|win|lost|loss|beat|drew|score|final|gagne|perdu|battu|match|game|set)$/.test(x.w))) || (soon.n >= 6 && eq(after, 'to') && end !== soon.n)); })();
+  const isRange = whole && eq(after, '-', 'to') && (() => { const b = clock(t, soon.j + 1, true), end = b ? (b.clock[0]![0] / 60) % 24 : 0; return b !== null && (!b.unmarked || end > soon.n % 12 || (soon.n >= 9 && soon.n <= 12 && end >= 1 && end <= 6 && !t.slice(Math.max(0, i - 4), i).some((x) => /^(won|win|lost|loss|beat|drew|score|final|gagne|perdu|battu|match|game|set)$/.test(x.w))) || (soon.n >= 6 && eq(after, 'to') && end !== soon.n) || /* "classes 8-4" */ (soon.n >= 6 && soon.n <= 8 && end >= 1 && end <= 6 && /^(class|classes|school|uni|college|lectures?|cours|ecole|lycee|fac|work|worked|working|shift|job|office|bosse|travaille|taf|boulot|bureau|stage|internship)$/.test(t[start - 1]?.w ?? ''))); })();
   // "bed 10 45", "up 7"
   const body = whole && /^(bed|couche|couchee|leve|levee|lever|reveil|reveille|reveillee|up|wake|woke|dodo|lit|coucher)$/.test(t[i - 1]?.w ?? '') && (after === undefined || after.kind !== 'word' || (clock(t, k, true)?.j ?? 0) > soon.j);
   // "wake up 6.45"

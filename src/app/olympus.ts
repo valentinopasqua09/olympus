@@ -2,6 +2,7 @@
 // Nothing here reads a clock or draws luck: the moment is given, and new names come from `id`.
 import { World, type Plan } from '../agents/world.ts';
 import { questionsFor } from '../agents/zeus/ask.ts';
+import { twiceInARow } from '../agents/hercules/hercules.ts';
 import { conditionsFor } from '../agents/zeus/conditions.ts';
 import { usualLength } from '../agents/zeus/habits.ts';
 import { noticesOf, useful } from '../agents/zeus/notices.ts';
@@ -377,7 +378,7 @@ export class Olympus {
   }
   #replace(world: World, given: Plan, fresh: DayPlan, at: At, changed: string): void {
     const orders = conditionsFor(world, world.today), rest = orders.some((c) => c.agent === 'hercules' && c.kind === 'requireRest'), light = fresh.fields.light;
-    const fields = merge(given, fresh.fields, world.minute, world.day(world.today)?.blocks ?? [], (b) => (rest && b.activity === 'sport') || (light && b.activity !== 'rest'), fresh.capacity);
+    const fields = merge(given, fresh.fields, world.minute, world.day(world.today)?.blocks ?? [], (b) => (rest && b.activity === 'sport') || (light && b.activity !== 'rest') || (b.activity === 'sport' && twiceInARow(world, b.sport, b.action)), fresh.capacity);
     this.save([change('plan', world.today, { ...fields, changed } as never) as Change], at);
   }
   /** The day is told: Zeus gives tomorrow at once. If tomorrow has already begun, today's plan follows what I just told. */

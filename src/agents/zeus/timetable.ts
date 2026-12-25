@@ -110,5 +110,12 @@ export function confirm(state: LogState, day: Day, u: Understood): Change[] {
     if (date !== null) { until = addDays(day, 1); for (let i = 0; i < 45 && Number(until.slice(8)) !== date; i++) until = addDays(until, 1); }
     if (!periods.some((p) => p.key !== mine && p.type !== 'sick' && p.from <= addDays(day, 1) && p.until >= addDays(day, 1))) add(change('period', mine, { type, /* today's classes took place: only a free day of travel starts at once */ from: type === 'trip' && !rows(state, 'classBlock').some((c) => c.weekday === weekday(day)) ? day : addDays(day, 1), until: until > day ? until : addDays(day, 1), title: '' }) as Change);
   } else if (had) add(remove('period', mine));
+  // "The doctor said no sport for 2 weeks".
+  const halt = `${day}/nosport`;
+  if (u.stop) {
+    const { sport, days, weekday: on, date } = u.stop; let until = addDays(day, days ?? (on === null ? 0 : ((on - weekday(day) + 6) % 7) + 1));
+    if (date !== null) { until = addDays(day, 1); for (let i = 0; i < 45 && Number(until.slice(8)) !== date; i++) until = addDays(until, 1); }
+    add(change('period', halt, { type: 'nosport', from: day, until, title: sport ?? '' }) as Change);
+  } else if (periods.some((p) => p.key === halt)) add(remove('period', halt));
   return out;
 }

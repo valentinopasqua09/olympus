@@ -8,7 +8,7 @@ import { inForce, valueAt, type AgentMind, type Condition, type Proposal } from 
 import { hercules } from '../hercules/hercules.ts';
 import { job } from '../job/job.ts';
 import { life } from '../life/life.ts';
-import { money } from '../money/money.ts';
+import { money, stopSignal } from '../money/money.ts';
 import { conditionsFor, lightDay } from './conditions.ts';
 import { bedtime, capacity, thingsFor, focusAt, usualWake, USEFUL } from './habits.ts';
 import { clock, SUBJECT_NAME } from '../words.ts';
@@ -127,6 +127,16 @@ function rested(world: World, day: Day): number {
   const bed = up;
   return Math.min(720, bed - 1440 + Math.min(480, world.me.wake + 1440 - world.me.bed));
 }
+/** The business that no plan has named for too long. Not in the two days before an exam, and never one that Money tells me to stop. */
+export function forgotten(world: World, day: Day, before: readonly { activity: string }[] = []): string | null {
+  if (!world.weights.money || before.some((b) => b.activity === 'business') || world.exams.some((e) => e.grade === null && e.day >= day && e.day <= addDays(day, 2))) return null;
+  const active = world.businesses.filter((b) => b.status === 'active' && !stopSignal(world, b)); if (!active.length) return null;
+  const told = world.days.filter((d) => d.told && d.day < day && d.day >= addDays(day, -14)), mine = told.reduce((s, d) => s + d.blocks.filter((b) => b.activity === 'business').reduce((k, b) => k + minutesOf(b), 0), 0) / Math.max(1, told.length);
+  const gap = told.length >= 5 && mine >= 60 ? 3 : 7, plans = [...world.plans.values()].filter((p) => p.day < day), first = plans.map((p) => p.day).sort()[0]; if (!first || first > addDays(day, -gap)) return null;
+  if (plans.some((p) => p.day > addDays(day, -gap) && p.blocks.some((b) => b.agent === 'money'))) return null;
+  const worked = (id: string) => told.reduce((s, d) => s + d.blocks.filter((b) => b.business === id).reduce((k, b) => k + minutesOf(b), 0), 0);
+  return `money/${[...active].sort((a, b) => worked(b.key) - worked(a.key) || (a.key < b.key ? -1 : 1))[0]!.key}`;
+}
 export function planDay(world: World, day: Day, seed: string, options: { from?: number; now?: number; /** What I was told the evening before. */ promised?: Plan } = {}): DayPlan {
   const conditions = conditionsFor(world, day), light = lightDay(world, day), bed = bedtime(world, day).bed, before = options.from === undefined ? [] : (world.day(day)?.blocks ?? []);
   const busy = busyOf(world, day, before), start = options.from ?? Math.max(world.me.wake, usualWake(world), rested(world, day)) + 30, room = capacity(world, day);
@@ -145,6 +155,8 @@ export function planDay(world: World, day: Day, seed: string, options: { from?: 
   if (eve.length && !light) { promise.clear(); for (const id of eve) promise.set(id, 2 * PROMISE); }
   // Three days or less before an exam: a session on it, unless I did one already today. The subject that brings a little more elsewhere can wait.
   else if (!light && !world.exams.some((e) => e.day === day)) for (const e of world.exams) if (e.grade === null && e.day > day && e.day <= addDays(day, 3) && !before.some((b) => b.activity === 'study' && b.subject === e.subject && minutesOf(b) >= 25)) { promise.set(`job/${e.subject}`, 1.5 * PROMISE); break; } // more than what was announced yesterday: a moved exam wins
+  // A business I run is never forgotten for more than a week, or three days when I work on it nearly every day.
+  if (!light && !trip && !eve.length) { const left = forgotten(world, day, before); if (left) promise.set(left, PROMISE); }
   // The day of an exam. After "What was announced", so an old promise never comes back before it.
   const sat = satOn(world, day); if (sat.length) { proposals = onExamDay(sat, proposals); for (const e of sat) if (e.start >= LAST_LOOK) promise.set(`job/${e.subject}`, PROMISE); }
   // A travel day or an exam day asks for less.

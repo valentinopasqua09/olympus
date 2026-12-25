@@ -5,11 +5,12 @@ import { DELETED, type Json, type LogEvent } from './event.ts';
 import { upgrade, type Migrations } from './migrate.ts';
 
 interface Cell { value: Json; clock: Clock; eventId: string }
-export interface Entity { readonly key: string; readonly fields: ReadonlyMap<string, Cell> }
-type MutableEntity = { key: string; fields: Map<string, Cell> };
+export interface Entity { readonly key: string; readonly fields: ReadonlyMap<string, Cell>; /** Goes up each time a field changes. */ readonly stamp: number }
+type MutableEntity = { key: string; fields: Map<string, Cell>; stamp: number };
 
 export class LogState {
   readonly #kinds = new Map<string, Map<string, MutableEntity>>();
+  readonly #stamps = new Map<string, number>();
   readonly #events = new Map<string, LogEvent>();
   readonly #migrations: Migrations;
   #seen: Clock | null = null;
@@ -33,7 +34,8 @@ export class LogState {
     let kind = this.#kinds.get(current.type);
     if (!kind) this.#kinds.set(current.type, kind = new Map());
     let entity = kind.get(current.payload.key);
-    if (!entity) kind.set(current.payload.key, entity = { key: current.payload.key, fields: new Map() });
+    if (!entity) kind.set(current.payload.key, entity = { key: current.payload.key, fields: new Map(), stamp: 0 });
+    entity.stamp++; this.#stamps.set(current.type, this.stamp(current.type) + 1);
     for (const [name, value] of Object.entries(current.payload.fields)) {
       const old = entity.fields.get(name);
       if (!old || event.clock > old.clock || (event.clock === old.clock && event.id > old.eventId)) {
@@ -48,6 +50,9 @@ export class LogState {
     for (const e of events) if (this.apply(e)) added++;
     return added;
   }
+
+  /** Goes up each time something of this kind changes: what was computed from it before is old. */
+  stamp(kind: string): number { return this.#stamps.get(kind) ?? 0; }
 
   get(kind: string, key: string): Entity | undefined {
     const entity = this.#kinds.get(kind)?.get(key);

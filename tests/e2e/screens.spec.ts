@@ -16,7 +16,7 @@ const button = (from: Page | Locator, name: string | RegExp) => from.getByRole('
 test.describe('home', () => {
   test('in one second: the grade, the next action, what is new', async ({ page }, info) => {
     if (info.project.name === 'iphone') await page.setViewportSize({ width: 393, height: 852 }); await open(page, 'student', '16:40');
-    await inSight(page, page.locator('.zg .g')); await expect(page.locator('.zg .g')).toContainText(/^\d+(\.\d)?yesterday$/); await inSight(page, page.locator('.next')); await expect(page.locator('.next .when')).not.toBeEmpty(); await inSight(page, page.locator('.word').first()); await expect(page.getByRole('link', { name: /^Inbox/ }).locator('.red')).toBeVisible();
+    await inSight(page, page.locator('.zg .g')); await expect(page.locator('.zg .g')).toContainText(/^\d+(\.\d)? yesterday$/); await inSight(page, page.locator('.next')); await expect(page.locator('.next .when')).not.toBeEmpty(); await inSight(page, page.locator('.word').first()); await expect(page.getByRole('link', { name: /^Inbox/ }).locator('.red')).toBeVisible();
     for (const who of ['Money', 'Job', 'Hercules', 'Life']) await inSight(page, page.locator('.hero').getByRole('link', { name: who }));
   });
   test('one tap finishes a quest, and one tap takes it back', async ({ page }) => {

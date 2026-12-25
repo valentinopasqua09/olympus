@@ -95,12 +95,18 @@ export function studyOf(world: World): Study {
     const until = (exam: Exam, pace: number): Many => {
       const list = v.program(exam), when = v.time(exam), days = at(exam.day) - today, n = pace > 0 ? Math.min(8, Math.ceil(days / 2)) : 0, extra = unseen(exam), out = many(), mine = many(), weights = many().fill(extra);
       const each = (pace * days) / Math.max(1, n);
+      // The sessions fall on the same days for every version of me: which concepts are open then is found once.
+      const sessions = Array.from({ length: n }, (_, i) => { const day = today + NOW + Math.floor((i * days) / n); return { day, open: list.filter((t) => t.since <= day) }; });
       for (const t of list) for (let k = 0; k < N; k++) weights[k]! += t.weight[k]!;
       for (let k = 0; k < N; k++) {
         const saved = list.map((t) => [t.known[k]!, t.strength[k]!, t.last[k]!] as const);
         for (const t of list) if (t.since > today && t.since < at(exam.day)) { t.known[k] = Math.max(t.known[k]!, MEMORY.heard); t.strength[k] = MEMORY.class; t.last[k] = t.since + NOW; }
         // A session every few days, on the two concepts where it helps most.
-        for (let i = 0; i < n; i++) { const day = today + NOW + Math.floor((i * days) / n), open = list.filter((t) => t.since <= day).map((t) => ({ t, x: t.weight[k]! * (1 - t.known[k]! * v.recall(t, k, when)) })).sort((a, b) => b.x - a.x).slice(0, 2); for (const { t } of open) v.work(t, k, each / open.length, day); }
+        for (const { day, open } of sessions) {
+          let one: Topic | null = null, two: Topic | null = null, x1 = -Infinity, x2 = -Infinity;
+          for (const t of open) { const x = t.weight[k]! * (1 - t.known[k]! * v.recall(t, k, when)); if (x > x1) { two = one; x2 = x1; one = t; x1 = x; } else if (x > x2) { two = t; x2 = x; } }
+          if (one) v.work(one, k, two ? each / 2 : each, day); if (two) v.work(two, k, each / 2, day);
+        }
         for (const t of list) mine[k]! += t.weight[k]! * t.known[k]! * v.recall(t, k, when);
         out[k] = toGrade(weights[k] ? mine[k]! / weights[k]! : 0);
         list.forEach((t, i) => { t.known[k] = saved[i]![0]; t.strength[k] = saved[i]![1]; t.last[k] = saved[i]![2]; });

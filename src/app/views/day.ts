@@ -1,4 +1,5 @@
 // One day on the screen: what was planned, what I really did, what Zeus understood, the grade and where each point went.
+import { SPORTS } from '../../agents/hercules/sports.ts';
 import { sayLifts } from '../../core/model/lifts.ts';
 import { minutesOf, type Block, type Plan, type World } from '../../agents/world.ts';
 import { gradeDay, gradeWith, progressOf, together, type Step } from '../../agents/zeus/grade.ts';
@@ -64,9 +65,10 @@ export function dayView(app: Olympus, at: At, args: { day?: Day } = {}): DayView
   if (u) {
     if (d?.wake != null) chips.push(`Up at ${clock(d.wake)}`); if (d?.bed != null) chips.push(`Bed at ${clock(d.bed)}`);
     for (const g of u.grades) chips.push(`${SUBJECT_NAME[g.subject]}: ${g.value}/20`); for (const m of u.money) chips.push(`${euros(m.cents)} ${m.type}`);
-    if (u.weightKg !== null) chips.push(`${u.weightKg} kg`); for (const p of new Set(u.pains)) chips.push(`Pain: ${p}`); for (const p of u.healed) chips.push(`Healed: ${p}`); if (d?.sick) chips.push('Ill');
+    if (u.weightKg !== null) chips.push(`${u.weightKg} kg`); for (const p of new Set(u.pains)) chips.push(`Pain: ${p}`); for (const p of u.healed) chips.push(p === 'sport' ? 'Sport again' : p === 'well' ? 'Better now' : `Healed: ${p}`); if (d?.sick) chips.push('Ill');
     for (const w of u.tomorrow) chips.push(`${w.later ? 'Later' : 'Tomorrow'}: ${wishName(w)}`); for (const n of u.notDone) if (n.why !== 'denied') chips.push(`Not done: ${wishName(n)}`);
     for (const s of rows(app.state, 'planStep')) if (s.done && s.doneOn === day) chips.push(`Step done: ${s.title}`); for (const x of rows(app.state, 'dream')) for (const s of x.did) if (s.day === day) chips.push(`Step done: ${s.step}`);
+    const halt = row(app.state, 'period', `${day}/nosport`); if (halt) chips.push(`No ${SPORTS[halt.title]?.name.toLowerCase() ?? 'sport'} until ${sayDay(halt.until, now.today)}`);
     const off = row(app.state, 'period', `${day}/away`); if (off) chips.push(`${off.type === 'trip' ? 'Away' : 'Holidays'} until ${sayDay(off.until, now.today)}`);
   }
   return {

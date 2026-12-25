@@ -4,7 +4,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-export const LIVES = '.cache/e2e', WHO = { student: ['athlete', '60'], founder: ['founder', '120'], /** Three years, for the speed test. Slow to write, so only when asked: OLYMPUS_LONG=1. */ long: ['founder', '1095'] } as const;
+export const LIVES = '.cache/e2e', WHO = { student: ['athlete', '60'], founder: ['founder', '120'], /** The second week with the app: little to draw. */ newcomer: ['founder', '9'], /** Three years, for the speed test. Slow to write, so only when asked: OLYMPUS_LONG=1. */ long: ['founder', '1095'] } as const;
 export const file = (life: keyof typeof WHO): string => join(LIVES, `${life}.json`);
 const newest = (dir: string): number => Math.max(0, ...readdirSync(dir, { withFileTypes: true }).map((f) => (f.isDirectory() ? newest(join(dir, f.name)) : statSync(join(dir, f.name)).mtimeMs)));
 export default async function make(): Promise<void> {

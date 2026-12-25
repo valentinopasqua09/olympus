@@ -6,6 +6,7 @@ import type { World } from '../world.ts';
 import type { Condition, ConditionKind, Data } from '../types.ts';
 import { dayName, duration, plural, SUBJECT_NAME } from '../words.ts';
 import { bodyOf } from '../hercules/body.ts';
+import { SPORTS } from '../hercules/sports.ts';
 import { painful, soreOf } from '../hercules/hercules.ts';
 import { fun, mood } from '../life/life.ts';
 import { stopSignal } from '../money/money.ts';
@@ -13,8 +14,8 @@ import { minutesOf } from '../world.ts';
 import { easing, lastNight, shortNights } from './habits.ts';
 
 const make = (agent: Agent, kind: ConditionKind, params: Condition['params'], from: Day, until: Day, rank: Condition['rank'], code: string, data: Data, why: string): Condition => ({ agent, kind, params, from, until, rank, code, data, why });
-/** Yesterday I was ill or in distress, or I said I am ill: a light day. */
-export const lightDay = (world: World, day: Day): 'sick' | 'distress' | null => { const before = world.day(addDays(day, -1)), now = world.day(day); return now?.distress || before?.distress ? 'distress' : now?.sick || before?.sick || world.period(day, 'sick') ? 'sick' : null; };
+/** Yesterday I was ill or in distress, or I said I am ill: a light day. "Better now": the gentle restart begins. */
+export const lightDay = (world: World, day: Day): 'sick' | 'distress' | null => { const before = world.day(addDays(day, -1)), now = world.day(day); return now?.distress || before?.distress ? 'distress' : now?.sick || (before?.sick && !before.healed.includes('well') && !now?.healed.includes('well')) || world.period(day, 'sick') ? 'sick' : null; };
 
 export function conditionsFor(world: World, day: Day = world.today): Condition[] {
   const out: Condition[] = [], light = lightDay(world, day), body = bodyOf(world);
@@ -27,6 +28,10 @@ export function conditionsFor(world: World, day: Day = world.today): Condition[]
   }
   const ease = light ? null : easing(world, day);
   if (ease) out.push(make('hercules', 'maxMinutes', { minutes: 30 }, day, day, 1, 'sick/easy', { days: ease.since }, ease.heard ? 'You were ill. Start again gently: a short day, 30 min of easy sport at most.' : 'Ill, and no news since. A short day, 30 min of easy sport at most.'));
+  for (const p of world.stops(day)) {
+    const until = daysBetween(day, p.until) > 6 ? p.until.split('-').reverse().slice(0, 2).join('/') : dayName(p.until), sport = SPORTS[p.title]?.name;
+    out.push(sport ? make('hercules', 'forbidTag', { tag: `sport:${p.title}` }, day, p.until, 1, 'doctor/sport', { sport, until }, `Your doctor said no ${sport.toLowerCase()} until ${until}.`) : make('hercules', 'requireRest', {}, day, p.until, 1, 'doctor', { until }, `Your doctor said no sport until ${until}.`));
+  }
   const pain = painful(world);
   if (pain.words.length) {
     const last = world.days.filter((d) => soreOf(world, d).length && d.day <= day).at(-1)!.day, until = addDays(last, 7), first = world.days.find((d) => d.day >= addDays(last, -6) && soreOf(world, d).length)!.day;

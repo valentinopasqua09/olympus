@@ -45,7 +45,7 @@ export const KINDS = {
   },
   classBlock: { weekday: integer(1, 7), start: clockMinutes(), end: clockMinutes(), title: text(300, 'Class'), subject: maybe(subject), from: maybe(day()), until: maybe(day()) },
   /** Period without classes: holidays, trip, sick days. */
-  period: { type: oneOf(['holiday', 'trip', 'sick']), from: day(), until: day(), title: text(300, '') },
+  period: { type: oneOf(['holiday', 'trip', 'sick', 'nosport']), from: day(), until: day(), title: text(300, '') },
   fixedEvent: { day: day(), start: clockMinutes(), end: clockMinutes(), title },
   // --- job ---
   subject: { subject, target: number(0, 20, 14), coefficient: number(0, 100, 1) },

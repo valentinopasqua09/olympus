@@ -4,6 +4,7 @@ import type { Lift } from '../core/model/lifts.ts';
 import { DICTIONARY, DICTIONARY_WORDS, ORDINARY_WORDS, RISKY_WORDS, HEAVY, SERIOUS_EXCEPT, SERIOUS_PHRASES, WEARY, addTo, languageAt, match, type Entry, type Index, type Sense, type Tag } from './lexicon.ts';
 import { darkness } from './distress.ts';
 import { tokenize, Vocabulary, type Token } from './text.ts';
+import { sentences } from './list.ts';
 import { bareAt, findTimes, number, NUMBER_WORDS, UNIT_WORDS, type Time } from './times.ts';
 import type { ReadingContext } from './types.ts';
 
@@ -109,10 +110,12 @@ function findFacts(t: Token[], taken: boolean[], atoms: Atom[]): void {
     // "Payé 12,50 de resto et 30 de courses": euros, even without the sign. Never a length ("spent 30 on maths") nor an hour.
     const buys = Array.from({ length: 3 }, (_, x) => match(DICTIONARY, t.map((y) => y.w), j + 1 + x)?.sense).find((x) => x && x.k !== 'tag'), pays = (/^(paye|paid|depense|payer|claque)$/.test(w(i - 1)) || (/^(spent)$/.test(w(i - 1)) && buys?.k === 'act')) && /^(de|d|pour|en|on|for|au|a|at)$/.test(w(j)), more = /^(et|and|,|plus)$/.test(w(i - 1)) && /^(de|d|on|for|pour)$/.test(w(j)) && atoms.some((x) => x.fact?.f === 'money' && i - x.j <= 6);
     if ((pays || more) && !(buys?.k === 'subject' || buys?.k === 'concept' || buys?.k === 'exercise' || (buys?.k === 'act' && !['meal', 'social', 'chores', 'transport', 'hobby'].includes(buys.a)))) { put(i, i + 1, { f: 'money', cents: Math.round(n * 100) }); continue; }
+    // "Paid my rent 450€ and groceries 38,20": cents make it money, after money.
+    if (/^\d{1,4}[.,]\d\d$/.test(w(i)) && (j >= t.length || /^([.,;!?]|and|et)$/.test(w(j))) && t[i - 1]?.kind === 'word' && atoms.some((x) => x.fact?.f === 'money' && i - x.j <= 5) && t.slice(Math.max(0, i - 4), i).some((x) => /^(and|et|,|plus)$/.test(x.w))) { put(i, i + 1, { f: 'money', cents: Math.round(n * 100) }); continue; }
     // "Maths grade: 13.5", "note de maths: 12", "DS de chimie rendu : 12,5".
     if (n <= 20 && w(i - 1) === ':' && !/^([:h%€$/]|sur|x|min|am|pm|heures?|hours?)$/.test(w(j))) {
       const clause = t.slice(0, i - 1).map((x) => x.w).slice(Math.max(0, i - 9)), cut = Math.max(-1, ...clause.map((x, k) => (/^[.;!?]$/.test(x) ? k : -1))), here = clause.slice(cut + 1);
-      if (here.some((x) => /^(grades?|notes?|marks?|results?|resultats?|rendue?|corrigee?|back)$/.test(x)) && here.some((_, k) => match(DICTIONARY, here, k)?.sense.k === 'subject')) { put(i, i + 1, { f: 'grade', value: n }); continue; }
+      if (here.some((x) => /^(grades?|notes?|marks?|results?|resultats?|rendue?|corrigee?|back|colles?|kholl?es?|ds|dst|controle|interro|partiel|examen|exam|test|quiz|midterm)$/.test(x)) && here.some((_, k) => match(DICTIONARY, here, k)?.sense.k === 'subject')) { put(i, i + 1, { f: 'grade', value: n }); continue; }
     }
     // "He gave me back my maths paper, 16".
     if (n <= 20 && /^[,:]$/.test(w(i - 1)) && (j >= t.length || /^[.!;,]$/.test(w(j))) && match(DICTIONARY, t.map((x) => x.w), i - 2)?.sense.k === 'subject' && / (copie|copies|rendu|rendue|paper|back) /.test(` ${t.slice(Math.max(0, i - 10), i).map((x) => x.w).join(' ')} `)) { put(i, i + 1, { f: 'grade', value: n }); continue; }
@@ -200,7 +203,7 @@ const flat = (lexicon: Lexicon, all: string[], accents: boolean[], e: Entry, i: 
 const feels = (between: readonly string[]): boolean => between.length <= 4 && between.every((x) => /^(is|are|was|were|s|still|really|so|very|too|bit|a|est|sont|etait|encore|tres|trop|super|un|peu|toujours|feels)$/.test(x));
 /** `late` = written the next morning. */
 export function read(text: string, context: ReadingContext, late = false): Reading {
-  const lexicon = lexiconFor(context), t = tokenize(text);
+  const lexicon = lexiconFor(context), t = sentences(tokenize(text));
   for (const token of t) if (token.kind === 'word') { const good = lexicon.vocabulary.repair(token.w); if (good) { token.w = good; token.fixed = true; } }
   const accents = t.map((x) => x.accent === true);
   const w = t.map((x) => x.w), taken = t.map(() => false), atoms: Atom[] = [];
@@ -213,12 +216,16 @@ export function read(text: string, context: ReadingContext, late = false): Readi
   // "we had 2h free", "30 min late": not an activity.
   for (let k = times.length - 1; k >= 0; k--) { const x = times[k]!, j = /^(de|d|of)$/.test(w[x.j] ?? '') ? x.j + 1 : x.j; if (x.minutes !== undefined && /^(libre|libres|free|spare|break|pause|retard|late|ago)$/.test(w[j] ?? '')) { for (let m = x.i; m < x.j; m++) taken[m] = true; times.splice(k, 1); } }
   // "Chem 1h, break, chem 30": minutes, as I just said lengths.
-  if (times.some((x) => x.minutes !== undefined && !x.from)) for (let k = 1; k < t.length; k++) { const n = Number(w[k]); if (t[k]!.kind === 'number' && !taken[k] && n >= 25 && n <= 90 && n % 5 === 0 && (t[k + 1] === undefined || /^[.,;!?]$/.test(w[k + 1]!)) && !times.some((x) => x.i <= k && x.j > k) && match(DICTIONARY, w, k - 1)?.sense.k === 'subject') times.push({ i: k, j: k + 1, minutes: n, vague: true }); }
+  // "Chem 45 + maths 45": two of them say the same.
+  const pairs = t.filter((x, k) => k > 0 && x.kind === 'number' && Number(x.w) >= 25 && Number(x.w) <= 90 && Number(x.w) % 5 === 0 && (t[k + 1] === undefined || /^[.,;!?+]$/.test(w[k + 1]!)) && match(DICTIONARY, w, k - 1)?.sense.k === 'subject').length > 1 && !w.some((x) => /^(got|scored|grades?|marks?|scores?|notes?|percent|%|eu)$/.test(x));
+  if (pairs || times.some((x) => x.minutes !== undefined && !x.from)) for (let k = 1; k < t.length; k++) { const n = Number(w[k]); if (t[k]!.kind === 'number' && !taken[k] && n >= 25 && n <= 90 && n % 5 === 0 && (t[k + 1] === undefined || /^[.,;!?+]$/.test(w[k + 1]!)) && !times.some((x) => x.i <= k && x.j > k) && match(DICTIONARY, w, k - 1)?.sense.k === 'subject') times.push({ i: k, j: k + 1, minutes: n, vague: true }); }
   for (const x of times) {
     // "stayed up until 2": at night. "since 3 and it's 6 now": until 6.
     if (x.to && !x.from && /^(up|late|awake|debout|tard)$/.test(w[x.i - 1] ?? '')) x.to = x.to.map(([m, c]) => [m, m < 1200 ? c + 3 : c] as const);
     if (x.from && !x.to && /^(s|est)$/.test(w[x.i - 1] ?? '') && /^(it|il)$/.test(w[x.i - 2] ?? '') && /^(now|maintenant|la)$/.test(w[x.j] ?? '')) { x.to = x.from; delete x.from; }
   }
+  // "Maths 2h this morning, nothing this afternoon": the afternoon belongs to the nothing.
+  for (let k = times.length - 1; k >= 0; k--) { const x = times[k]!, empty = /^(nothing|rien|rest|free|libre)$/; if (times.length > 1 && x.part && !x.from && !x.to && x.minutes === undefined && ((empty.test(w[x.j] ?? '') && (t[x.j + 1] === undefined || t[x.j + 1]!.kind === 'sign')) || (empty.test(w[x.i - 1] ?? '') && (x.i < 2 || t[x.i - 2]!.kind === 'sign' || /^(and|et|but|mais|then|puis)$/.test(w[x.i - 2]!))))) { for (let m = x.i; m < x.j; m++) taken[m] = true; times.splice(k, 1); } }
   const inTime = t.map(() => false);
   for (const time of times) { for (let k = time.i; k < time.j; k++) { taken[k] = true; inTime[k] = true; } atoms.push({ i: time.i, j: time.j, sense: null, time, words: '', repaired: false }); }
   for (let i = 0; i < t.length; i++) {
@@ -236,7 +243,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
       if (him || ((name || lui) && /^(for|pour)$/.test(w[about] ?? '') && /^(a|an|un|une|lunch|dinner|coffee|drinks|breakfast|some|manger|boire|le|la)$/.test(w[about + 1] ?? ''))) { add(i, { words: lui ? [w[i]!] : [w[i]!, w[i + 1]!], sense: { k: 'act', a: 'social', id: 'social:friends', title: 'friends' } }); continue; }
     }
     // "Salle à 18h" is the gym. "Cours en salle 204" and "salle de bain" are rooms.
-    if (w[i] === 'salle' && !match(lexicon.index, w, i) && /^([.,;!?]|et|and|puis|then|apres|hier|ensuite|soir|matin|aprem|midi|coup|donc|direction)?$/.test(w[i - 1] ?? '') && (inTime[i + 1] || /^([.,;!?]|et|puis|avec)?$/.test(w[i + 1] ?? ''))) { const gym = match(lexicon.index, ['gym'], 0); if (gym) { add(i, { words: ['salle'], sense: gym.sense }); continue; } }
+    if (w[i] === 'salle' && !match(lexicon.index, w, i) && /^([.,;!?]|et|and|puis|then|apres|hier|ensuite|soir|matin|aprem|midi|coup|donc|direction)?$/.test(w[i - 1] ?? '') && (inTime[i + 1] || /^([.,;!?]|et|puis|avec)?$/.test(w[i + 1] ?? '')) || (w[i] === 'salle' && inTime[i - 1] && /^[.,;!?]?$/.test(w[i + 1] ?? ''))) { const gym = match(lexicon.index, ['gym'], 0); if (gym) { add(i, { words: ['salle'], sense: gym.sense }); continue; } }
     // "Then my phone for an hour", "maths puis mon tel 1h": a length and no verb. Zeus asks.
     if (/^(tel|telephone|phone)$/.test(w[i]!) && !times.some((x) => x.i === i + 1 && /^(with|avec|to|a|call|calls)$/.test(w[x.j] ?? '')) && /^[.,;]?$/.test(w[i - 1] ?? '') && inTime[i + 1] && times.some((x) => x.i === i + 1 && x.minutes !== undefined)) { add(i, { words: [w[i]!], sense: { k: 'act', a: 'scrolling', id: 'scrolling:scrolling', title: 'scrolling', doubt: true } as Sense }); continue; }
     if (/^(my|mon)$/.test(w[i]!) && /^(phone|tel|telephone|portable)$/.test(w[i + 1] ?? '') && /^([.,;]|then|and|puis|et|ensuite|after)?$/.test(w[i - 1] ?? '') && times.some((x) => x.i >= i + 2 && x.i <= i + 3 && x.minutes !== undefined) && (i + 2 >= w.length || inTime[i + 2])) { add(i, { words: [w[i]!, w[i + 1]!], sense: { k: 'act', a: 'scrolling', id: 'scrolling:scrolling', title: 'scrolling', doubt: true } as Sense }); continue; }
@@ -316,7 +323,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     if (s.k === 'act' && s.a === 'meal' && f.act?.id === 'social:friends' && /^(for|pour)$/.test(prep)) return !timeBetween && far <= 4;
     if ((s.k === 'exercise' || s.k === 'muscle') && gym) return !['stop', 'then', 'me'].includes(l) || (s.k === 'exercise' && (l === 'stop' || l === 'then') && !timeBetween);
     if (isTag(s, 'company') || (s.k === 'act' && s.a === 'family' && /^(with|avec) /.test(a.words))) return (l === 'none' || l === 'and' || l === 'verb') && !f.has('wake', 'bed') && !g.facts.some((x) => x.f === 'grade' || x.f === 'money');
-    if (isTag(s, 'hurt') && g.senses.length > 0 && g.senses.every((x) => x.k === 'body')) return far <= 1 || feels(w.slice(g.j, a.i));
+    if (isTag(s, 'hurt') && g.senses.length > 0 && g.senses.every((x) => x.k === 'body' || (x.k === 'muscle' && !g.times.length && /^(my|mon|ma|mes|the|le|la|les)$/.test(w[g.i - 1] ?? '')))) return far <= 1 || feels(w.slice(g.j, a.i)); // "mon dos me tue"
     if (s.k === 'act' && s.a === 'business' && f.subject && linking && l === 'none') return true;
     if (g.facts.some((x) => x.f === 'grade')) return (s.k === 'subject' ? !f.subject : isTag(s, 'exam', 'got')) && ['none', 'verb'].includes(l) && far <= 4;
     if (g.facts.some((x) => x.f === 'money')) return (s.k === 'business' || s.k === 'part') && ['none', 'verb'].includes(l) && far <= 5 && !g.senses.some((x) => x.k === s.k);
@@ -441,7 +448,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
         case 'neg': {
           if (/^(couldn|didn|pas|n)$/.test(word) && isTag(next?.sense, 'resist') && next!.i <= a.j + 1) { atoms.splice(n + 1, 1); break; }
           // "Gym no, too tired", "maths yes, gym no".
-          if (/^(no|nope|nah|non)$/.test(a.words) && last && last.j >= a.i - 1 && !last.times.length && /^[:?]$|^$/.test(last.j === a.i ? '' : w[last.j]!) && last.senses.some((x) => x.k === 'act' || x.k === 'subject' || x.k === 'muscle') && (t[a.j] === undefined || t[a.j]!.kind === 'sign' || /^(too|trop|because|cause|car|parce|but|mais|and|et|then|sorry|lol|today|auj)$/.test(nextWord))) { last.neg = true; last.closed = true; break; }
+          if (/^(no|nope|nah|non)$/.test(a.words) && last && last.j >= a.i - 1 && !last.times.length && /^[:?]$|^$/.test(last.j === a.i ? '' : w[last.j]!) && (last.tags.has('alcohol') || last.tags.has('cards') || last.senses.some((x) => x.k === 'act' || x.k === 'subject' || x.k === 'muscle')) && (t[a.j] === undefined || t[a.j]!.kind === 'sign' || /^(too|trop|because|cause|car|parce|but|mais|and|et|then|sorry|lol|today|auj)$/.test(nextWord))) { last.neg = true; last.closed = true; break; }
           const small = w.slice(a.j, a.j + 3).findIndex((x) => /^(much|enough|beaucoup|assez|long|longtemps|lots)$/.test(x));
           if (small >= 0 && !isAct(next && next.i < a.j + small ? next : undefined)) break;
           if (isTag(next?.sense, 'skip') && next!.i <= a.j + 1) { atoms.splice(n + 1, 1); break; }
@@ -472,6 +479,12 @@ export function read(text: string, context: ReadingContext, late = false): Readi
           // The next morning, "yesterday" is the day I tell, and "today" the one after.
           // "Bag ready for tomorrow. In bed at 10": what I prepared tonight, not a plan.
           if (s.t === 'tomorrow' && /^(for|pour)$/.test(w[a.i - 1] ?? '') && w.slice(Math.max(0, a.i - 6), a.i - 1).some((x) => /^(ready|packed|prepared|prepped|pret|prete|prets|pretes|prepare|preparee|prepares)$/.test(x))) break;
+          // "J'ai révisé pour l'exam de demain, 3h", "revised for the test tomorrow": the exam is tomorrow, the work is done.
+          if (s.t === 'tomorrow') {
+            let from = a.i; while (from > 0 && !/^[.,;:!?]$|^(and|et|but|mais|then|puis)$/.test(w[from - 1]!)) from--;
+            const clause = w.slice(from, a.i), did = clause.findIndex((x, k) => /^(revised?|studied|worked|prepared|prepped|practi[cs]ed|finished|reviewed|revisee?|bosse|travaille|prepare|avance|fini|termine|relu|fait|did|done)$/.test(x) && (tellsPast(from + k) || /^(ai|a|have|ve)$/.test(clause[k - 1] ?? '')));
+            if (did >= 0 && !clause.some((x) => /^(vais|will|ll|going|gonna|dois|faut|must|need|should|devrais|plan|want|veux)$/.test(x)) && (/^(for|pour|de|d|du|my|the|mon|ma)$/.test(clause.at(-1) ?? '') || clause.slice(did).some((_, k) => isTag(match(lexicon.index, w, from + did + k)?.sense, 'exam')))) break;
+          }
           const near = late && /^(yesterday|hier|hier soir|last night)$/.test(a.words) && !against(a.i), when = near ? 'today' : late && s.t === 'today' && saidYesterday ? 'tomorrow' : s.t; if (near) saidYesterday = true;
           if (last && last.day !== when && (when !== 'today' || last.day !== 'today')) { if (when === 'today') { link = 'then'; clear(); } }
           const leads = isAct(next) && next!.i <= a.j + 1 && t[a.j]?.kind !== 'sign' || isTag(next?.sense, 'me', 'future', 'neg', 'verb', 'drank', 'work', 'person') && next!.i <= a.j;
@@ -674,6 +687,21 @@ export function read(text: string, context: ReadingContext, late = false): Readi
   for (const [k, x] of times.entries()) if (x.from && !x.to && x.minutes === undefined && / (back from|home from|rentre du|rentree du|rentre de|rentree de|sorti de|sorti du|sortie de|sortie du) (the |my |la |l |mon |ma )?\S+( \S+)?$/.test(` ${w.slice(Math.max(0, x.i - 6), x.i).join(' ')}`)) { const { from, ...rest } = x; times[k] = { ...rest, to: from }; }
   // "Grandma's for lunch, back at 4": the hour I came home, not the hour of the lunch.
   for (let k = times.length - 1; k >= 0; k--) { const x = times[k]!; if (x.from && !x.to && x.minutes === undefined && /^(back|retour)$/.test(w[x.i - 1] ?? '') && /^([.,;]|and|et|then|puis)?$/.test(w[x.i - 2] ?? '') && !atoms.some((a) => a.i <= x.i - 1 && a.j > x.i - 1 && a.sense?.k !== 'muscle' && a.sense?.k !== 'body')) times.splice(k, 1); }
+  // "Watched a lecture on derivatives on youtube", "regardé une vidéo sur le redox": a lesson, wherever it was.
+  groups.forEach((g, k) => {
+    if (!g.tags.has('watch') || g.neg || g.skip || g.other || g.dropped) return;
+    const end = w.findIndex((x, m) => m >= g.j && /^[.;!?,]$/.test(x)), stop = end < 0 ? w.length : end, near = groups.slice(k + 1, k + 4).filter((x) => x.i < stop && x.i - g.j <= 9), topic = near.find((x) => x.senses.length > 0 && x.senses.every((s) => s.k === 'subject' || (s.k === 'concept' && s.s !== null)) && /(^| )(on|about|of|sur|de|du|d) ?(the |my |les? |la |l )?$/.test(w.slice(Math.max(g.j, x.i - 3), x.i).join(' ') + ' '));
+    if (!topic || !w.slice(g.i, topic.i).some((x) => /^(video|videos|lecture|lectures|lesson|lessons|course|cours|tutorial|tuto|tutos|explanation|playlist)$/.test(x))) return;
+    g.tags.delete('watch'); g.tags.add('work'); g.senses = [...topic.senses]; g.key = topic.key; for (const x of near) if (x === topic || x.tags.has('class') || /(^| )youtube$/.test(x.words.join(' '))) x.dropped = true;
+  });
+  // "Didn't understand anything about induction": about the hour already told, not another study.
+  for (const g of groups) if (!g.times.length && g.senses.length > 0 && g.senses.every((s) => s.k === 'concept' || s.k === 'subject') && /(^| )(understand|get|understood|compris) (anything |a thing |much |nothing |rien )?(about|of|in|a|au|aux|sur|en) (the |la |le |les |l )?$/.test(`${w.slice(Math.max(0, g.i - 6), g.i).join(' ')} `) && groups.some((x) => x !== g && !x.dropped && x.i < g.i && x.senses.some((s) => s.k === 'subject'))) g.dropped = true;
+  // "Commencé un DM, reste 2 exos", "2 exercises left": to do, not done.
+  for (const g of groups) if (g.tags.has('homework') && !g.times.length && (/(^| )(reste|restent|still|remains?|remaining|manque)( \d+| encore| deux| trois| un| une| two| three| a| one| des| les| to do| a faire| a finir)*$/.test(w.slice(Math.max(0, g.i - 4), g.i + 1).join(' ').replace(/ \S*$/, '')) || /^(left|remaining|restants?|restantes?)( |$)|^to (go|do|finish)( |$)|^a (faire|finir)( |$)/.test(w.slice(g.j, g.j + 3).join(' ')))) g.dropped = true;
+  // "Préparé la colle de demain 2h", "prepared the oral": work, not the exam itself.
+  for (const g of groups) if (g.tags.has('exam') && !g.neg && w.slice(Math.max(0, g.i - 4), g.i).some((x, k, l) => /^(prepared?|prepped|preparee)$/.test(x) && !l.slice(k).some((y) => /^[.,;!?]$|^(and|et|then|puis)$/.test(y)))) { g.tags.delete('exam'); g.tags.add('work'); }
+  // "Revised 3h the chemistry exam": what I studied, not an exam I had.
+  groups.forEach((g, k) => { const b = groups[k - 1]; if (b && !b.dropped && g.tags.has('exam') && !g.neg && !g.times.length && !g.facts.length && b.tags.has('work') && !b.neg && !b.skip && !b.intent && times.some((x) => x.minutes !== undefined && x.i >= b.j && x.j <= g.i) && w.slice(b.j, g.i).every((x) => /^(\d+|h|min|mins|minutes?|hours?|heures?|for|the|my|pour|le|la|l|les|mon|ma|de|du|d|a|an|un|une)$/.test(x))) { b.senses.push(...g.senses); if (!b.key || b.words.join(' ').length) b.key = g.key; g.dropped = true; } });
   // "Interro de chimie vendredi", "maths test on monday": an exam with the name of a day and no past word is still to come.
   for (const g of groups) if (g.tags.has('exam') && !g.neg && !g.skip && g.day === 'today' && !g.facts.length) {
     const next = w.slice(g.j, g.j + 6).join(' '), said = /^(is |est |c est |it s |will be )?(on |le |this |ce |pour |for )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)( (?!dernier|passe)|$)/.test(next), before = /(^| )(monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)( i have| j ai| on a| we have)?( a| an| un| une| my| mon| ma)?$/.test(w.slice(Math.max(0, g.i - 5), g.i).join(' '));

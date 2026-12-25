@@ -6,6 +6,8 @@ const NO_MORE = /(?:^| )(?:no more pain|no pain|pain is gone|pain gone|pain went
 /** "Encore mal à la cuisse ça va": the pain is there, and "ça va" is about me. In doubt, it still hurts: a rest too many costs less than an injury. */
 const HURTS = /(?:^| )(?:mal|douleurs?|pain|sore|aching|painful|hurts?|hurting)(?: (?:in|at|on|a|au|aux|dans|de|du|my|the|mon|ma|mes|le|la|les|l))*$/;
 const STILL = /(?:^| )(?:encore|still|toujours)(?: [a-z]+){0,5}$/, NOW = /(?:^| )(?:now|maintenant|finally|enfin|anymore|any more|healed|recovered|guerie?s?|no longer|stopped|plus)(?= |$)/;
+/** "Better now", "je vais mieux", "not sick anymore": the illness is over. Not "better than yesterday", nor "hope I feel better". */
+export const wellAgain = (words: string): boolean => /(^| )(better now|gueri(e)?|(feel|feeling|felt) (much |a lot |way |so much )?better( now| today)?|(all|much|way) better( now| today)?|(fully |completely |all )?recovered|(not|no longer|isn t|pas) (ill|sick) (anymore|any more|now)|(fever|flu|cold|grippe|fievre|rhume)( is| s| est)? (gone|over|partie|parti|finie|fini|passee|passe)|(je )?vais (beaucoup |bien )?mieux|ca va (beaucoup |bien )?mieux|plus (malade|de fievre|de grippe)|remise? sur pied)(?= [.,;!?]| (and|et|but|mais|so|donc|i|j|je|now|today|auj)( |$)| *$)/.test(words) && !/(^| )(than|que|hope|hopefully|espere|if|si|when|quand|not (feeling|much|really)|don t feel|didn t feel|pas (encore|vraiment)|(knee|back|shoulder|ankle|wrist|genou|dos|epaule|cheville|poignet)) /.test(words);
 /** The names of what does not hurt any more. The words arrive without accents and apostrophes. */
 export function healedIn(words: readonly string[]): { name: string; at: number }[] {
   const out: { name: string; at: number }[] = [];

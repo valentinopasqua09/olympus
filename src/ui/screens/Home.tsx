@@ -21,7 +21,7 @@ export const gradeText = (v: number): string => (Math.round(v * 10) / 10).toFixe
 /** Zeus, alive, with my grade in his heart. */
 export function ZeusGrade({ value, label, state, size }: { value: number | null; label: string; state: HomeView['face']; size: number }) {
   const v = useClimb(value), said = value === null ? 'Zeus' : `Zeus. Grade ${label}: ${gradeText(value)} out of 20`;
-  return <div class={`zg ${state}`} style={{ width: `${size}px`, height: `${size}px` }}><Lightning state={state} size={size} /><Zeus state={state} size={size} alive heart={value !== null} label={said} />{v !== null && <div class="g num" style={{ fontSize: `${size * 0.185}px` }} aria-hidden="true"><b>{gradeText(v)}</b><small>{label}</small></div>}</div>;
+  return <div class={`zg ${state}`} style={{ width: `${size}px`, height: `${size}px` }}><Lightning state={state} size={size} /><Zeus state={state} size={size} alive heart={value !== null} label={said} />{v !== null && <div class="g num" style={{ fontSize: `${size * 0.185}px` }} aria-hidden="true"><b>{gradeText(v)}</b>{' '}<small>{label}</small></div>}</div>;
 }
 export function QuestSheet({ q, day, onClose }: { q: Quest | null; day: string; onClose: () => void }) {
   const mark = (share: number, said: string) => { if (!q) return; void act({ do: 'tick', day, index: q.index, share }, said); onClose(); };
@@ -71,7 +71,7 @@ export function HomeScreen() {
       <header class="top"><div><p class="small">{d.date}</p><h1>{d.hello}</h1></div>{d.streak.days > 0 && <span class="streak num only-phone" title={`Best: ${d.streak.best}`}><Icon name="flame" size={20} />{d.streak.days}<span class="hide"> {d.streak.days === 1 ? 'day' : 'days'} told in a row</span></span>}<span class="only-phone gear"><Round icon="gear" label="Settings" to="#/settings" />{trouble && <i class="red" role="status"><span class="hide">Something needs you</span></i>}</span></header>
       <section class="hero" aria-label="Zeus and the four agents"><Mountain />
         <svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{[[14, 15], [86, 15], [14, 66], [86, 66]].map(([x, y], i) => <line key={i} x1="50" y1="41" x2={x} y2={y} />)}</svg>
-        {d.grade ? <a class="zeus-at" href={d.grade.to} aria-label={`Grade ${d.grade.label}: ${gradeText(d.grade.value)} out of 20. Where the points went`}><ZeusGrade value={d.grade.value} label={d.grade.label} state={d.face} size={216} /></a> : <div class="zeus-at"><ZeusGrade value={null} label="" state={d.face} size={216} /></div>}
+        {d.grade ? <a class="zeus-at" href={d.grade.to} aria-label={`Grade: ${gradeText(d.grade.value)} ${d.grade.label}, out of 20. Where the points went`}><ZeusGrade value={d.grade.value} label={d.grade.label} state={d.face} size={216} /></a> : <div class="zeus-at"><ZeusGrade value={null} label="" state={d.face} size={216} /></div>}
         {d.agents.map((a, i) => <a key={a.agent} href={`#/${a.agent}`} class={`who-at at${i} t-${a.agent}`}><Medal who={a.agent} state={a.face} size={78} level={a.rank.level} progress={a.rank.progress} hour={d.minute / 60} /><b>{NAME[a.agent]}</b></a>)}
       </section>
       <div class="now stack rise"><Word d={d} />

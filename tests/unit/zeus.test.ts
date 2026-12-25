@@ -295,4 +295,8 @@ describe('questions', () => {
     const texts = ['slept badly', 'maths from 5 to 6', 'gym 6 to 7, maths 1h', 'did nothing', 'physics 2h, chilled'];
     for (const t of texts) for (const two of [true, false]) { const d = student(); if (two) d.put('exam', 'p', { subject: 'physics', title: 'Test', day: addDays(TODAY, 12), start: 600 }); d.save([change('plan', TODAY, planDay(d.world(), TODAY, 's').fields as never) as never]); expect(questionsFor(d.world(1400), TODAY, understand([{ text: t, writtenAt: 1380 }], EMPTY_CONTEXT)).length).toBeLessThanOrEqual(3); }
   });
+  it('a bad habit I said I did not have is not asked again', () => {
+    const d = student(); d.save([change('plan', TODAY, planDay(d.world(), TODAY, 's').fields as never) as never]); const asked = (text: string) => questionsFor(d.world(1400), TODAY, understand([{ text, writtenAt: 1380 }], EMPTY_CONTEXT)).flatMap((q) => (q.ask === 'habit' ? [q.habit] : []));
+    const before = asked('maths 1h'); expect(before.length).toBeGreaterThan(0); const words: Record<string, string> = { scrolling: 'tiktok: 0', 'video-games': 'video games: 0', alcohol: 'alcohol: 0' }; for (const h of before) if (words[h]) expect(asked(`maths 1h\n${words[h]}`)).not.toContain(h); expect(before.some((h) => words[h])).toBe(true);
+  });
 });

@@ -23,12 +23,21 @@ const GLUE_SPLIT: Record<string, string[]> = {
 export function tokenize(raw: string): Token[] {
   let clean = '';
   const place: number[] = [];
+  // "✅ maths ❌ gym" or "maths ✓ gym ✗": the first mark says on which side they stand.
+  const marksFirst = /^\s*[-*•]?\s*(\[[ xX]?\]|[✓✔✅☑✗✘❌✖])/u.test(raw), box = (i: number) => /^\[([ xX]?)\]/.exec(raw.slice(i, i + 3));
   for (let i = 0; i < raw.length; i++) {
-    const c = raw[i]!;
+    const c = raw[i]!, tick = box(i), no = /[✗✘❌✖]/u.test(c) || (tick !== null && tick[1]!.trim() === '');
+    if (no || tick || /[✓✔✅☑]/u.test(c)) { for (const x of !no ? ' . ' : marksFirst ? ' . no ' : ' no . ') { clean += x; place.push(i); } if (tick) i += tick[0].length - 1; continue; }
+    // "Maths (series) 50 min": a chapter, not television.
+    const chapter = c === '(' && /(maths?|analysis|analyse|calculus|algebra|algebre|algèbre)\s*$/i.test(raw.slice(Math.max(0, i - 12), i)) ? /^\(\s*(\w+ )?s[eé]ries?\s*\)/i.exec(raw.slice(i, i + 30)) : null; if (chapter) { clean += ' '; place.push(i); i += chapter[0].length - 1; continue; }
+    // ":(" and ";)" are a face, not a colon.
+    const face = /^[:;=]['-]?[()DP](?=[\s.,;!?]|$)/.exec(raw.slice(i, i + 5)); if (face && !/\d/.test(raw[i - 1] ?? '')) { clean += ' '; place.push(i); i += face[0].length - 1; continue; }
     // "piano 45', chimie 50'": minutes. "1h15'" is read already, "5'10" is a height.
     if (/['’′]/.test(c) && /(^|[^\d.,h])\d{1,3}$/i.test(raw.slice(Math.max(0, i - 4), i)) && !/^['’′]?[\p{L}\d]/u.test(raw.slice(i + 1)) && raw[i + 1] !== c) { for (const x of ' min ') { clean += x; place.push(i); } continue; }
     // "up at 7 // gym // maths 2-4", "7h // 8h", bullets: the end of a line. "12/20" and "12 / 20" are grades, "https://" is an address.
     if (/[|•·]/.test(c) || (c === '/' && raw[i + 1] === '/' && raw[i - 1] !== ':') || (c === '/' && raw[i - 1] === ' ' && raw[i + 1] === ' ' && !(/\d\s*$/.test(raw.slice(0, i)) && /^\s*\d/.test(raw.slice(i + 1))))) { for (const x of ' . ') { clean += x; place.push(i); } if (raw[i + 1] === '/') i++; continue; }
+    // "lunch w/ Sam"
+    if (c === '/' && /(^|[^\p{L}\d])w$/iu.test(raw.slice(Math.max(0, i - 2), i))) { clean += ' '; place.push(i); continue; }
     const n = /['’‘`´]/.test(c) ? "'" : /[–—→]/.test(c) ? '-' : c === 'œ' || c === 'Œ' ? 'oe' : c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     for (const x of n) { clean += x; place.push(i); }
   }

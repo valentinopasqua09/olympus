@@ -120,9 +120,11 @@ type Facts = { slips: Record<string, number>; wake: number | null; bed: number |
 /** The grade these facts would give against this plan. */
 export function gradeWith(world: World, plan: Plan, d: Facts): Grade {
   const slips = Object.fromEntries(Object.entries({ ...d.slips, ...lates(d, world.me) }).filter(([h]) => !world.habitOff(h)));
+  // What my doctor forbade is no longer asked, even if the plan was made that morning, before the visit.
+  const stops = world.stops(plan.day), allowed = (b: { activity: string; sport?: string | null }) => b.activity !== 'sport' || !stops.some((p) => !p.title || p.title === b.sport);
   return gradeOf({
-    lines: plan.blocks.map((b) => ({ agent: b.agent ?? 'life', title: b.title, activity: b.activity, subject: b.subject, sport: b.sport ?? null, minutes: b.end - b.start, weight: b.weight, rest: b.rest })),
-    advice: plan.advice.map((a) => ({ agent: a.agent, title: a.title, priority: a.priority, activity: a.activity, subject: a.subject, sport: a.sport ?? null, minutes: a.minutes })),
+    lines: plan.blocks.filter(allowed).map((b) => ({ agent: b.agent ?? 'life', title: b.title, activity: b.activity, subject: b.subject, sport: b.sport ?? null, minutes: b.end - b.start, weight: b.weight, rest: b.rest })),
+    advice: plan.advice.filter(allowed).map((a) => ({ agent: a.agent, title: a.title, priority: a.priority, activity: a.activity, subject: a.subject, sport: a.sport ?? null, minutes: a.minutes })),
     done: doneOf(d.blocks), slips, severities: world.severities, weights: world.weights,
   });
 }

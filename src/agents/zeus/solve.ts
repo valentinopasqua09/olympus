@@ -67,7 +67,9 @@ function sweep(p: Problem, width: number): Day {
   const next = (i: number) => i < n - 1 && slots[i + 1]! - slots[i]! === step;
   // Two days with the same tasks for the same time: only the better one is worth keeping.
   const mark = tasks.map((_, k) => (Math.imul(k + 1, 2654435761) >>> 0) + 0.5 * k), name = (key: number, run: number) => (run > 45 ? -key - 1 : key);
-  const part = (k: number, m: number, fit: number) => { const t = tasks[k]!, care = RULES[t.energy]; return m ? valueOf(t.value, m) * (1 - care + care * (fit / (m / step))) : 0; };
+  // The value of each task for each number of steps, worked out once.
+  const tables = tasks.map((t) => Float64Array.from({ length: n + 1 }, (_, i) => (i ? valueOf(t.value, i * step) : 0))), cares = tasks.map((t) => RULES[t.energy]);
+  const part = (k: number, m: number, fit: number) => { const care = cares[k]!, i = m / step; return m ? tables[k]![i]! * (1 - care + care * (fit / i)) : 0; };
   layers[0]!.set(0, { score: 0, minutes: tasks.map(() => 0), fit: tasks.map(() => 0), group: 0, run: 0, work: 0, total: 0, before: null, at: -1, task: -1, size: 0, key: 0, things: 0 });
   for (let i = 0; i < n; i++) {
     const by = new Map<number, State[]>(); for (const s of layers[i]!.values()) { const l = by.get(s.total); if (l) l.push(s); else by.set(s.total, [s]); }

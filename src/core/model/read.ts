@@ -16,6 +16,12 @@ function toRow<K extends Kind>(kind: K, entity: Entity): RowOf<K> | null {
   }
   return row as RowOf<K>;
 }
+// A row is built once and read by everybody until its thing changes. Frozen, so nobody can change what the others read.
+const built = new WeakMap<Entity, { stamp: number; row: RowOf<Kind> | null }>(), lists = new WeakMap<LogState, Map<Kind, { stamp: number; list: RowOf<Kind>[] }>>();
+function rowOf<K extends Kind>(kind: K, entity: Entity): RowOf<K> | null {
+  const old = built.get(entity); if (old?.stamp === entity.stamp) return old.row as RowOf<K> | null;
+  const row = toRow(kind, entity); if (row) Object.freeze(row); built.set(entity, { stamp: entity.stamp, row: row as RowOf<Kind> | null }); return row;
+}
 
 /** What a field is worth when nobody wrote it. */
 export const usualValue = (kind: Kind, field: string): Json | undefined => structuredClone(shapeOf(kind)[field]?.fallback);
@@ -25,12 +31,15 @@ export const blank = (kind: Kind): Record<string, Json> => Object.fromEntries(Ob
 
 /** Things that miss something essential are left out here and reported by `problems`. */
 export function rows<K extends Kind>(state: LogState, kind: K): RowOf<K>[] {
-  return state.all(kind).map((e) => toRow(kind, e)).filter((r) => r !== null);
+  let mine = lists.get(state); if (!mine) lists.set(state, mine = new Map());
+  let old = mine.get(kind); const stamp = state.stamp(kind);
+  if (old?.stamp !== stamp) mine.set(kind, old = { stamp, list: state.all(kind).map((e) => rowOf(kind, e)).filter((r) => r !== null) as RowOf<Kind>[] });
+  return old!.list.slice() as RowOf<K>[];
 }
 
 export function row<K extends Kind>(state: LogState, kind: K, key: string): RowOf<K> | undefined {
   const entity = state.get(kind, key);
-  return (entity && toRow(kind, entity)) ?? undefined;
+  return (entity && rowOf(kind, entity)) ?? undefined;
 }
 
 export interface Problem { kind: Kind; key: string; field: string; what: 'missing' | 'invalid' }

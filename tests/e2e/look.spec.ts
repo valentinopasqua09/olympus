@@ -9,7 +9,7 @@ const PLACES = ['', 'tell', 'plan', 'job', 'job/maths', 'money', 'hercules', 'li
 
 for (const colorScheme of ['light', 'dark'] as const) test.describe(colorScheme, () => {
   test.use({ colorScheme });
-  for (const life of ['founder', 'nobody'] as const) test(`${life}: every screen is readable and touchable`, async ({ page }, info) => {
+  for (const life of ['founder', 'newcomer', 'nobody'] as const) test(`${life}: every screen is readable and touchable`, async ({ page }, info) => {
     test.setTimeout(240_000); const faults = watch(page), finger = info.project.name === 'iphone' ? 44 : 24; await open(page, life);
     for (const p of PLACES) { await visit(page, `#/${p}`); await page.waitForTimeout(250); await calm(page); faults.push(...await audit(page, `#/${p}`, { finger })); }
     expect(faults.join('\n')).toBe('');
@@ -45,7 +45,7 @@ test('very long names everywhere: no screen goes sideways', async ({ page }) => 
 });
 test('the inspector itself: it sees faults planted on purpose', async ({ page }) => {
   await open(page, 'nobody'); expect(await audit(page, 'before', { finger: 24 })).toEqual([]);
-  await page.evaluate(() => { document.querySelector('main')!.insertAdjacentHTML('beforeend', '<div class="card" style="background:#fff"><p style="color:#a9a9b5">too pale</p><button style="width:14px;height:14px"></button><p style="width:90px;height:2.4em;line-height:1.2;overflow:hidden;color:#a9a9b5;background:#fff">pale lines seen, and one more that is cut away below them</p><p style="width:80px;overflow:hidden;white-space:nowrap">a long line that does not fit</p><p style="width:22px;overflow-wrap:anywhere">1234567.5</p><div style="width:3000px">wide</div></div>'); });
-  const seen = (await audit(page, 'after', { finger: 24 })).join('\n'); for (const fault of ['contrast', 'too small to touch', 'text is cut', 'goes sideways', 'button-name', 'number broken in two']) expect(seen).toContain(fault);
+  await page.evaluate(() => { document.querySelector('main')!.insertAdjacentHTML('beforeend', '<div class="card" style="background:#fff"><svg width="80" height="30"><text x="4" y="20">20</text><text x="10" y="20">19.3</text></svg><ul class="twin"><li><span class="num"><b>0 min</b><small> was 0 min</small></span><i style="width:90px"></i><i class="old" style="width:90px"></i></li></ul><p style="color:#a9a9b5">too pale</p><button style="width:14px;height:14px"></button><p style="width:90px;height:2.4em;line-height:1.2;overflow:hidden;color:#a9a9b5;background:#fff">pale lines seen, and one more that is cut away below them</p><p style="width:80px;overflow:hidden;white-space:nowrap">a long line that does not fit</p><p style="width:22px;overflow-wrap:anywhere">1234567.5</p><div style="width:3000px">wide</div></div>'); });
+  const seen = (await audit(page, 'after', { finger: 24 })).join('\n'); for (const fault of ['contrast', 'too small to touch', 'text is cut', 'goes sideways', 'button-name', 'number broken in two', 'words on each other', 'a long bar for nothing', 'a grey bar for nothing']) expect(seen).toContain(fault);
   expect(seen, 'the visible lines of a cut text are still measured').toMatch(/contrast [\d.]+, needs 4.5: "pale lines seen/);
 });

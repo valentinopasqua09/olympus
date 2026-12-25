@@ -74,7 +74,9 @@ export class World {
   get severities(): Record<string, Severity> { return this.once('severities', () => ({ ...FIRST_SEVERITY, ...Object.fromEntries(this.all('habit').filter((h) => h.active).map((h) => [h.key, h.severity])) })); }
   habitOff(key: string): boolean { return this.all('habit').some((h) => h.key === key && !h.active); }
 
-  period(day: Day, type?: 'holiday' | 'trip' | 'sick'): RowOf<'period'> | undefined { return this.all('period').find((p) => day >= p.from && day <= p.until && (!type || p.type === type)); }
+  period(day: Day, type?: 'holiday' | 'trip' | 'sick'): RowOf<'period'> | undefined { return this.all('period').find((p) => p.type !== 'nosport' && day >= p.from && day <= p.until && (!type || p.type === type)); }
+  /** What a doctor stops on this day, until I say I may start again. */
+  stops(day: Day): RowOf<'period'>[] { return this.all('period').filter((p) => p.type === 'nosport' && day >= p.from && day <= p.until && !this.days.some((d) => d.day > p.from && d.day <= day && d.healed.includes('sport'))); }
   classesOn(day: Day): RowOf<'classBlock'>[] {
     if (this.period(day)) return [];
     return this.all('classBlock').filter((c) => c.weekday === weekday(day) && (!c.from || day >= c.from) && (!c.until || day <= c.until)).sort((a, b) => a.start - b.start);

@@ -25,7 +25,7 @@ export const completion = (world: World, day: Day): number | null => { const k =
 export function easing(world: World, day: Day): { since: number; heard: boolean } | null {
   const ill: Day[] = []; for (let i = 10; i >= 1; i--) { const d = addDays(day, -i), f = world.day(d); if ((f?.told && f.sick) || world.period(d, 'sick')) ill.push(d); }
   const last = ill.at(-1); if (!last) return null;
-  const since = daysBetween(last, day), heard = world.days.some((d) => d.told && d.day > last && d.day < day);
+  const since = daysBetween(last, day), heard = world.days.some((d) => (d.told && d.day > last && d.day < day) || (d.day === day && d.healed.includes('well')));
   return since <= (heard ? Math.min(3, ill.length) : 4) ? { since, heard } : null;
 }
 /** Useful minutes of my last 28 days, of the calendar: weeks of good health before a bad month prove nothing. After an ill day, no news means nothing done (4 days at most). Too few days told: the last ones I told, wherever they are. */
@@ -51,7 +51,10 @@ export function capacity(world: World, day: Day): { minutes: number; usual: numb
   const lines = world.last(14).map((d) => kept(world, d.day)).filter((k) => k !== null), soon = world.exams.some((e) => e.grade === null && e.day > day && e.day <= addDays(day, 7)), small = lines.length >= 6 ? PACE.small + PACE.ramp * mean(lines.map((k) => k.done)) + (soon ? PACE.exam : 0) : Infinity;
   // A day I did not tell is more often an empty day than a full one: one in three counts for nothing done.
   const heard = lately(world, day), since = world.last(28)[0]?.day, silent = since ? Math.max(0, daysBetween(since, day) - heard.length) : 0;
-  const all = heard.length >= 5 ? [...heard, ...new Array<number>(Math.floor(silent / 3)).fill(0)] : heard, most = all.length >= 5 ? Math.max(110, PACE.most * quantile(all, PACE.share) - 30) : PACE.unknown, top = Math.min(most, small, easing(world, day) || quiet(world, day) ? PACE.easy : Infinity); // the planner may go 30 minutes over
+  // On a trip nearly nothing gets done, told or not: each of those days counts. And the fewer days I told, the more careful the ask.
+  let away = 0; for (let i = 1; i <= 28; i++) { const d = addDays(day, -i); if (world.period(d, 'trip') && !world.day(d)?.told) away++; }
+  const empty = away + Math.floor(Math.max(0, silent - away) / 3), sure = Math.min(1, 0.75 + heard.length / 56);
+  const all = heard.length >= 5 ? [...heard, ...new Array<number>(empty).fill(0)] : heard, most = all.length >= 5 ? Math.max(110, PACE.most * sure * quantile(all, PACE.share) - 30) : PACE.unknown, top = Math.min(most, small, easing(world, day) || quiet(world, day) ? PACE.easy : Infinity); // the planner may go 30 minutes over
   return { minutes: clamp(usual * PACE.challenge * trust, 45, top), usual, days: like.length, done };
 }
 /** How many things in a day, from the share of my lists that I really do. */

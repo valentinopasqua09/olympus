@@ -9,7 +9,7 @@ export const EMPTY_CONTEXT: ReadingContext = { lunch: 750, dinner: 1170, wakeTar
 
 export function contextOf(state: LogState, day: Day): ReadingContext {
   const me = row(state, 'profile', 'me');
-  const away = rows(state, 'period').some((p) => day >= p.from && day <= p.until);
+  const away = rows(state, 'period').some((p) => p.type !== 'nosport' && day >= p.from && day <= p.until);
   const names = [...rows(state, 'business'), ...rows(state, 'concept')].map((x) => x.title);
   return {
     lunch: me?.lunch ?? EMPTY_CONTEXT.lunch, dinner: me?.dinner ?? EMPTY_CONTEXT.dinner, wakeTarget: me?.wake ?? EMPTY_CONTEXT.wakeTarget, bedTarget: me?.bed ?? EMPTY_CONTEXT.bedTarget,

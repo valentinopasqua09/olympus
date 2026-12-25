@@ -44,6 +44,8 @@ const asked = (o: Option, world: World): boolean => {
   const day = addDays(world.today, -1); if (o.session === null || world.day(day)?.told) return false;
   return (world.plans.get(day)?.blocks ?? []).some((b) => b.activity === 'sport' && !b.rest && (b.sport === 'gym' || b.sport === 'dumbbells') && (b.action === o.session || ((SESSIONS[b.action]?.thighs ?? 0) >= 0.6 && (o.muscles.thighs ?? 0) >= 0.6)));
 };
+/** Yesterday, told only now, was the same gym session, or heavy legs before heavy legs: what I planned without knowing it no longer holds. */
+export const twiceInARow = (world: World, sport: string | null, session: string): boolean => (sport === 'gym' || sport === 'dumbbells') && session !== '' && (world.day(addDays(world.today, -1))?.blocks ?? []).some((b) => b.activity === 'sport' && b.sport === sport && typeof b.details.session === 'string' && (b.details.session === session || ((SESSIONS[b.details.session]?.thighs ?? 0) >= 0.8 && (SESSIONS[session]?.thighs ?? 0) >= 0.8)));
 /** Hard work on these muscles yesterday or today: they rest. */
 const tooSoon = (o: Option, fresh: Map12): boolean => MUSCLES.some((m) => (o.muscles[m] ?? 0) >= 0.6 && fresh[m] < 0.55);
 
@@ -52,7 +54,7 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
   // Never "28 days without work" when I only know the last four.
   const met = world.days.find((d) => d.told)?.day, span = met ? Math.min(28, daysBetween(met, world.today)) : 0;
   // Pain: the condition forbids muscles; a sport that works them a lot carries their tags.
-  const tagsOf = (o: Option) => ['sport', o.sport, ...MUSCLES.filter((m) => (o.muscles[m] ?? 0) >= 0.3).map((m) => `muscle:${m}`), ...(o.effort * o.usual >= 300 ? ['hard'] : [])];
+  const tagsOf = (o: Option) => ['sport', o.sport, `sport:${o.sport}`, ...MUSCLES.filter((m) => (o.muscles[m] ?? 0) >= 0.3).map((m) => `muscle:${m}`), ...(o.effort * o.usual >= 300 ? ['hard'] : [])];
   // This week should not explode compared with a usual one.
   const room = Math.max(120, 1.35 * body.usualWeek - body.weekLoad), rested = (body.lastHard >= 2 || body.readiness >= 55) && body.days6 < 5, often = clamp((body.count7 - HERCULES.sessions + 1) / 3);
   for (const o of options(world).filter((x) => !tooSoon(x, body.fresh) && !repeated(x, world) && !asked(x, world)).slice(0, 4)) {
