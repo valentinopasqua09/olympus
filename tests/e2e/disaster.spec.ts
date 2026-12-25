@@ -39,6 +39,14 @@ test('ten days away, then the clock of the device jumps back and forth: every sc
   const after = new Set((await copyOf(page)).events.map((e) => e.id)); expect([...ids].filter((id) => !after.has(id))).toEqual([]);
 });
 
+test('the page is busy when a message arrives: the message waits until I can see it', async ({ page }) => {
+  await page.goto('#/settings/copy'); await expect(main(page).locator('h1').first()).toBeVisible({ timeout: 15_000 });
+  // The page does nothing else for 4.5 seconds from the moment the message is there, like a slow phone that draws a whole life.
+  await page.evaluate(() => { const box = document.querySelector('.toasts')!, w = window as unknown as { seen: number }; new MutationObserver((_, o) => { if (!box.firstElementChild) return; o.disconnect(); const t = performance.now(); while (performance.now() - t < 4500); setTimeout(() => { w.seen = box.querySelectorAll('.toast').length; }, 1200); }).observe(box, { childList: true }); });
+  await give(page, readFileSync(file('student'), 'utf8')); await expect.poll(() => page.evaluate(() => (window as unknown as { seen?: number }).seen), { timeout: 20_000 }).toBe(1);
+  await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+});
+
 test('300 words without a comma: a timetable at once, my words kept', async ({ page }) => {
   await open(page, 'student', '22:10', '#/tell'); const part = 'woke up at 7 then maths from 9 to 11 with my friend then lunch until 1 and i scrolled for 40 minutes after that physics from 2 to 4 it was hard so i went running from 5 to 6 and dinner at 8 then i read from 9 to 10 ', text = part.repeat(8).trim().split(' ').slice(0, 300).join(' ');
   await page.getByLabel('My day').fill(text); const t = Date.now(); await button(page, 'Send').click(); await expect(page.locator('.tt .tb').filter({ hasText: 'Maths' }).first()).toBeVisible(); expect(Date.now() - t).toBeLessThan(6000);

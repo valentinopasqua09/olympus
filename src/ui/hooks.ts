@@ -29,7 +29,9 @@ export function useView<N extends ViewName>(name: N, args?: ArgsOf<N>): Got<View
 // --- changes ---
 export interface Told { id: number; text: string; undo?: number; bad?: boolean; button?: { text: string; run: () => void } }
 export const toasts = new Signal<Told[]>([]), levels = new Signal<LevelUp[]>([]); let n = 0;
-export function toast(text: string, more: Partial<Told> = {}): void { const t: Told = { id: ++n, text, ...more }; toasts.value = [...toasts.value.slice(more.bad ? -1 : 0, 1).filter((x) => x.bad), t]; setTimeout(() => close(t.id), more.bad ? 9000 : more.undo ? 6500 : 3500); }
+export function toast(text: string, more: Partial<Told> = {}): void { const t: Told = { id: ++n, text, ...more }; toasts.value = [...toasts.value.slice(more.bad ? -1 : 0, 1).filter((x) => x.bad), t]; }
+/** How long a message stays, counted from the moment it is really on the screen: a slow phone, or a phone in my pocket, must not eat it. */
+export const stays = (t: Told): number => (t.bad ? 9000 : t.undo ? 6500 : 3500);
 export const close = (id: number): void => { toasts.value = toasts.value.filter((t) => t.id !== id); };
 const SORRY: Record<Exclude<AppError['code'], 'file'>, string> = { full: 'Not saved: this device is full. Free some space, then try again.', refused: 'Not saved: something in it is not possible.', broken: 'Not saved. Try again.' };
 /** Does something and says it. `null` when it failed: what I typed must then stay on the screen. */

@@ -25,14 +25,21 @@ export async function open(page: Page, life: Life = 'student', at = '16:40', has
   await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { if (matchMedia('(pointer: coarse)').matches) document.documentElement.style.fontSize = '17px'; }); });
   await page.clock.install({ time: new Date(`${day}T${at}:00+01:00`) });
   if (life !== 'nobody') {
-    await page.goto('#/settings/copy'); await page.locator('input[type=file]').setInputFiles(file(life));
-    await expect(page.getByText(/things are back/)).toBeVisible({ timeout: 20_000 }); await calm(page);
+    await page.goto('#/settings/copy'); const heard = message(page, 'things are back'); await page.locator('input[type=file]').setInputFiles(file(life)); expect(await heard).toContain('things are back'); await calm(page);
   }
   await page.goto(hash); await ready(page); await calm(page); return day;
 }
+/** A message stays 3.5 seconds, and on a busy machine the robot itself can freeze for 4.6 (measured on 25 December: a timer of one second rang that late). So the page keeps watch for it: ask before the message comes, and it must really be drawn. */
+export const message = (page: Page, text: string): Promise<string> => page.evaluate((text) => new Promise<string>((done) => {
+  const look = (): boolean => { const t = [...document.querySelectorAll('.toasts .toast')].find((e) => e.textContent!.includes(text) && e.checkVisibility() && e.getBoundingClientRect().height > 0); if (t) done(t.textContent!); return Boolean(t); };
+  if (look()) return; const o = new MutationObserver(() => { if (look()) { o.disconnect(); clearTimeout(late); } }), late = setTimeout(() => { o.disconnect(); done(`no message with "${text}"`); }, 20_000); o.observe(document.body, { childList: true, subtree: true });
+}), text);
 /** The new screen has replaced the old one. On a slow machine the old one stays a moment, and a test must not judge it by mistake. */
 export async function visit(page: Page, hash: string): Promise<void> {
-  await page.evaluate((h) => new Promise<void>((done) => { if (location.hash === h) { done(); return; } addEventListener('hashchange', () => done(), { once: true }); location.hash = h; }), hash);
+  // On 25 December GitHub's machine waited here for seven minutes, and nobody could say why. Now it says which of the two is stuck: the page, or only the change of address.
+  const change = page.evaluate((h) => new Promise<string>((done) => { if (location.hash === h) { done(''); return; } const late = setTimeout(() => done(`the address did not change: asked ${h}, still ${location.hash}`), 60_000); addEventListener('hashchange', () => { clearTimeout(late); done(''); }, { once: true }); location.hash = h; }), hash);
+  let clock: ReturnType<typeof setTimeout> | undefined; const stuck = new Promise<string>((ok) => { clock = setTimeout(() => ok(`the page is frozen on the way to ${hash}`), 90_000); });
+  const why = await Promise.race([change, stuck]); clearTimeout(clock); if (why) throw new Error(why);
   await expect(page.locator(`main.p-${hash.replace(/^#\/?/, '').split('/')[0] || 'home'}`)).toBeVisible({ timeout: 15_000 }); await ready(page);
 }
 /** The data of the screen has arrived. */

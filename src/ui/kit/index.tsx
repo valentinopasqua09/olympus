@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { Hercules, Job, Life, Money, Zeus, type State } from '../art/index.ts';
 import type { Player } from '../../app/game.ts';
-import { buzz, close, go, toasts, act, useSignal } from '../hooks.ts';
+import { buzz, close, go, stays, toasts, act, useSignal, type Told } from '../hooks.ts';
 import { Icon, type IconName } from './Icon.tsx';
 export { Icon, type IconName };
 
@@ -94,7 +94,12 @@ export function Sheet({ open, onClose, title, children, roomy }: Kids & { open: 
     </dialog>
   );
 }
-export const Toasts = () => <div class="toasts" role="status" aria-live="polite">{useSignal(toasts).map((t) => <div key={t.id} class={cx('toast', t.bad && 'bad')} onClick={() => close(t.id)}><p>{t.text}</p>{t.undo ? <button type="button" onClick={() => { close(t.id); void act({ do: 'undo', id: t.undo! }, 'Undone'); }}>Undo</button> : t.button ? <button type="button" onClick={() => { close(t.id); t.button!.run(); }}>{t.button.text}</button> : null}</div>)}</div>;
+function Toast({ t }: { t: Told }) {
+  // Two frames later it has been drawn, however long the page was busy.
+  useEffect(() => { let clock: ReturnType<typeof setTimeout> | undefined, f = requestAnimationFrame(() => { f = requestAnimationFrame(() => { clock = setTimeout(() => close(t.id), stays(t)); }); }); return () => { cancelAnimationFrame(f); clearTimeout(clock); }; }, [t.id]);
+  return <div class={cx('toast', t.bad && 'bad')} onClick={() => close(t.id)}><p>{t.text}</p>{t.undo ? <button type="button" onClick={() => { close(t.id); void act({ do: 'undo', id: t.undo! }, 'Undone'); }}>Undo</button> : t.button ? <button type="button" onClick={() => { close(t.id); t.button!.run(); }}>{t.button.text}</button> : null}</div>;
+}
+export const Toasts = () => <div class="toasts" role="status" aria-live="polite">{useSignal(toasts).map((t) => <Toast key={t.id} t={t} />)}</div>;
 
 // --- nothing yet, wait, problem ---
 export const Empty = ({ art, icon, tone, title, text, children }: Kids & { art?: Player; icon?: IconName; tone?: Tone; title: string; text?: string }) => <div class={cx('empty', tone && `t-${tone}`)}>{art ? <Medal who={art} size={104} /> : icon ? <Dot icon={icon} {...(tone ? { tone } : {})} /> : null}<h2>{title}</h2>{text && <p>{text}</p>}{children}</div>;

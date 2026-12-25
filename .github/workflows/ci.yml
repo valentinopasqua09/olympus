@@ -50,6 +50,10 @@ jobs:
       # The same screens with a nervous finger: every tap is a double tap.
       - run: NERVOUS=1 npx playwright test screens start link --project=${{ matrix.device }}
         env: { HOME: /root }
+      # What the screen showed when a test failed. The people in it are virtual.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: 'failed-${{ matrix.device }}', path: test-results, if-no-files-found: ignore }
   lab:
     # Has the whole lab passed on exactly these engines, at a gate or at night? If not, the version online stays, and this update waits.
     runs-on: ubuntu-latest

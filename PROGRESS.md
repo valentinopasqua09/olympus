@@ -32,14 +32,14 @@
 ## Exact next action
 1. After a green gate: `gh run download <id> -D .cache/gate-scores`, copy both `score-locked*.json` to `.cache/`, `RUN="gate 8" OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`, `node scripts/lab.ts write "gate 8" locked,locked-b`, `node scripts/right-subject.ts locked,locked-b`
 2. The page online: `PUBLISH = yes` lets a version out only if `LAB.json` knows its engines (D168). Check the live page after each publication
-3. Step 8: the first repairs are done (D188-D262: long, crossed and dictated messages, exam days, eight people played by hand, dark evenings). Rounds a and b: not clean (one misreading each, repaired, D249, D252). Rounds c and d: clean, but the reader changed after each (D253-D259). Round e: clean, older code. Round f: not clean, lines drawn before I got up (D259). Round h: not clean (D262). **The code of the engines is frozen from D262.** Next: `gh workflow run round.yml -f name=round-i`, then j, then k (fresh names), read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
+3. Step 8: the first repairs are done (D188-D264: long, crossed and dictated messages, exam days, eight people played by hand, dark evenings). Rounds a and b: not clean (one misreading each, repaired, D249, D252). Rounds c and d: clean, but the reader changed after each (D253-D259). Round e: clean, older code. Round f: not clean, lines drawn before I got up (D259). Round h: not clean (D262). **The code of the engines is frozen from D262** (mark `497a8331`). Round i: clean (D263). Next: round j, then `gh workflow run round.yml -f name=round-k`, read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
 4. MORNING.md and `review/` stay up to date (local only; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`). The owner asked on 24 December to go on without waiting
 ## Known bugs / risks
 - Run long things under `caffeinate -is` on the charger (`-i` alone is ignored once the Mac has slept)
 - The right subject has its own check on GitHub, "Right subject", after each night (D146). It can be red: the true level is under the floor. Never soften it
 - Fair grade 0.80 to 0.81 for a target of 0.80: almost no room to lose any
 - Tricky words: about 1 hard trap sentence in 20 can still fool Zeus. So a bad habit is shown with "not me" before it counts (D34)
-- The phone speed test hung once for 3 minutes on 24 December (32 passes just after, 30 of them under load): cause unknown, watch it. Supabase pause: should be prevented by the night job; confirm after 29 December 2026
+- Two hangs of unknown cause: phone speed test, 3 minutes (24 December); disaster test on GitHub, 7 minutes (25 December, D264). Not seen again in 700 runs; the robot now says what is stuck. Supabase pause: should be prevented by the night job; confirm after 29 December 2026
 - Mac browser storage is shared with the owner's other app: see D09
 
 ## How to run
