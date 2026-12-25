@@ -1,6 +1,7 @@
 // From words to statements: what was done, denied, planned, corrected, by whom and on which day.
 import type { Activity } from '../core/model/kinds.ts';
 import type { Lift } from '../core/model/lifts.ts';
+import { PLAIN } from './words.ts';
 import { DICTIONARY, DICTIONARY_WORDS, ORDINARY_WORDS, RISKY_WORDS, HEAVY, SERIOUS_EXCEPT, SERIOUS_PHRASES, WEARY, addTo, languageAt, match, type Entry, type Index, type Sense, type Tag } from './lexicon.ts';
 import { darkness } from './distress.ts';
 import { tokenize, Vocabulary, type Token } from './text.ts';
@@ -46,6 +47,7 @@ function variants(w: string[]): string[][] {
   const s = match(DICTIONARY, [w[at]!], 0)!.sense;
   return [...new Set([w[at]!, ...[...DICTIONARY.values()].flat().filter((e) => e.words.length === 1 && e.sense.k === 'subject' && s.k === 'subject' && e.sense.s === s.s).map((e) => e.words[0]!)])].map((x) => w.map((y, i) => (i === at ? x : y)));
 }
+const PLAIN_WORDS = PLAIN.trim().split(/\s+/);
 let cache: { context: ReadingContext; lexicon: Lexicon } | null = null;
 export function lexiconFor(context: ReadingContext): Lexicon {
   if (cache?.context === context) return cache.lexicon;
@@ -77,7 +79,7 @@ export function lexiconFor(context: ReadingContext): Lexicon {
     if (known && known.words.length === w.length && known.sense.k === 'act' && (known.sense.a === l.activity || !SLIP_ACTS.has(l.activity))) overrides.set(known.sense.id, { ...sense, title: known.sense.title });
     own(w, sense);
   }
-  const lexicon = { index, overrides, vocabulary: new Vocabulary(ORDINARY_WORDS, [...mine, ...DICTIONARY_WORDS, ...TIME_WORDS, ...NUMBER_WORDS, ...UNIT_WORDS], new Set([...RISKY_WORDS, ...NUMBER_WORDS])) };
+  const lexicon = { index, overrides, vocabulary: new Vocabulary(ORDINARY_WORDS, [...mine, ...DICTIONARY_WORDS, ...TIME_WORDS, ...NUMBER_WORDS, ...UNIT_WORDS], new Set([...RISKY_WORDS, ...NUMBER_WORDS]), PLAIN_WORDS) };
   cache = { context, lexicon };
   return lexicon;
 }
@@ -664,7 +666,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
   // "Grandma gave me 20€": hers before, mine now.
   for (const g of groups) if (g.other && g.senses.length === 0 && g.facts.some((f) => f.f === 'money') && /(^| )(gave (me|us)|m a donne|m a (file|offert)|m ont (donne|file|offert)|sent me|slipped me)( \w+)?$/.test(w.slice(Math.max(0, g.i - 5), g.i).join(' '))) g.other = g.doubt = false;
   // "Thinking of scrolling", "wanted tiktok", "a scrolling free day": it did not happen.
-  for (const g of groups) if (isSlip(g) && !g.times.length && g.count <= 1 && (/(^| )(wanted|tempted by|thinking (of|about)|thought (of|about)|dreaming of|envie (de|d)|pensais (a|au)|pense (a|au))$/.test(w.slice(Math.max(0, g.i - 3), g.i).join(' ')) || /^free( (day|week|evening|morning|today)|$)/.test(w.slice(g.j, g.j + 2).join(' ')))) g.avoided = true;
+  for (const g of groups) if (isSlip(g) && (!g.times.length || /(^| )craved( an?)?$/.test(w.slice(Math.max(0, g.i - 2), g.i).join(' '))) && g.count <= 1 && ((/(^| )(wanted|craved|fancied|tempted by|thinking (of|about)|thought (of|about)|dreaming of|envie (de|d)|pensais (a|au)|pense (a|au))( (a|an|some|my|the|une?))?( (cold|quick|little|petite?))?$/.test(w.slice(Math.max(0, g.i - 5), g.i).join(' ')) && !/^(so i|and|and i|,|, so i|, and)( had| took| drank| got)( one| two| three| a few| some| it| \d|$)/.test(w.slice(g.j, g.j + 5).join(' '))) || /^free( (day|week|evening|morning|today)|$)/.test(w.slice(g.j, g.j + 2).join(' ')))) g.avoided = true;
   // "The teacher gave me back my paper, 16": he gives, but the grade is mine.
   for (const g of groups) if (g.other && g.facts.some((f) => f.f === 'grade') && / (m a rendu|nous a rendu|gave me|gave us|handed back|m a donne) /.test(` ${w.slice(Math.max(0, g.i - 9), g.j).join(' ')} `)) g.other = false;
   // "Two exams today: maths at 9, physics at 2".
@@ -708,6 +710,8 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     if ((said || before) && !w.slice(Math.max(0, g.i - 6), g.i).some((x) => /^(had|eu|passe|did|fait|was|last|went|got)$/.test(x)) && g.senses.some((s) => s.k === 'subject' || s.k === 'concept')) g.day = 'tomorrow';
   }
   const lonelyTimes = attach(times, groups, atoms, w);
+  // "Scrolling 0h", "0 min of sport": I did not do it.
+  for (const g of groups) if (g.times.some((x) => x.minutes === 0)) { g.times = g.times.filter((x) => x.minutes !== 0); if (!g.times.length) g.neg = true; }
   // "planned to study from 2 to 5 but I started at 3 and finished at 5:30": done, at another hour.
   for (const g of groups) if (g.intent && !g.neg && !g.skip && g.day === 'today') { const begun = g.times.find((x) => x.i > g.i + 3 && (x.from || x.to) && w.slice(Math.max(0, x.i - 3), x.i).some((y) => /^(started|began|commence|debute|finished|fini|termine)$/.test(y))); if (begun) { g.intent = false; g.only = begun.i; } }
   for (const g of groups) if (g.only !== undefined && g.times.some((x) => x.i >= g.only!)) g.times = g.times.filter((x) => x.i >= g.only!);
@@ -802,7 +806,8 @@ function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: reado
   };
   interface State { cost: number; chosen: (Group | null)[]; slots: Map<Group, string[]> }
   let beam: State[] = [{ cost: 0, chosen: [], slots: new Map() }];
-  const slotOf = (x: Time) => [...(x.from || x.after || x.during || x.part ? ['start'] : []), ...(x.to || x.until || x.before ? ['end'] : []), ...(x.minutes !== undefined ? ['length'] : [])];
+  // "Evening: football 7-8:30 and pizza after": the evening and the hours go together.
+  const slotOf = (x: Time) => [...(x.from && x.to ? ['start'] : x.from || x.after || x.during ? ['start', 'when'] : x.part ? ['when'] : []), ...(x.to || x.until || x.before ? ['end'] : []), ...(x.minutes !== undefined ? ['length'] : [])];
   for (const time of times) {
     const left = able.filter((g) => g.i < time.i).slice(-3), right = able.filter((g) => g.i >= time.j).slice(0, 2);
     const options: [Group | null, number][] = [[null, 5.5]];
@@ -829,7 +834,7 @@ function attach(times: Time[], groups: Group[], atoms: readonly Atom[], w: reado
       const slots = new Map(s.slots);
       if (g) {
         /* "This morning I got up at 7": the morning and the hour go together. */ const had = slots.get(g) ?? [], mine = (g.tags.has('wake') || g.tags.has('bed')) && time.part && !time.from && !time.to && time.minutes === undefined ? ['part'] : glued && bare(time) && s.chosen[at - 1] === g ? ['part'] : slotOf(time);
-        const clash = mine.filter((x) => had.includes(x)).length;
+        const clash = Math.min(mine.includes('start') && mine.includes('when') ? mine.length - 1 : mine.length, mine.filter((x) => had.includes(x)).length);
         // Two full ranges joined by "and" = the same activity twice.
         const said = clash ? times[s.chosen.lastIndexOf(g)]! : null;
         const parted = said && time.minutes !== undefined && said.minutes !== undefined && linkBetween(said.j, time.i, atoms, w) === 'and' && times.some((x) => x.part && x.i >= said.j && x.i <= time.i) && times.some((x) => x.part && x.i >= time.j && x.i <= time.j + 1);

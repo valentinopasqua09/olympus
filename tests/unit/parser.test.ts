@@ -13,7 +13,7 @@ import { lessonCounts, lessonFrom, understand } from '../../src/parser/understan
 import { CONTEXT, got, parseCases } from '../parser/brief.ts';
 
 const load = (name: string) => parseCases(readFileSync(`tests/parser/${name}.txt`, 'utf8'));
-const FILES = ['sentences', 'stories', ...Array.from({ length: 30 }, (_, i) => `stories${i + 2}`), 'several', 'frozen'];
+const FILES = ['sentences', 'stories', ...Array.from({ length: 30 }, (_, i) => `stories${i + 2}`), 'several', 'frozen', 'frozen2', 'frozen3'];
 const tell = (text: string, context: ReadingContext = CONTEXT, writtenAt = 1980): Understood => understand([{ text, writtenAt }], context);
 const asksSlip = (u: Understood) => u.questions.some((q) => q.ask === 'slip');
 
@@ -26,7 +26,7 @@ describe('sentences', () => {
   });
   it('there are enough of them, in both languages, and 90 were written after the freeze', () => {
     const all = FILES.flatMap(load), french = all.filter((c) => /\b(j'ai|je|de|du|les|une|puis|et|h)\b/i.test(c.text));
-    expect(all.length).toBeGreaterThanOrEqual(300); expect(load('frozen').length).toBeGreaterThanOrEqual(90);
+    expect(all.length).toBeGreaterThanOrEqual(300); expect(load('frozen').length).toBeGreaterThanOrEqual(90); expect(load('frozen2').length).toBeGreaterThanOrEqual(90); expect(load('frozen3').length).toBeGreaterThanOrEqual(90);
     expect(french.length).toBeGreaterThan(all.length / 4); expect(french.length).toBeLessThan(all.length * 0.8);
   });
 });

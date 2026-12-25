@@ -119,12 +119,13 @@ export class Vocabulary {
   readonly #known: Set<string>;
   readonly #targets = new Map<string, string[]>(); // first letter -> words worth repairing to
   readonly #risky: ReadonlySet<string>;
-  constructor(ordinary: Iterable<string>, targets: Iterable<string>, risky: ReadonlySet<string> = new Set()) {
+  constructor(ordinary: Iterable<string>, targets: Iterable<string>, risky: ReadonlySet<string> = new Set(), /** Well spelled, never a correction. */ plain: Iterable<string> = []) {
     this.#risky = risky;
     this.#known = new Set(ordinary);
     // Mistyped ordinary words come back too: "apres" must win over "apero".
     for (const w of this.#known) if (w.length >= 4) this.#target(w);
     for (const w of targets) { if (!this.#known.has(w) && w.length >= 4) { this.#target(w); } this.#known.add(w); }
+    for (const w of plain) this.#known.add(w);
   }
   #target(w: string): void { const l = this.#targets.get(w[0]!); if (l) l.push(w); else this.#targets.set(w[0]!, [w]); }
   has(w: string): boolean { return this.#known.has(w); }

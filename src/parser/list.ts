@@ -1,5 +1,6 @@
 // A day written as a list: "Sleep: 7h", "Alcohol: 0", "Mood: 7/10", "Phone: 2h". Said again with the words of a sentence, before anything is read.
 import { DICTIONARY, match } from './lexicon.ts';
+import { story } from './story.ts';
 import type { Token } from './text.ts';
 
 const SIGN = /^[.,;!?+&-]$/, NIL = /^(0|none|zero|nil|nada|nothing|rien|aucune?|no|non|nope)$/;
@@ -31,6 +32,20 @@ export function sentences(t: Token[]): Token[] {
   const clock = (i: number) => (!(num(i) >= 0 && num(i) <= 24) ? 0 : w(i + 1) === ':' && t[i + 1]!.glued && num(i + 2) < 60 ? i + 3 : /^(h|am|pm)$/.test(w(i + 1)) ? (t[i + 2]?.glued && num(i + 2) < 60 ? i + 3 : i + 2) : 0);
   // "Physics 9-11... wait no 2 to 4": three points are one stop.
   for (let i = t.length - 1; i > 0; i--) if (w(i) === '.' && w(i - 1) === '.') t.splice(i, 1);
+  story(t);
+  // "Sleep: 23:45-7:15": both ends of my night.
+  for (let i = 0; i < t.length - 4; i++) if (/^(sleep|slept|sommeil|dormi|nuit)$/.test(w(i)) && w(i + 1) === ':' && clock(i + 2) && /^(-|to|a)$/.test(w(clock(i + 2)))) { put(i, 2, 'slept', 'from'); }
+  // "Tried to nap but couldn't": it did not happen.
+  for (let i = 0; i < t.length - 5; i++) if (/^(tried|wanted)$/.test(w(i)) && w(i + 1) === 'to') for (let k = i + 3; k < i + 8 && k < t.length; k++) if (/^but$/.test(w(k)) && /^(couldn|didn)$/.test(w(k + 1)) && w(k + 2) === 't' && (k + 3 >= t.length || SIGN.test(w(k + 3)))) { t.splice(k, 3); put(i, 2, 'couldn', 't'); break; }
+  // "Ran 10k in 52:30": minutes and seconds.
+  for (let i = 0; i < t.length - 5; i++) if (/^(km|k|kms|m|kilometers?)$/.test(w(i)) && /^(in|en)$/.test(w(i + 1)) && num(i + 2) >= 10 && num(i + 2) <= 59 && w(i + 3) === ':' && num(i + 4) < 60 && w(i + 5) !== ':') put(i + 3, 2, 'min');
+  // "3 classes (2h, 1h, 1h30)": the lengths of one line add up.
+  const lasts = (k: number): { n: number; j: number } | null => (!(num(k) > 0) ? null : HOURS.test(w(k + 1)) ? (t[k + 2]?.glued && num(k + 2) < 60 ? { n: num(k) * 60 + num(k + 2), j: k + 3 } : { n: num(k) * 60, j: k + 2 }) : /^(min|mins|minutes?)$/.test(w(k + 1)) ? { n: num(k), j: k + 2 } : null);
+  for (let i = 0; i < t.length; i++) if (/^(classes|cours|lessons|lectures|sessions|seances|parties|pieces)$/.test(w(i))) for (let k = i + 1; k < i + 4; k++) {
+    let x = lasts(k), sum = 0, n = 0, j = k; while (x) { sum += x.n; n++; j = x.j; x = /^(,|and|et|\+|puis|then)$/.test(w(j)) ? lasts(j + 1) : null; }
+    if (n >= 2 && (j >= t.length || SIGN.test(w(j)) || (/^(de|d|of)$/.test(w(j)) && num(i - 1) >= 2))) { const said = like(k, String(sum)); t.splice(k, j - k, { ...said, kind: 'number' }, like(k, 'min')); break; }
+    if (n) break;
+  }
   // "up 6 gym 7 class 9 lunch 12 lab 2 dinner 7 bed 11": what, then the hour, all along.
   for (let a = 0; a < t.length; a++) {
     if (a > 0 && !/^[.;!?]$/.test(w(a - 1))) continue;
