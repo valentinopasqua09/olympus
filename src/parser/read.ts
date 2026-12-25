@@ -354,7 +354,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     // "Lectures 8-12 a run session at 5", "DS de maths jusqu'à 10h en cours 10h05-15h": another moment.
     if (timeBetween && (!linking || (prep === 'a' && s.k === 'act' && languageAt(w, a.i) !== 'fr') || (prep === 'en' && isTag(s, 'class')))) return false;
     // "My cards 30 min 56 cards did some physics at 1": the cards are finished.
-    if (f.has('cards') && inTime.slice(g.i, a.i).some(Boolean) && ((s.k === 'subject' && w.slice(g.j, a.i).some((x) => /^(did|do|studied|worked|revised|grinded|tried|fait|bosse|taffe|travaille|revise|sat|some)$/.test(x))) || (s.k === 'subject' && match(lexicon.index, w, a.j)?.sense.k === 'tag' && isTag(match(lexicon.index, w, a.j)!.sense, 'homework')))) return false;
+    if (f.has('cards') && inTime.slice(g.i, a.i).some(Boolean) && ((s.k === 'subject' && w.slice(g.j, a.i).some((x) => /^(did|do|studied|worked|revised|grinded|tried|fait|bosse|taffe|travaille|revise|sat|had|some)$/.test(x))) || (s.k === 'subject' && match(lexicon.index, w, a.j)?.sense.k === 'tag' && isTag(match(lexicon.index, w, a.j)!.sense, 'homework')))) return false;
     if (l === 'comma' && s.k === 'act' && s.a === 'sport' && f.act?.id === 'sport:sport' && !g.times.length && far <= 2) return true;
     if (l === 'comma' || l === 'and') return (s.k === 'muscle' && f.muscle) || (drinkTags.some((x) => isTag(s, x)) && f.has(...drinkTags)) || (isTag(s, 'people') && f.has('people')) || (l === 'and' && s.k === 'act' && s.a === 'family' && f.act?.a === 'family');
     // Only a general word so far ("worked on", "played", "watched"): what comes next completes it.
@@ -390,11 +390,15 @@ export function read(text: string, context: ReadingContext, late = false): Readi
       }
       case 'tag': {
         if (isTag(s, 'work')) return (f.has('homework') || (/^practi[cs]e$/.test(a.words) && (f.muscle || ['sport', 'hobby'].includes(f.act?.a ?? '')))) && far <= 1;
+        // "Sat the chemistry exam flashcards 11:50-12:20": the exam is over, then cards.
+        if (isTag(s, 'cards') && f.has('exam') && !linking && !f.has('cards', 'work', 'homework')) return false;
         // "Cs homework at 6 for 1 hour did my anki": the time closes the homework, the cards come after.
         if (isTag(s, 'cards') && timeBetween && /^(did|fait|reviewed|revised|my|mes|then)$/.test(w[a.i - 1] ?? '') && !f.has('cards')) return false;
         // "Flashcards at 11pm 30 cards, did my anki 23:15-23:30 97 cards": twice.
         if (isTag(s, 'cards') && f.has('cards') && nextIsTime && a.i > g.i + 1 && inTime.slice(g.i, a.i).some(Boolean) && /^(did|fait|reviewed|revised|my|mes|then|cards|cartes)$/.test(w[a.i - 1] ?? '')) return false;
         if (isTag(s, 'homework', 'cards')) return (f.subject || f.has('homework', 'cards', 'work')) && far <= 2;
+        // "Exos de maths, ds de physique": the exam has its own subject.
+        if (isTag(s, 'exam') && f.subject && /^(de|d|of|in|en)$/.test(w[a.j] ?? '')) { const x = match(lexicon.index, w, a.j + 1)?.sense; if (x?.k === 'subject' && !g.senses.some((y) => y.k === 'subject' && y.s === x.s)) return false; }
         if (isTag(s, 'exam')) return (f.subject && far <= 2 && !f.has('class')) || f.has('homework');
         if (isTag(s, 'class') && /^(for|pour|in|dans)$/.test(prep) && !timeBetween && f.subject && f.has('work', 'homework')) return true;
         if (isTag(s, 'class')) return ((f.subject && !/^(school|college|uni|university|high school|lycee|fac|ecole|l ecole|en classe)$/.test(a.words)) || f.has('class') || f.act?.a === 'hobby' || f.act?.a === 'sport' || (f.act?.a === 'transport' && /^(to|a|au|en|for|pour|from|de|l|after|before)$/.test(prep))) && far <= 2;

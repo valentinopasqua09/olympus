@@ -348,6 +348,8 @@ const BUGS: Bug[] = [
   ['a run after the lectures is the lectures', 'src/parser/read.ts', "(prep === 'a' && s.k === 'act' && languageAt(w, a.i) !== 'fr')", "(prep === 'z' && s.k === 'act' && languageAt(w, a.i) !== 'fr')", 'tests/unit/chatter.test.ts'],
   ['bed at midnight, said last, is last night', 'src/parser/understand.ts', "if (ends) { tonight = late; return; }", "if (ends && !late) { tonight = late; return; }", 'tests/unit/chatter.test.ts'],
   ['a length corrected after the library is lost', 'src/parser/read.ts', "a.i - far.j <= 9 &&", "a.i - far.j <= 0 &&", 'tests/unit/chatter.test.ts'],
+  ['an exam before some cards is lost', 'src/parser/read.ts', "if (isTag(s, 'cards') && f.has('exam') && !linking", "if (isTag(s, 'cards') && f.has('drunk') && !linking", 'tests/unit/chatter.test.ts'],
+  ['an exam later this week was today', 'src/parser/story.ts', "else t[i] = say(i, 'next'); i++; continue; }", "i++; continue; }", 'tests/unit/chatter.test.ts'],
   ['"alcohol: 0" is a drink', 'src/parser/list.ts', "if (NIL.test(w(v)) && ends", "if (NIL.test('x') && ends", 'tests/unit/list.test.ts'],
   ['"sleep: 7h" is going to bed at seven', 'src/parser/list.ts', "/^(sleep|sommeil|dodo)$/.test(w(i)) && long", "/^(sleep|sommeil|dodo)$/.test('x') && long", 'tests/unit/list.test.ts'],
   ['a cross is a thing done', 'src/parser/text.ts', "/[✗✘❌✖]/u.test(c)", "/[]/u.test(c)", 'tests/unit/list.test.ts'],

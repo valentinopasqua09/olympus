@@ -123,6 +123,9 @@ export function story(t: Token[]): void {
     // "Mum made pasta and a run 1:30-2:30": she cooked, I ran.
     if (/^(made|cooked|fait|prepare|cuisine)$/.test(w(i)) && /^(mum|mom|dad|mother|father|mere|pere|maman|papa|sister|soeur|grandma|mamie)$/.test(w(i - 1) === 'a' ? w(i - 2) : w(i - 1))) {
       let k = i + 1; while (/^(some|des|du|de|la|a|the|une|un|les)$/.test(w(k))) k++; const n = /^(a|an|the|une|un|le|la)$/.test(w(k + 2)) ? k + 3 : k + 2, s = match(DICTIONARY, t.map((p) => p.w), n)?.sense;
+      // "Mum made pasta had dinner around 8": what I did next.
+      if (t[k]?.kind === 'word' && /^(had|was|did|went|studied|worked|revised|grinded|sat|saw|hung|chilled|played|took|napped|scrolled|bosse|taffe|revise|travaille|j)$/.test(w(k + 1)) && !/^(for|good|great|delicious|nice|bon|super|very|so|the)$/.test(w(k + 2))) { t.splice(k + 1, 0, say(k, ',')); i = k + 1; continue; }
+      if (t[k]?.kind === 'word' && /^(the|l|le|un|ds)$/.test(w(k + 1)) && t.slice(k + 1, k + 6).some((x) => /^(exam|examen|test|ds|partiel|controle)$/.test(x.w))) { t.splice(k + 1, 0, say(k, ',')); i = k + 1; continue; }
       if (t[k]?.kind === 'word' && /^(and|et)$/.test(w(k + 1)) && s && (s.k === 'subject' || (s.k === 'act' && ['sport', 'study', 'business'].includes(s.a)))) { t[k + 1] = say(k + 1, ','); i = k + 1; continue; }
     }
     // "Woke up ta 7": two letters swapped, before an hour.
@@ -135,6 +138,8 @@ export function story(t: Token[]): void {
     if (/^(emails?|mails?|orders|posts?|ads?|website|logo|invoices?)$/.test(w(i)) && w(i + 1) === 'for' && w(i + 2) === 'the' && /^(shop|store)$/.test(w(i + 3))) { t[i + 2] = say(i + 2, 'my'); }
     // "Woke 9ish".
     if (w(i) === 'ish' && t[i - 1]?.kind === 'number') { t.splice(i, 1); i--; continue; }
+    // "Maths exam this week", "j'ai un DS de maths cette semaine": still to come.
+    if (((/^(this|later)$/.test(w(i)) && w(i + 1) === 'week') || (w(i) === 'cette' && w(i + 1) === 'semaine')) && t.slice(Math.max(0, i - 4), i).some((x) => /^(exams?|tests?|ds|partiels?|controles?|examens?|interros?|midterms?|finals?)$/.test(x.w)) && !t.slice(Math.max(0, i - 8), i).some((x) => /^(had|sat|passed|went|did|failed|eu|passe|rate|reussi|fini|over|done|revised|studied|worked|bosse|revise)$/.test(x.w))) { if (w(i) === 'cette') { t[i] = say(i, 'la'); t.splice(i + 2, 0, say(i + 1, 'prochaine')); } else t[i] = say(i, 'next'); i++; continue; }
     // "Avec une pause midi": lunch.
     if (w(i) === 'pause' && /^(midi|du|de|le)$/.test(w(i + 1)) && (w(i + 1) === 'midi' || w(i + 2) === 'midi')) { put(i, w(i + 1) === 'midi' ? 2 : 3, 'pause', 'dejeuner'); i++; continue; }
     // "Film en famille": one evening, not two.

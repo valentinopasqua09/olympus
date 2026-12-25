@@ -263,3 +263,12 @@ describe('eight more whole evenings', () => {
   });
   it('the library is a place', () => { expect(at('biblio, 1h30 de physique')).toEqual([['study', 'physics', 90]]); expect(at('biblio 14h-16h')).toEqual([['study', null, 120]]); expect(read('woke 9ish')).toMatchObject({ wake: 540, unknown: [] }); });
 });
+describe('round b: an exam is never lost', () => {
+  const at = (x: string) => read(x).blocks.map((b) => [b.activity, b.subject ?? null]);
+  it('beside my cards, beside another subject, misspelled', () => {
+    expect(at('sat the chemistry exam flashcards 11:50-12:20pm 163 cards')).toEqual([['exam', 'chemistry'], ['anki', null]]); expect(at('exos de maths ds de physique après sur mon tel').slice(0, 2)).toEqual([['study', 'maths'], ['exam', 'physics']]);
+    expect(at("l'xeamen de info 8 heures-midi")).toEqual([['exam', 'cs']]); expect(at('flashcards for 5 minutes 54 cards had my maths test for 3h45')).toEqual([['anki', null], ['exam', 'maths']]); expect(at('revised for the maths exam with flashcards 20 min')).toEqual([['anki', 'maths']]);
+  });
+  it('after what my mother cooked', () => { expect(at('mum made pasta the cs exam was 10:00-11:50')).toEqual([['exam', 'cs']]); expect(at('mum made pasta was at school 3h30')).toEqual([['class', null]]); expect(at('mum made pasta was good')).toEqual([]); });
+  it('this week is still to come', () => { for (const x of ['maths exam this week', "j'ai un ds de maths cette semaine"]) { const u = read(x); expect([x, u.blocks, u.tomorrow[0]?.activity]).toEqual([x, [], 'exam']); } });
+});
