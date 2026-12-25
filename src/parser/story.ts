@@ -152,6 +152,19 @@ export function story(t: Token[]): void {
       const at = w(i) === 'traine' && w(i - 1) === 'ai' && w(i - 2) === 'j' ? i - 2 : w(i) === 'traine' && w(i - 1) === 'jai' ? i - 1 : i, words = t.map((p) => p.w), x = [1, 2, 3].map((n) => (at >= n ? match(DICTIONARY, words, at - n) : null)).find((m, n) => m && m.words.length === n + 1);
       if (x && ['subject', 'concept', 'act', 'business'].includes(x.sense.k) || (x?.sense.k === 'tag' && /^(cards|homework)$/.test(x.sense.t))) { t.splice(at, 0, say(at, '.')); i++; continue; }
     }
+    // "For half an hour was at school 9-4", "row 5x5 40 kg hung out with friends", "school did some math": the same, after a length or a lesson.
+    if (i > 0 && ((w(i) === 'had' && /^(class|classes|school|lectures?)$/.test(w(i + 1))) || (w(i) === 'was' && ((w(i + 1) === 'on' && w(i + 2) === 'my' && w(i + 3) === 'phone') || (w(i + 1) === 'at' && w(i + 2) === 'school') || (w(i + 1) === 'out' && w(i + 2) === 'with'))) || (w(i) === 'hung' && w(i + 1) === 'out')) && /^(min|mins|minutes?|hours?|hrs?|h|kg|kgs|kilos|km|am|pm|noon|cards?)$/.test(w(i - 1)) && (/^(kg|kgs|kilos|km|cards?)$/.test(w(i - 1)) || t.slice(Math.max(0, i - 7), i).some((x) => /^(for|-|to|until|till|and)$/.test(x.w)))) { t.splice(i, 0, say(i, '.')); i++; continue; }
+    if (i > 0 && /^(school|lectures|class|classes|cours|lycee|fac|uni)$/.test(w(i - 1) === ',' ? w(i - 2) : w(i - 1)) && ((/^(did|grinded|studied|revised)$/.test(w(i)) && match(DICTIONARY, t.map((p) => p.w), i + (/^(some|sum|my|a)$/.test(w(i + 1)) ? 2 : 1))?.sense.k === 'subject') || (w(i) === 'tried' && w(i + 1) === 'to') || (w(i) === 'worked' && w(i + 1) === 'on') || (w(i) === 'sat' && w(i + 1) === 'down'))) { t.splice(i, 0, say(i, '.')); i++; continue; }
+    // "Un peu de lecture cours 8h-16h": hours of a whole school day are not the reading's.
+    if (w(i) === 'cours' && i > 0 && clock(i + 1) && w(clock(i + 1)) === '-' && clock(clock(i + 1) + 1) && match(DICTIONARY, t.map((p) => p.w), i - 1)?.sense.k === 'act') { t.splice(i, 0, say(i, '.')); i++; continue; }
+    // "I should call grandma shopping at 6:15 for half an hour": the call is still to do, the shopping is done.
+    if (/^(grandma|gradma|granny|grandpa|mamie|papi|mum|mom|dad|maman|papa)$/.test(w(i)) && t.slice(Math.max(0, i - 3), i).some((x) => /^(call|ring|text|rappelle|rappeler|appelle|appeler)$/.test(x.w)) && !t.slice(Math.max(0, i - 10), i + 8).some((x) => /^(tomorrow|tmrw|tmr|demain|tonight|later)$/.test(x.w))) {
+      const k = /^(and|et)$/.test(w(i + 1)) ? i + 2 : i + 1, x = t[k]?.kind === 'word' ? match(DICTIONARY, t.map((p) => p.w), k) : null, n = x ? k + x.words.length : 0;
+      const told = /^(pushed|worked|did|was|had|went|studied|revised|reviewed|grinded|sat|played|watched|scrolled|wasted|hung|saw|got|cooked|cleaned|finished)$/.test(w(k)) || (w(k) === 'seance' && w(k + 1) === 'de') || (x && ['act', 'subject', 'business'].includes(x.sense.k) || (x?.sense.k === 'tag' && /^(class|cards|exam)$/.test(x.sense.t))) && t.slice(n, n + 4).some((y) => y.kind === 'number' || /^(half|an|une|noon|midi)$/.test(y.w));
+      if (told) { t.splice(i + 1, k - i - 1, say(i, '.')); i++; continue; }
+    }
+    // "Faut que je rappelle mamie et que je fasse les courses": both are still to do.
+    if (/^(et|and)$/.test(w(i)) && w(i + 1) === 'que' && /^(je|j)$/.test(w(i + 2)) && t.slice(Math.max(0, i - 10), i).some((x) => /^(faut|faudrait|faudra)$/.test(x.w))) { t.splice(i, 1, say(i, '.'), say(i, 'faut')); i += 3; continue; }
     // "Jusqu'à midi un peu de photo": the noon was the lesson's.
     if (w(i) === 'un' && w(i + 1) === 'peu' && w(i + 2) === 'de' && i > 2 && /^(midi|minuit|h|\d+)$/.test(w(i - 1)) && /^(jusqu|a)$/.test(w(i - 1 - (/^(midi|minuit)$/.test(w(i - 1)) ? 1 : 2))) && t.slice(Math.max(0, i - 6), i).some((x) => x.w === 'jusqu')) { t.splice(i, 0, say(i, ',')); i++; continue; }
     // "On m'a proposé une bière j'ai dit non jeux vidéo à 20h": the no was for the beer.

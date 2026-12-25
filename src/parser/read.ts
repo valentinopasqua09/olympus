@@ -75,6 +75,8 @@ export function lexiconFor(context: ReadingContext): Lexicon {
     const w = words(l.word); mine.push(...w);
     const sense: Sense = { k: 'act', a: l.activity, id: `learned:${l.word}`, title: l.word, learned: true, ...(l.subject ? { subject: l.subject } : {}), ...(l.sport ? { sport: l.sport } : {}) };
     const known = match(DICTIONARY, w, 0);
+    // "Chemistry" corrected twice into cards: true when the word stands alone (see `understand`), never for "chemistry exam" or "chemistry homework".
+    if (known && known.words.length === w.length && ['subject', 'concept', 'tag'].includes(known.sense.k)) continue;
     // One word I called a bad habit is that word only: "gaming" said once as scrolling must not turn "the ps5" into scrolling.
     if (known && known.words.length === w.length && known.sense.k === 'act' && (known.sense.a === l.activity || !SLIP_ACTS.has(l.activity))) overrides.set(known.sense.id, { ...sense, title: known.sense.title });
     own(w, sense);
@@ -338,7 +340,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     // "My store at 4 for 1 hour cs homework 30 min": the store has its hours, the homework is another thing.
     if (f.act?.id === 'business:business' && s.k === 'subject' && timeBetween && !f.subject && l === 'none' && !/^(d|de|of|in|en|on|sur)$/.test(prep)) return false;
     if (f.act?.id === 'business:business' && s.k === 'subject' && (far === 0 || /^(d|de|of|in|en)$/.test(prep)) && far <= 1) return true;
-    if ((s.k === 'business' || s.k === 'part') && g.senses.some((x) => x.k === 'subject' && x.s === 'cs') && ['none', 'verb'].includes(l) && !g.times.length && far <= 5) return true;
+    if ((s.k === 'business' || s.k === 'part') && g.senses.some((x) => x.k === 'subject' && x.s === 'cs') && ['none', 'verb'].includes(l) && !g.times.length && (!timeBetween || linking) && far <= 5) return true;
     // "tidied my notes", "bike in front of a series"
     if (f.act?.id === 'chores:cleaning' && isTag(s, 'class', 'homework') && l === 'none' && far <= 2) return true;
     // "answered client emails for logo design", "compte rendu de TP de chimie"

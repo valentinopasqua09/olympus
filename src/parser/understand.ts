@@ -39,6 +39,9 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     return make('study', subject ?? other ?? 'study', { subject, concepts: concepts.flatMap((c) => (c.id ? [c.id] : [])), vagueSubject: subject === null && !other, sure: subject || other ? (has('work', 'homework') || timed ? 1 : 0.7) : 0.6, ...(exam ? {} : {}) });
   };
   if (g.minor) return null;
+  // A lesson about a word as wide as "chemistry" or "cards": only when nothing else is said with it.
+  const lesson = g.words.length === 1 && g.senses.length <= 1 && !g.facts.length ? context.learned.find((l) => l.word === g.key) : undefined;
+  if (lesson && g.senses.every((s) => ['subject', 'concept', 'tag'].includes(s.k))) return make(lesson.activity, lesson.word, { subject: lesson.subject, sport: lesson.sport, ...(SLIP_ACTS.has(lesson.activity) ? { slip: lesson.activity } : {}) });
   // "Mal au genou depuis le vélo", "since the ride": the ride of another moment.
   if (g.prep === 'depuis' && !timed) return null;
   if (g.unknown) return timed ? make('other', '', { what: true, sure: 0.3 }) : null;
@@ -691,11 +694,16 @@ function guesses(b: ReadBlock): Activity[] {
   return night ? ['hobby', 'social', 'video-games', 'study', 'chores'] : ['study', 'sport', 'hobby', 'social', 'chores'];
 }
 
+/** "Did my anki", then "it was chemistry": which subject it was today. The word itself means every subject. */
+function onlyToday(word: string, activity: string): boolean {
+  const w = word.split(' '), known = match(DICTIONARY, w, 0); if (known?.words.length !== w.length || known.sense.k !== 'tag') return false;
+  return ({ work: 'study', homework: 'study', cards: 'anki', exam: 'exam', class: 'class' } as Record<string, string>)[known.sense.t] === activity;
+}
 /** What Zeus learns when I correct a block. `past` = how many times I already made this correction. */
 export function lessonFrom(block: ReadBlock, right: { activity: Activity; subject: Subject | null; sport: string | null }, past = 0): FieldsOf<'learnedWord'> | null {
   if (!block.words || (block.activity === right.activity && block.subject === right.subject && block.sport === right.sport)) return null;
   // "Studied", then "which subject?", then "maths": an answer about today, not the meaning of the word for ever.
-  const known = match(DICTIONARY, block.words.split(' '), 0); if (block.activity === 'study' && right.activity === 'study' && !block.subject && known?.words.length === block.words.split(' ').length && known.sense.k === 'tag' && known.sense.t === 'work') return null;
+  if (block.activity === right.activity && onlyToday(block.words, right.activity)) return null;
   return { word: block.words, ...right, times: past + 1 };
 }
 /** "Math tutoring" is my project "Maths tutoring". */
@@ -708,5 +716,5 @@ export function lessonCounts({ word, activity, times }: { word: string; activity
   const whole = known !== null && known.words.length === w.length;
   const mine = names.some((name) => { const n = tokenize(name).map((x) => x.w); return n.length > 0 && (n.every((x) => w.some((y) => alike(x, y))) || w.every((x) => n.some((y) => alike(x, y)))); });
   const harmless = mine || (whole && !(known.sense.k === 'act' && SLIP_ACTS.has(known.sense.a)));
-  return harmless && SLIP_ACTS.has(activity as Activity) ? false : times >= (clear || mine ? 2 : 1);
+  return onlyToday(word, activity) || (harmless && SLIP_ACTS.has(activity as Activity)) ? false : times >= (clear || mine ? 2 : 1);
 }

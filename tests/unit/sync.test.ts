@@ -43,8 +43,16 @@ describe('two devices', () => {
     await mac.trip(); expect(s.kept.length).toBeGreaterThan(300); const t = await phone.trip(); expect(t.damaged).toBe(0); await calm(mac, phone); expect(phone.face).toBe(mac.face); expect((await phone.trip()).taken).toBe(0);
   }, 60_000);
   it('the server never sees a word', async () => {
-    const s = new Server(), mac = await Device.on('mac', s); await mac.act({ do: 'form', changes: ME }, 500); await mac.act({ do: 'tell', day: DAY, text: 'Kyoto with Alma.' }, 1280); await mac.trip();
-    expect(s.kept.length).toBeGreaterThan(0); expect(JSON.stringify(s.kept)).not.toMatch(/Kyoto|Alma|dayText|2026-11/);
+    // A short word like "Alma" can appear by chance in random encrypted letters (2 times in 6000 runs). A leak would be there with every new key: a word seen under two keys is one.
+    const seen = new Map<string, number>();
+    for (let k = 0; k < 4; k++) {
+      const s = new Server(), mac = await Device.on('mac', s); await mac.act({ do: 'form', changes: ME }, 500); await mac.act({ do: 'tell', day: DAY, text: 'Kyoto with Alma.' }, 1280); await mac.trip();
+      const kept = JSON.stringify(s.kept); expect(s.kept.length).toBeGreaterThan(0);
+      expect(kept).not.toMatch(/dayText|with Alma/); for (const x of new Set(kept.match(/Kyoto|Alma|2026-11/g) ?? [])) seen.set(x, (seen.get(x) ?? 0) + 1);
+      // The same, once the letters of the envelope are turned back into bytes.
+      for (const piece of kept.match(/[A-Za-z0-9+/_-]{24,}={0,2}/g) ?? []) expect(Buffer.from(piece, 'base64').toString('latin1')).not.toMatch(/Kyoto|dayText|with Alma/);
+    }
+    expect([...seen].filter(([, n]) => n > 1)).toEqual([]);
   });
 });
 

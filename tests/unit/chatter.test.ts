@@ -288,3 +288,15 @@ describe('a second verb is a second thing', () => {
     expect(at('mum said no video games tonight')).toEqual([]); expect(at('they offered me a beer and i said no')).toEqual([]);
   });
 });
+describe('two things side by side, each its own hours', () => {
+  const at = (x: string) => read(x).blocks.map((b) => [b.activity, b.subject ?? null, b.start, b.end]);
+  it('a lesson, a project, a session of sport', () => {
+    expect(at('sat down with my chem stuff for half an hour was at school 9am-4 pm then studied physics 40 minutes').map((b) => b.slice(0, 2))).toEqual([['study', 'chemistry'], ['class', null], ['study', 'physics']]);
+    expect(at('school did some math at half past three for 2h').at(-1)).toEqual(['study', 'maths', 930, 1050]); expect(at('row 5x5 40 kg hung out with friends at 3pm for 2h 45min').at(-1)).toEqual(['social', null, 900, 1065]);
+    expect(at('at 9 had class until 12')).toEqual([['class', null, 540, 720]]);
+  });
+  it('a call to make is still to make, what follows is done', () => {
+    expect(at('i should call grandma shopping at 6:15pm for half an hour')).toEqual([['chores', null, 1095, 1125]]); expect(at('faut que je rappelle mamie séance de la salle à 15h45 pendant 1h15')).toEqual([['sport', null, 945, 1020]]);
+    for (const x of ['i should call grandma and do maths', 'faut que je rappelle mamie et que je fasse les courses', 'demain je dois rappeler mamie et maths à 8h', 'i should call grandma tomorrow']) expect([x, at(x)]).toEqual([x, []]);
+  });
+});

@@ -5,7 +5,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createEvent, type Json } from '../../src/core/log/event.ts';
 import { LogState } from '../../src/core/log/state.ts';
-import { change, checkFields } from '../../src/core/model/read.ts';
+import { change, checkFields, rows } from '../../src/core/model/read.ts';
 import { confirm } from '../../src/agents/zeus/timetable.ts';
 import { contextOf, EMPTY_CONTEXT } from '../../src/parser/context.ts';
 import type { ReadBlock, ReadingContext, Understood } from '../../src/parser/types.ts';
@@ -141,6 +141,17 @@ describe('Zeus learns', () => {
     const me = life(), guitar = { activity: 'chores', subject: null, sport: null } as const;
     me.correct(me.tell('guitar from 3 to 4').blocks[0]!, guitar); expect(me.tell('guitar 1h').blocks[0]!.activity).toBe('hobby');
     me.correct(me.tell('guitar from 3 to 4').blocks[0]!, guitar, 1); expect(me.tell('guitar 1h').blocks[0]!.activity).toBe('chores');
+  });
+  it('"it was chemistry" is about today: my cards of maths stay cards of maths', () => {
+    const me = life();
+    for (let past = 0; past < 9; past++) for (const [said, activity] of [['did my anki 20 min', 'anki'], ['had an exam from 8 to 10', 'exam'], ['homework 1h', 'study'], ['school 8-12', 'class']] as const) me.correct(me.tell(said).blocks[0]!, { activity, subject: 'chemistry', sport: null }, past);
+    for (const [said, activity] of [['anki for coding at 11:05 for 15 min', 'anki'], ['cs exam 8-10', 'exam'], ['cs homework 1h', 'study'], ['cs class 8-12', 'class']]) expect(me.tell(said!).blocks.map((b) => [b.activity, b.subject]), said).toEqual([[activity, 'cs']]);
+    expect(rows(me.state, 'learnedWord')).toEqual([]);
+  });
+  it('a subject corrected twice into cards: only when it stands alone', () => {
+    const me = life(), cards = { activity: 'anki', subject: 'chemistry', sport: null } as const;
+    for (let past = 0; past < 3; past++) me.write('learnedWord', 'chemistry', { word: 'chemistry', ...cards, times: past + 1 });
+    for (const [said, activity] of [['chemistry 20 min', 'anki'], ['chemistry exam 8 to 10', 'exam'], ['chemistry homework 1h', 'study'], ['worked on chemistry 1h', 'study'], ['had chemistry class 8-10', 'class'], ['chemistry cards 20 min', 'anki']]) expect(me.tell(said!).blocks.map((b) => [b.activity, b.subject]), said).toEqual([[activity, 'chemistry']]);
   });
   it('a well-known harmless word never becomes a bad habit', () => {
     const me = life();
