@@ -1,7 +1,7 @@
 // Gate 6: a beginner who only reads the screen finishes the tour alone, and leaves with a good first plan.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { calm, open, visit, watch } from './help.ts';
+import { calm, nervousTime, open, visit, watch } from './help.ts';
 import { file } from './lives.ts';
 import { FakeServer } from './server.ts';
 
@@ -89,4 +89,12 @@ test('I already use Olympus: my copy brings everything back', async ({ page }) =
 });
 test('look around first: the app opens, and the tour waits', async ({ page }) => {
   await open(page, 'nobody', '14:00'); await button(main(page), 'Look around first').click(); await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible(); await expect(page.locator('.side-quest')).toContainText('Finish the tour with Zeus'); await visit(page, '#/plan'); await visit(page, '#/tell');
+});
+test('the robot stays nervous on a slow machine: a double tap handed over late is still one double tap', async ({ page }) => {
+  const taps = async (fixed: boolean): Promise<number> => {
+    if (fixed) await page.addInitScript(nervousTime); await page.goto('/olympus/'); await expect(main(page)).toContainText('I am Zeus');
+    await page.evaluate(() => { const b = document.createElement('button'); b.id = 'slow'; b.style.cssText = 'position:fixed;inset:0;z-index:99'; document.body.append(b); b.addEventListener('click', () => { b.dataset.n = String(Number(b.dataset.n ?? 0) + 1); const t = Date.now(), end = performance.now() + 600; while (performance.now() < end && t); }); });
+    await page.locator('#slow').evaluate(() => undefined); const box = { x: 100, y: 300 }; await page.mouse.dblclick(box.x, box.y, { delay: 20 }); await page.waitForTimeout(200); return Number(await page.locator('#slow').getAttribute('data-n'));
+  };
+  expect(await taps(false)).toBe(2); expect(await taps(true)).toBe(1);
 });

@@ -16,8 +16,10 @@ function human(page: Page): void {
 }
 export const watch = (page: Page): string[] => { human(page); const faults: string[] = []; page.on('pageerror', (e) => faults.push(`error: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') faults.push(`console: ${m.text()}`); }); return faults; };
 export async function calm(page: Page, wait = 0): Promise<void> { const b = page.locator('.levelup[open] .btn'); if (wait) await b.waitFor({ timeout: wait }).catch(() => undefined); for (let i = 0; i < 3 && (await b.count()); i++) { await b.click(); await page.waitForTimeout(120); } }
+/** The two taps of a nervous finger are 20 ms apart. On a slow machine Safari hands over the second one only after the new page is drawn, once more than a third of a second later (D251, D258): the robot was late, not the finger. The second tap keeps the time it would have on a real phone; everything else about it stays real. */
+export const nervousTime = (): void => { let first = 0; addEventListener('click', (e) => { if (e.isTrusted && e.detail === 2 && e.timeStamp - first > 120) Object.defineProperty(e, 'timeStamp', { value: first + 120 }); if (e.detail === 1) first = e.timeStamp; }, true); };
 export async function open(page: Page, life: Life = 'student', at = '16:40', hash = '#/', day = lastDay(life)): Promise<string> {
-  human(page);
+  human(page); if (process.env.NERVOUS) await page.addInitScript(nervousTime);
   // The system font of a real iPhone is 17 points tall. The test browser runs on a computer, where it is 13.
   // Asked once the page is there: before, the test browser does not know yet that it is a phone (it said no, and every iPhone test ran at 13 until 24 December).
   await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { if (matchMedia('(pointer: coarse)').matches) document.documentElement.style.fontSize = '17px'; }); });
