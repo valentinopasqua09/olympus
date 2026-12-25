@@ -4,14 +4,10 @@ import { useState } from 'preact/hooks';
 import type { Head } from '../../app/views/agents.ts';
 import type { Quest } from '../../app/views/home.ts';
 import { useView, useWide } from '../hooks.ts';
-import { euro, make, save, spell } from '../forms.ts';
+import { fact, make, save } from '../forms.ts';
 import { Bar, Button, Card, Icon, Medal, More, NAME, Round, Say, Sheet, Tag } from '../kit/index.tsx';
 import { QuestRow, QuestSheet } from './Home.tsx';
 
-/** A number with its unit, the way I would say it. */
-export function fact({ value, unit }: { value: number; unit: string }): string {
-  const n = Math.round(value * 10) / 10; if (unit === '€') return euro(Math.round(value * 100)); if (unit === 'min') return spell(Math.round(value)); if (unit.startsWith('%') || unit.startsWith('/')) return `${n}${unit}`; return unit ? `${n} ${unit}` : String(n);
-}
 export const Facts = ({ list }: { list: { label: string; text: string }[] }) => <dl class="facts">{list.map((f) => <div key={f.label}><dt>{f.label}</dt><dd class="num">{f.text}</dd></div>)}</dl>;
 const TREND = { up: ['up', 'rising'], flat: ['flat', 'steady'], down: ['fall', 'falling'] } as const; const TRUST = { 1: 'A first guess: I do not know you well yet.', 2: 'Still a rough guess. Each day you tell makes it better.', 3: 'Solid: it comes from many of your days.' } as const, SURE = { 1: 'first guess', 2: 'still wide', 3: 'solid' } as const;
 export function AgentTop({ head, today, picture, first, children }: { head: Head; today: string; picture?: ComponentChildren; /** The one thing to do now, next to the verdict. */ first?: ComponentChildren; children?: ComponentChildren }) {

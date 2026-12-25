@@ -4,7 +4,7 @@ import type { JobView, SubjectView } from '../../app/views/agents.ts';
 import { SUBJECTS, type Subject } from '../../core/model/kinds.ts';
 import { dropFile, getFile, keepFile, showFile } from '../../app/files.ts';
 import { toast, useView } from '../hooks.ts';
-import { addDay, erase, make, newKey, save, spell } from '../forms.ts';
+import { addDay, erase, fact, make, newKey, save, spell } from '../forms.ts';
 import { remove } from '../../core/model/read.ts';
 import { Button, Card, Empty, Icon, NumberField, Ready, Ring, Round, Row, Scale, Sheet, Stepper, Tag, TextField, type IconName } from '../kit/index.tsx';
 import { Bars, Expected, Figure, Versus } from '../kit/Chart.tsx';
@@ -100,7 +100,7 @@ function All({ d }: { d: JobView }) {
       <Card title="Homework" end={<Round icon="plus" tone="job" label="Add homework" onClick={() => setForm('task')} />}>{tasks.length ? <ul class="quests">{tasks.slice(0, 8).map((t) => <TaskRow key={t.key} t={t} name={t.name} today={d.today} onOpen={() => setTask(t.key)} />)}</ul> : <p class="sub">Nothing to do.</p>}{tasks.length > 8 && <p class="small">And {tasks.length - 8} more in the subjects.</p>}<Old tasks={tasks} today={d.today} /></Card>
     </div><div class="stack">
       <Card><Figure title="Hours, week by week" legend={[{ name: 'Last 7 days', tone: 'job' }, { name: '7 days before', tone: 'plain' }]} table={{ head: ['Subject', 'Last 7 days', 'Before'], rows: week.map((w) => [w.s.name, spell(w.now), spell(w.before)]) }}><Bars time tones={['job', 'plain']} names={['Last 7 days', '7 days before']} show={(v) => spell(Math.round(v))} bars={week.map((w) => ({ label: w.s.name, values: [w.now, w.before] }))} /></Figure></Card>
-      {d.accuracy.count > 0 && <Card title="Can you trust my predictions?"><div class="stats"><Stat name="Exams compared" value={String(d.accuracy.count)} /><Stat name="Usual error" value={`${gradeText(d.accuracy.error)} points`} /><Stat name="Inside my range" value={`${Math.round(d.accuracy.inside * 100)}%`} /></div></Card>}
+      {d.accuracy.count > 0 && <Card title="Can you trust my predictions?"><div class="stats"><Stat name="Exams compared" value={String(d.accuracy.count)} /><Stat name="Usual error" value={fact({ value: d.accuracy.error, unit: 'points' })} /><Stat name="Inside my range" value={`${Math.round(d.accuracy.inside * 100)}%`} /></div></Card>}
       <Behind head={d.head} today={d.today} />
     </div></div>
   </AgentTop>

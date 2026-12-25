@@ -3,10 +3,9 @@ import type { MonthView, WeekView } from '../../app/views/reports.ts';
 import type { Trend } from '../../agents/types.ts';
 import { AGENTS } from '../../core/model/kinds.ts';
 import { go, useView } from '../hooks.ts';
-import { addDay, spell } from '../forms.ts';
+import { addDay, fact, spell } from '../forms.ts';
 import { Bar, Button, Card, Empty, Icon, Medal, NAME, Ready, Round, Segmented, Tag } from '../kit/index.tsx';
 import { Bars, Figure, Line, Month } from '../kit/Chart.tsx';
-import { fact } from './Agent.tsx';
 import { gradeText } from './Home.tsx';
 import { GradeCard, Verdict } from './Tell.tsx';
 

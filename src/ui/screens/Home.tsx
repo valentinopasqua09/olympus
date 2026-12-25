@@ -26,7 +26,7 @@ export function ZeusGrade({ value, label, state, size }: { value: number | null;
 export function QuestSheet({ q, day, onClose }: { q: Quest | null; day: string; onClose: () => void }) {
   const mark = (share: number, said: string) => { if (!q) return; void act({ do: 'tick', day, index: q.index, share }, said); onClose(); };
   return <Sheet open={q !== null} onClose={onClose} title={q?.title ?? ''}>{q && <div class="stack">
-    <p class="line wrap"><Tag tone={q.tone} icon="clock">{hhmm(q.start)} to {hhmm(q.end)}</Tag>{q.xp > 0 && <Tag icon="star">+{q.xp} points</Tag>}{q.done >= 0.95 ? <Tag tone="life" icon="check">Done</Tag> : q.done > 0.05 ? <Tag>{Math.round(q.done * 100)}% done</Tag> : null}</p>
+    <p class="line wrap"><Tag tone={q.tone} icon="clock">{hhmm(q.start)} to {hhmm(q.end)}</Tag>{q.xp > 0 && <Tag icon="star">+{q.xp} {q.xp === 1 ? 'point' : 'points'}</Tag>}{q.done >= 0.95 ? <Tag tone="life" icon="check">Done</Tag> : q.done > 0.05 ? <Tag>{Math.round(q.done * 100)}% done</Tag> : null}</p>
     {q.sub && <p class="mid">{q.sub}</p>}{q.why && <Say from="none">{q.why}</Say>}
     <Button kind="primary" tone={q.tone} large wide icon="check" onClick={() => mark(1, 'Done')}>Done</Button><div class="pair"><Button onClick={() => mark(0.5, 'Half done')}>Half of it</Button><Button onClick={() => mark(0, 'Not done')}>Not done</Button></div>
     {q.tone !== 'plain' && q.tone !== 'bad' && <Button kind="plain" tone={q.tone} to={`#/${q.tone}`}>Ask {NAME[q.tone]}</Button>}
