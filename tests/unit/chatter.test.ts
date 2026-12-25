@@ -344,3 +344,15 @@ describe('whole evenings told at once', () => {
   it('an oral is an exam', () => { expect(at("j'ai eu mon oral de français ce matin à 9h, 30 min de prépa et 20 min de passage")).toMatchObject([['exam', null, 540, 590]]); expect(at('préparé mon oral de français 30 min')[0]?.[0]).toBe('study'); });
   it('three classes, one list', () => { expect(at('three classes today: maths 9-10:30, chem 10:45-12:15, english 2-3:30. then physics 4-5').map((b) => [b[0], b[2]])).toEqual([['class', 540], ['class', 645], ['class', 840], ['study', 960]]); });
 });
+describe('a restaurant shift told after the rest (played by hand)', () => {
+  const at = (x: string) => read(x).blocks.map((b) => [b.activity, b.subject ?? null, b.start, b.end]);
+  it('"before that", in a new sentence', () => { for (const x of ["j'ai bossé au resto de 18h à 23h, payé 55€. avant ça 1h30 de maths et 1h de chimie", 'boulot de 18h à 23h. avant ça 1h30 de maths et 1h de chimie', 'work shift 6 to 11pm. before that 1h30 of maths and 1h of chem']) { const l = at(x); expect([x, l.map((b) => b[1])]).toEqual([x, ['maths', 'chemistry', null]]); expect([x, l.every((b) => b[0] === 'chores' || (b[3] as number) <= 1080)]).toEqual([x, true]); } });
+  it('what the shift paid is mine, what I bought is not', () => { const money = (x: string) => read(x).money.map((m) => [m.type, m.cents]); expect(money("bossé au resto de 18h à 23h, payé 55€")).toEqual([['revenue', 5500]]); expect(money('shift 10-4, paid 60€, then bought shoes 40€')).toEqual([['revenue', 6000], ['cost', 4000]]); expect(money('boulot 9h-17h, payé 12€ mon repas')).toEqual([['cost', 1200]]); expect(money('payé 55€')).toEqual([['cost', 5500]]); });
+  it('no screens is no scrolling', () => { for (const x of ["pas d'écran aujourd'hui, fier", 'no screens today']) expect([x, read(x).clean, read(x).slips]).toEqual([x, ['scrolling'], {}]); });
+});
+describe('the evening', () => {
+  const at = (x: string) => read(x).blocks.map((b) => [b.activity, b.subject ?? null, b.start, b.end]);
+  it('one hour in the evening for tomorrow is done today; planned is not done', () => { expect(at("Exam blanc de maths 8h-12h, l'après-midi rien foutu, soirée 1h de révisions chimie pour demain").at(-1)).toEqual(['study', 'chemistry', 1140, 1200]); expect(at('did 1h of chem for tomorrow').map((b) => b[1])).toEqual(['chemistry']); for (const x of ['prévu 1h de révisions chimie pour demain', 'je dois faire 1h de maths pour demain', 'I have to do 1h of maths for tomorrow']) expect([x, at(x), read(x).tomorrow.length]).toEqual([x, [], 1]); });
+  it('an evening out starts in the evening', () => { for (const x of ['soirée chez Tom 3h', 'soirée 3h avec des potes', 'soirée film 2h', 'cours 8h-12h, puis soirée chez Tom']) expect([x, at(x).at(-1)?.[2]]).toEqual([x, 1140]); });
+  it('"avant : 1h15 de chimie"', () => { expect(at('soirée jeux de société avec la famille, avant : 1h15 de chimie').map((b) => b[1])).toEqual(['chemistry', null]); expect(at('up at 8, gym at 5pm. Dinner. Before that 1h of maths').map((b) => b[0])).toEqual(['sport', 'study', 'meal']); });
+});

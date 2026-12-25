@@ -362,6 +362,8 @@ const BUGS: Bug[] = [
   ['the hour for the test of Thursday is lost', 'src/parser/story.ts', "{ t.splice(i, k + 1 - i); i--; continue; }\n    }\n    // \"3h de taf", "{ continue; }\n    }\n    // \"3h de taf", 'tests/unit/chatter.test.ts'],
   ['"I worked 6h today" began at six', 'src/parser/story.ts', "t.splice(i + 1, 0, say(i, w(i + 2) === 'h' &&", "if (i < 0) t.splice(i + 1, 0, say(i, w(i + 2) === 'h' &&", 'tests/unit/chatter.test.ts'],
   ['three hours I only promised myself are counted', 'src/parser/story.ts', "if (/^(ferais|bosserais", "if (i < 0 && /^(ferais|bosserais", 'tests/unit/chatter.test.ts'],
+  ['the pay of my shift is money I spent', 'src/parser/story.ts', "say(i, 'earned')); i = at; continue;", "say(i, 'spent')); i = at; continue;", 'tests/unit/chatter.test.ts'],
+  ['the hour for tomorrow is only a plan', 'src/parser/story.ts', "/^(demain|tomorrow|tmrw)$/.test(w(i + 1)) && (i + 2 >= t.length || SIGN.test(w(i + 2)))) { let a = i;", "/^(demain|tomorrow|tmrw)$/.test(w(i + 1)) && i < 0) { let a = i;", 'tests/unit/chatter.test.ts'],
   ['"alcohol: 0" is a drink', 'src/parser/list.ts', "if (NIL.test(w(v)) && ends", "if (NIL.test('x') && ends", 'tests/unit/list.test.ts'],
   ['"sleep: 7h" is going to bed at seven', 'src/parser/list.ts', "/^(sleep|sommeil|dodo)$/.test(w(i)) && long", "/^(sleep|sommeil|dodo)$/.test('x') && long", 'tests/unit/list.test.ts'],
   ['a cross is a thing done', 'src/parser/text.ts', "/[✗✘❌✖]/u.test(c)", "/[]/u.test(c)", 'tests/unit/list.test.ts'],
