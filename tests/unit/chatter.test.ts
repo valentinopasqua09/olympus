@@ -277,3 +277,14 @@ describe('short everyday lines', () => {
   it('a repair is not a ride', () => { for (const x of ["j'ai dû faire réparer mon vélo", 'had to do a broken bike', "j'ai réparé mon vélo 1h", 'fixed my bike 30 min']) expect([x, at(x)]).toEqual([x, ['chores']]); expect(at('vélo 1h')).toEqual(['sport']); expect(at('ma jambe est cassée, vélo impossible')).toEqual([]); });
   it('"et après" is "then"', () => { expect(at('et après lecture 30 min')).toEqual(['hobby']); expect(at('maths 1h et après physique 1h')).toEqual(['study', 'study']); expect(at('et après déjeuner. sieste')).toEqual(['meal', 'nap']); expect(read('après déjeuner, maths 1h').blocks.map((b) => [b.activity, b.start])).toEqual([['study', 795]]); });
 });
+describe('a second verb is a second thing', () => {
+  const at = (x: string) => read(x).blocks.map((b) => [b.activity, b.start, b.end]);
+  it('its hours are its own', () => {
+    expect(at('tried to understand physics had class between 9am and 3pm').at(-1)).toEqual(['class', 540, 900]); expect(at('did my anki was on my phone at 8:40pm for 35 mins').at(-1)).toEqual(['scrolling', 1240, 1275]);
+    expect(at("j'ai fait mes exos de maths j'ai traîné sur mon téléphone 17:00-18h").at(-1)).toEqual(['scrolling', 1020, 1080]); expect(at("j'étais au lycée jusqu'à midi un peu de photo").map((b) => [b[0], b[2]])[0]).toEqual(['class', 720]); expect(at("un peu de maths jusqu'à 22h").at(-1)?.[2]).toBe(1320);
+  });
+  it('the no was for the beer', () => {
+    expect(at("on m'a proposé une bière j'ai dit non euh jeux vidéo à 20h30 pendant 1h05")).toEqual([['video-games', 1230, 1295]]); expect(at('they offered me a beer and i said no um video games at 8pm for 1h')).toEqual([['video-games', 1200, 1260]]);
+    expect(at('mum said no video games tonight')).toEqual([]); expect(at('they offered me a beer and i said no')).toEqual([]);
+  });
+});

@@ -147,6 +147,18 @@ export function story(t: Token[]): void {
       const words = t.map((p) => p.w), x = match(DICTIONARY, words, i + 1), n = x ? i + 1 + x.words.length : 0, meal = x?.sense.k === 'act' && x.sense.a === 'meal';
       if (x && (x.sense.k === 'subject' || (x.sense.k === 'act' && (!meal || w(i - 1) === 'et'))) && (n >= t.length || (meal ? /^[.;!?]$/.test(w(n)) || /^(puis|ensuite|apres)$/.test(w(n)) : SIGN.test(w(n)) || num(n) > 0 || /^(puis|ensuite|apres|pendant|de|jusqu|environ|vers|a)$/.test(w(n))))) { t[i] = say(i, 'puis'); continue; }
     }
+    // "Tried to understand physics had class 9-3", "did my anki was on my phone at 8": a second verb, a second thing.
+    if (i > 0 && t[i - 1]!.kind === 'word' && ((w(i) === 'had' && /^(class|classes|school|lectures?)$/.test(w(i + 1))) || (w(i) === 'was' && ((w(i + 1) === 'on' && w(i + 2) === 'my' && w(i + 3) === 'phone') || (w(i + 1) === 'at' && w(i + 2) === 'school'))) || (w(i) === 'traine' && w(i + 1) === 'sur' && /^(mon|le)$/.test(w(i + 2)) && /^(tel|telephone|portable)$/.test(w(i + 3))))) {
+      const at = w(i) === 'traine' && w(i - 1) === 'ai' && w(i - 2) === 'j' ? i - 2 : w(i) === 'traine' && w(i - 1) === 'jai' ? i - 1 : i, words = t.map((p) => p.w), x = [1, 2, 3].map((n) => (at >= n ? match(DICTIONARY, words, at - n) : null)).find((m, n) => m && m.words.length === n + 1);
+      if (x && ['subject', 'concept', 'act', 'business'].includes(x.sense.k) || (x?.sense.k === 'tag' && /^(cards|homework)$/.test(x.sense.t))) { t.splice(at, 0, say(at, '.')); i++; continue; }
+    }
+    // "Jusqu'à midi un peu de photo": the noon was the lesson's.
+    if (w(i) === 'un' && w(i + 1) === 'peu' && w(i + 2) === 'de' && i > 2 && /^(midi|minuit|h|\d+)$/.test(w(i - 1)) && /^(jusqu|a)$/.test(w(i - 1 - (/^(midi|minuit)$/.test(w(i - 1)) ? 1 : 2))) && t.slice(Math.max(0, i - 6), i).some((x) => x.w === 'jusqu')) { t.splice(i, 0, say(i, ',')); i++; continue; }
+    // "On m'a proposé une bière j'ai dit non jeux vidéo à 20h": the no was for the beer.
+    if (/^(non|no)$/.test(w(i)) && /^(dit|said)$/.test(w(i - 1)) && t[i + 1]?.kind === 'word' && t.slice(Math.max(0, i - 12), i).some((x) => /^(biere|bieres|beer|beers|verre|drink|drinks|vin|wine|shots?|alcool|alcohol|joint|clope|cigarette)$/.test(x.w))) {
+      const k = /^(euh|um|uh|bref|well|honestly|franchement|genre|like)$/.test(w(i + 1)) ? i + 2 : i + 1, x = match(DICTIONARY, t.map((p) => p.w), k);
+      if (x && ['subject', 'act', 'business'].includes(x.sense.k)) { t.splice(i + 1, k - i - 1, say(i, '.')); i++; continue; }
+    }
     // "Vélo impossible": not done.
     if (w(i) === 'impossible' && i > 0 && (i + 1 >= t.length || SIGN.test(w(i + 1))) && match(DICTIONARY, t.map((p) => p.w), i - 1)?.sense.k === 'act') { t.splice(i - 1, 2, say(i - 1, 'no'), { ...t[i - 1]!, glued: false }); continue; }
     // "Avec une pause midi": lunch.

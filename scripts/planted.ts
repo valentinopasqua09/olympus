@@ -351,6 +351,8 @@ const BUGS: Bug[] = [
   ['an exam before some cards is lost', 'src/parser/read.ts', "if (isTag(s, 'cards') && f.has('exam') && !linking", "if (isTag(s, 'cards') && f.has('drunk') && !linking", 'tests/unit/chatter.test.ts'],
   ['an exam later this week was today', 'src/parser/story.ts', "else t[i] = say(i, 'next'); i++; continue; }", "i++; continue; }", 'tests/unit/chatter.test.ts'],
   ['a repaired bike is a ride', 'src/parser/story.ts', "say(k, 'bike')); i += 2; continue; }", "say(k, 'bike'), say(k, '.'), say(k, 'bike')); i += 2; continue; }", 'tests/unit/chatter.test.ts'],
+  ['the hours of my class go to the physics before it', 'src/parser/story.ts', "{ t.splice(at, 0, say(at, '.')); i++; continue; }", "{ continue; }", 'tests/unit/chatter.test.ts'],
+  ['a no to a beer is a no to all that follows', 'src/parser/story.ts', "{ t.splice(i + 1, k - i - 1, say(i, '.')); i++; continue; }", "{ continue; }", 'tests/unit/chatter.test.ts'],
   ['"alcohol: 0" is a drink', 'src/parser/list.ts', "if (NIL.test(w(v)) && ends", "if (NIL.test('x') && ends", 'tests/unit/list.test.ts'],
   ['"sleep: 7h" is going to bed at seven', 'src/parser/list.ts', "/^(sleep|sommeil|dodo)$/.test(w(i)) && long", "/^(sleep|sommeil|dodo)$/.test('x') && long", 'tests/unit/list.test.ts'],
   ['a cross is a thing done', 'src/parser/text.ts', "/[✗✘❌✖]/u.test(c)", "/[]/u.test(c)", 'tests/unit/list.test.ts'],
