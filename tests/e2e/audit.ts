@@ -39,9 +39,10 @@ export async function audit(page: Page, where: string, { inside = 'body', finger
   for (const v of found.violations) say(`${v.id} (${v.help}): ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 140)).join(' ; ')}`);
 
   // Contrast: one picture without the letters gives the true background of each letter.
-  const texts = await page.evaluate(({ inside }) => {
+  // On a slow machine a page can still settle between the measure and the picture: the letters are measured before and after, and must be at the same place. A page that never settles is a fault.
+  const measure = () => page.evaluate(({ inside }) => {
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!, rgb = (color: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = color; c.fillRect(0, 0, 1, 1); const d = c.getImageData(0, 0, 1, 1).data; return [d[0]!, d[1]!, d[2]!, d[3]! / 255] as [number, number, number, number]; };
-    const out: { text: string; color: [number, number, number, number]; big: boolean; box: [number, number, number, number] }[] = [], walk = document.createTreeWalker(document.querySelector(inside)!, NodeFilter.SHOW_TEXT); document.documentElement.classList.add('aside');
+    const out: { text: string; color: [number, number, number, number]; big: boolean; box: [number, number, number, number] }[] = [], walk = document.createTreeWalker(document.querySelector(inside)!, NodeFilter.SHOW_TEXT); document.documentElement.classList.remove('bare'); document.documentElement.classList.add('aside');
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const e = n.parentElement!; if (!n.textContent?.trim() || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.closest('.hide, :disabled, [aria-disabled=true], option, script, style, title')) continue;
       const s = getComputedStyle(e), color = rgb(e instanceof SVGElement ? s.fill : s.color); for (let p: Element | null = e; p; p = p.parentElement) color[3] *= Number(getComputedStyle(p).opacity);
@@ -49,8 +50,10 @@ export async function audit(page: Page, where: string, { inside = 'body', finger
       for (const r of range.getClientRects()) { if (own && own.height > 2 && (r.top >= own.bottom - 1 || r.bottom <= own.top + 1)) continue; const right = Math.min(r.right, clip?.right ?? r.right); if (right - r.left > 2 && r.height > 2) out.push({ text: n.textContent.trim().slice(0, 40), color, big: size >= 24 || (size >= 18.6 && Number(s.fontWeight) >= 700), box: [r.left + scrollX, r.top + scrollY, right - r.left, r.height] }); }
     }
     document.documentElement.classList.add('bare'); return out;
-  }, { inside }) as Text[];
-  const shot = (await page.screenshot({ fullPage: !sheet, scale: 'css' })).toString('base64');
+  }, { inside }) as Promise<Text[]>;
+  let texts: Text[] = [], shot = '', still = false; const places = (l: Text[]) => JSON.stringify(l.map((t) => [t.text, t.color, t.box]));
+  for (let k = 0; k < 6 && !still; k++) { if (k) await page.waitForTimeout(150 * k); texts = await measure(); shot = (await page.screenshot({ fullPage: !sheet, scale: 'css' })).toString('base64'); still = places(await measure()) === places(texts); }
+  if (!still) say('the page never stands still');
   for (const f of await page.evaluate(async ({ shot, texts, sheet }) => {
     document.documentElement.classList.remove('bare', 'aside');
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob()), c = new OffscreenCanvas(img.width, img.height).getContext('2d', { willReadFrequently: true })!; c.drawImage(img, 0, 0);
