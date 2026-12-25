@@ -67,7 +67,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   }
   if ((muscles.length || lifts.length || g.facts.some((f) => f.f === 'km' && f.km >= 1)) && !subject) {
     if (!muscles.length && !lifts.length) return sportOf({ k: 'act', a: 'sport', id: 'sport:running', title: 'running', sport: 'running' });
-    const alone = muscles.length + lifts.length === 1 && !timed && !g.facts.length && !has('day', 'session', 'work', 'play');
+    const alone = muscles.length + lifts.length === 1 && !timed && !g.facts.length && !has('day', 'session', 'work', 'play') && !g.words.some((x) => /^back (and|n|day|workout|bi)/.test(x)); // "back and biceps", "back day": a whole workout
     if (alone && !/^(leg|chest|pecs|push|squat|deadlift|bench press|developpe)/.test(g.key)) return null;
     return sportOf({ k: 'act', a: 'sport', id: 'sport:gym', title: 'gym', sport: 'gym' });
   }
@@ -178,7 +178,7 @@ function tradeAt(reading: Reading, i: number, verb: RegExp): number | null {
 }
 /** My body or my people, not a training: "legs felt great", "when I lift my arm", "brunch with the climbing team", "l'équipe de foot". */
 const FEELS = /^((still|really|so|a|bit|little|un|peu|encore|tres|trop|all|just|toujours) )*(felt|feel|feels|feeling|hurt|hurts|hurting|ache|aches|ached|aching|pain|pains|sore|tired|heavy|dead|stiff|burn|burned|burning|lourdes?|lourds?|fatiguees?|fatigues?|mortes?|morts?|raides?|en (compote|feu|vrac)|(me )?(font|faisaient|fait|faisait) mal|((was|were|is|are|sont|etaient|est|etait) )((still|really|so|a|bit|little|un|peu|encore|tres|trop|all|just|toujours) )*(tired|sore|heavy|dead|stiff|burning|hurting|fresh|light|weak|killing|lourdes?|lourds?|fatiguees?|fatigues?|mortes?|morts?|raides?|en (compote|feu|vrac)))\b/;
-const LIMBS = /^(les |mes |my |the |le |mon )?(legs?|arms?|chest|back|shoulders?|abs|calves|quads|glutes|biceps|triceps|jambes?|bras|dos|pecs|epaules?|abdos|mollets|cuisses|fessiers)$/;
+const LIMBS = /^(les |mes |my |the |le |mon )?(legs?|arms?|chest|back|shoulders?|abs|calves|quads|glutes|biceps|triceps|jambes?|bras|dos|pecs|epaules?|abdos|mollets|cuisses|fessiers)( (and|et|n) (legs?|arms?|chest|back|shoulders?|abs|calves|quads|glutes|biceps|triceps|jambes?|bras|dos|pecs|epaules?|abdos|mollets|cuisses|fessiers))?$/;
 const TEAM = /^(team|club|buddy|buddies|mates?|friends?|crew|partners?|coach|people|guys|teammates?|gang|squad)$/, TRAINED = /^(train|trained|training|practice|practise|play|played|playing|match|game|session|workout|entrainement|entraine|entrainee|joue|jouer|seance|tournoi|tournament|competition|did|fait)$/;
 const MET = /^(met|saw|seen|hung|drinks|drink|beers?|party|vu|vus|croise|rencontre|verre|bieres?|soiree)$/;
 function notTraining(reading: Reading, g: Group): 'body' | 'people' | null {

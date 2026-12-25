@@ -3,6 +3,8 @@ import { DICTIONARY, match } from './lexicon.ts';
 import type { Token } from './text.ts';
 
 const SIGN = /^[.,;!?]$/, HOURS = /^(h|hr|hrs|hours?|heures?)$/, UNTIL = /^(until|till|til|to)$/;
+/** Words that open the next thing told. */
+const NEXT = /^(then|later|afterwards|after|anyway|honestly|well|you|puis|ensuite|apres|bref|genre|franchement|euh)$/;
 export function story(t: Token[]): void {
   const w = (k: number) => t[k]?.w ?? '', num = (k: number) => (t[k]?.kind === 'number' ? Number(w(k).replace(',', '.')) : NaN);
   /** "2", "two" and "deux" things. */ const some = (k: number) => num(k) || { two: 2, deux: 2, three: 3, trois: 3, four: 4, quatre: 4, five: 5, cinq: 5, six: 6, seven: 7, sept: 7, eight: 8, huit: 8, nine: 9, neuf: 9, ten: 10, dix: 10 }[w(k)] || NaN;
@@ -123,10 +125,30 @@ export function story(t: Token[]): void {
     // "Mum made pasta and a run 1:30-2:30": she cooked, I ran.
     if (/^(made|cooked|fait|prepare|cuisine)$/.test(w(i)) && /^(mum|mom|dad|mother|father|mere|pere|maman|papa|sister|soeur|grandma|mamie)$/.test(w(i - 1) === 'a' ? w(i - 2) : w(i - 1))) {
       let k = i + 1; while (/^(some|des|du|de|la|a|the|une|un|les)$/.test(w(k))) k++; const n = /^(a|an|the|une|un|le|la)$/.test(w(k + 2)) ? k + 3 : k + 2, s = match(DICTIONARY, t.map((p) => p.w), n)?.sense;
+      // "Mum made pasta later was out with the guys": she cooked, and what comes next is mine, unless the words say her.
+      // The first owner word decides: "with her friends" is hers, "with my brother and his friends" is mine.
+      const hers = (from: number): boolean => { for (let e = from; e < from + 9 && t[e] && !SIGN.test(w(e)) && !(e > from && NEXT.test(w(e))); e++) { if (/^(i|j|je|we|on|my|mon|ma|mes|me|our|nos|notre)$/.test(w(e)) && !(w(e) === 'on' && /^(her|his|my)$/.test(w(e + 1)))) return false; if (/^(she|he|they|her|his|their|elle|il|elles|ils|sa|son|ses)$/.test(w(e))) return true; } return false; };
+      let link = i + 1; while (link < i + 6 && t[link]?.kind === 'word' && !NEXT.test(w(link))) link++;
+      if (link > i && NEXT.test(w(link)) && !(w(link) === 'after' && w(link + 1) !== 'that') && !(w(link) === 'you' && w(link + 1) !== 'know')) {
+        let m = link; while (/^(then|later|afterwards|after|that|puis|ensuite|apres|ca|and|et|like|well|honestly|anyway|you|know|genre|bref|euh)$/.test(w(m)) && m < link + 7) m++;
+        if ((/^(was|had|did|went|studied|worked|revised|grinded|sat|saw|hung|chilled|played|gamed|watched|took|napped|scrolled|doomscrolled|wasted|trained|ran|read|got|tried|spent|pushed|reviewed|etais|vu|traine|joue|sorti|perdu)$/.test(w(m)) || match(DICTIONARY, t.map((p) => p.w), m)?.sense.k === 'subject') && !hers(m)) { const at = /^(and|et)$/.test(w(link - 1)) ? link - 1 : link; t.splice(at, 0, say(at - 1, ',')); i = at; continue; }
+        if (/^(was|went|watched|played|had|did|read|ran|took|scrolled|trained|worked|studied|a|est|etait|regarde|joue)$/.test(w(m)) && hers(m)) { t.splice(m, 0, say(m, 'she')); i = m; continue; }
+      }
       // "Mum made pasta had dinner around 8": what I did next.
-      if (t[k]?.kind === 'word' && /^(had|was|did|went|studied|worked|revised|grinded|sat|saw|hung|chilled|played|took|napped|scrolled|bosse|taffe|revise|travaille|j)$/.test(w(k + 1)) && !/^(for|good|great|delicious|nice|bon|super|very|so|the)$/.test(w(k + 2))) { t.splice(k + 1, 0, say(k, ',')); i = k + 1; continue; }
+      if (t[k]?.kind === 'word' && /^(had|was|did|went|studied|worked|revised|grinded|sat|saw|hung|chilled|played|took|napped|scrolled|bosse|taffe|revise|travaille|vu|traine|joue|perdu|j)$/.test(w(k + 1)) && !/^(for|good|great|delicious|nice|bon|super|very|so|the)$/.test(w(k + 2))) { t.splice(k + 1, 0, say(k, ',')); i = k + 1; continue; }
       if (t[k]?.kind === 'word' && /^(the|l|le|un|ds)$/.test(w(k + 1)) && t.slice(k + 1, k + 6).some((x) => /^(exam|examen|test|ds|partiel|controle)$/.test(x.w))) { t.splice(k + 1, 0, say(k, ',')); i = k + 1; continue; }
       if (t[k]?.kind === 'word' && /^(and|et)$/.test(w(k + 1)) && s && (s.k === 'subject' || (s.k === 'act' && ['sport', 'study', 'business'].includes(s.a)))) { t[k + 1] = say(k + 1, ','); i = k + 1; continue; }
+    }
+    // "Went back and biceps": to the gym, not home.
+    if (w(i) === 'went' && w(i + 1) === 'back' && /^(and|n|day)$/.test(w(i + 2)) && (w(i + 2) === 'day' || /^(biceps|bis|triceps)$/.test(w(i + 3)))) { t[i] = say(i, 'did'); continue; }
+    // "Saw a few friends", "met 2 mates", "vu quelques potes": how many does not change what I did.
+    if (/^(saw|seen|met|vu|vus|vue|retrouve|croise)$/.test(w(i))) {
+      let k = i + 1; if (/^(a|an|une|un)$/.test(w(k)) && /^(few|couple|lot|bunch|dizaine)$/.test(w(k + 1))) k++;
+      if (/^(sum|some|few|couple|lots|lot|loads|bunch|plenty|many|several|two|three|four|five|six|deux|trois|quatre|cinq|six|quelques|plein|plusieurs|beaucoup)$/.test(w(k)) || (num(k) >= 2 && num(k) <= 20)) {
+        k++; if (/^(of|de|d)$/.test(w(k))) k++; while (/^(my|mes|good|old|close|bons|vieux)$/.test(w(k))) k++;
+        const fr = /^(vu|vus|vue|retrouve|croise)$/.test(w(i));
+        if (/^(friends?|mates?|buddies|pals|homies|potes?|amis?|amies|copains?|copines?)$/.test(w(k))) { t.splice(i + 1, k - i, ...(fr ? [say(k, 'des'), say(k, 'potes')] : [say(k, 'friends')])); continue; }
+      }
     }
     // "Woke up ta 7": two letters swapped, before an hour.
     if (w(i) === 'ta' && /^(up|bed|asleep|gym|class|maths|math|physics|chem|cs|lunch|dinner|run|home|work)$/.test(w(i - 1)) && clock(i + 1)) { t[i] = say(i, 'at'); continue; }

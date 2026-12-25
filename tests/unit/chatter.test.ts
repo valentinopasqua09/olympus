@@ -370,3 +370,24 @@ describe('nothing starts before I got up (found in round f)', () => {
   it('an hour I wrote myself is never moved', () => { expect(place('cours 7h50', { up: 480 })[0]![1]).toBe(470); });
   it('six hours of class is a length, not six in the morning', () => { for (const x of ['had class 6h', "j'avais cours à peu près six heures", 'cours 6h, repas']) { const b = place(x, {})[0]!; expect([x, (b[2] as number) - (b[1] as number)]).toEqual([x, 360]); } expect(place('cours 6h-8h', {})[0]!.slice(1)).toEqual([360, 480]); });
 });
+describe('what I really said is never lost (found in round l)', () => {
+  const what = (text: string) => read(text).blocks.map((b) => b.sport ?? b.subject ?? b.activity);
+  it('friends stay friends, however many they are', () => {
+    for (const t of ['saw sum friends', 'saw a few friends', 'saw 2 friends', 'saw lots of friends', 'saw a couple of friends', 'met 3 mates', 'saw my 2 best friends', 'vu quelques potes', 'vu 2 potes', 'vu deux amis', 'vu plein de potes']) expect([t, what(t)]).toEqual([t, ['social']]);
+    expect(lines('saw 2 friends at 5')[0]!.slice(0, 2)).toEqual(['social', 1020]); expect(what('saw 2 films')).toEqual(['hobby']); expect(what('saw a few clients')).toEqual([]);
+  });
+  it('mum cooked, and what comes next is mine', () => {
+    expect(lines('mum made pasta later was out with the guys between 9:15pm and 10:10pm')).toEqual([['social', 1275, 1330]]); expect(names('mum made pasta you know was at school about 3h30')).toEqual([['class', 210]]);
+    expect(lines('mum made pasta then physics 5:25pm-18:50')).toEqual([['physics', 1045, 1130]]); expect(what('mum made some chicken curry then was at the gym')).toEqual(['gym']); expect(what('maman a fait des pates vu des potes')).toEqual(['social']);
+  });
+  it('what she did stays hers', () => { for (const t of ['mum cooked then was on her phone', 'mum made pasta then she was out with friends', 'mum was out with the guys', 'mum made pasta then watched netflix with her sister', 'mum cooked then went running with her friends', 'maman a fait des pâtes puis elle a joué à fifa', 'mum made pasta after school']) expect([t, what(t)]).toEqual([t, []]); expect(what('mum made pasta then played fifa with my brother and his friends')).toEqual(['video-games']); });
+  it('back and biceps is a workout, a sore back is not', () => {
+    for (const t of ['went back and biceps, and the bus was late again', 'did back and biceps', 'did back day']) expect([t, what(t)]).toEqual([t, ['gym']]);
+    for (const t of ['back and biceps are sore', 'chest and triceps are sore', 'my back and biceps hurt', 'went back home', 'went back and slept']) expect([t, what(t)]).toEqual([t, []]);
+  });
+  it('seven hours of school are not seven hours of reading', () => {
+    expect(names("j'étais au lycée pendant 7h un peu de lecture")).toEqual([['class', 420], ['hobby', 50]]); expect(lines('en cours de 9h a 12h15 un peu de musique')[0]).toEqual(['class', 540, 735]); expect(what('was at school trained, tennis from 2:30pm to 3:30pm')).toEqual(['class', 'tennis']);
+    expect(lines('studied math between 9:45am and 10:00 was at school from 8am to 5pm')).toEqual(expect.arrayContaining([['maths', 585, 600], ['class', 480, 1020]]));
+    for (const [t, x] of [['cours de piano 1h', 'hobby'], ['photography class 2h', 'hobby'], ['tennis class 5pm-6pm', 'tennis'], ['cours de 9h à 12h de musique', 'hobby'], ['studied maths at school 2h', 'maths']] as const) expect([t, what(t)]).toEqual([t, [x]]);
+  });
+});

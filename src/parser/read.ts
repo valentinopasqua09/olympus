@@ -174,6 +174,11 @@ function findFacts(t: Token[], taken: boolean[], atoms: Atom[]): void {
   }
 }
 
+/** "Photography class", "cours de piano" are one thing. "At school for 7h, a bit of reading" and "was at school trained" are two. */
+const apart = (w: readonly string[], g: { i: number; j: number }, at: number): boolean => {
+  const between = w.slice(g.j, at), before = w.slice(Math.max(0, at - 3), at).join(' ');
+  return /(^| )(some|sum|bit of|peu de|peu d|trained|enjoyed|did|fait)$/.test(before) || (/^(at|au|en|a|l|was|etais|la|in)$/.test(w[g.i - 1] ?? '') && !/(^| )(de|d|of|for|pour)$/.test(between.join(' ')));
+};
 /** Who is speaking about whom: is this person the one who acts? */
 function acts(t: readonly Token[], i: number, j: number, next: Atom | undefined): boolean {
   const w = (k: number) => t[k]?.w ?? '';
@@ -363,7 +368,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     // "dessiner des logos pour un client"
     if ((s.k === 'business' || s.k === 'part') && f.act?.a === 'hobby' && /^hobby:(drawing|painting|crafts|photography)$/.test(f.act.id) && l === 'none' && far <= 3) return true;
     // "coding on my school project": where the work comes from.
-    if (isTag(s, 'class') && f.subject && f.has('work', 'homework') && linking) return true;
+    if (isTag(s, 'class') && f.subject && f.has('work', 'homework') && linking) return !(timeBetween && /(^| )(was|were|had|went|etais)( |$)/.test(w.slice(g.j, a.i).join(' '))); // "studied maths 9:45-10 was at school 8-5": two things
     const vague = !f.act && !f.subject && !f.business && !f.muscle && !f.has('exam', 'class', 'homework', 'cards', ...drinkTags, 'people', 'company');
     if (vague && f.has('work', 'play', 'watch', 'session')) return s.k !== 'mood' && s.k !== 'body' && !(f.has('work') && isTag(s, 'play', 'watch', 'people', ...drinkTags)) && !(f.has('work') && s.k === 'act' && ['scrolling', 'video-games', 'masturbation', 'rest', 'nap', 'meal', 'social'].includes(s.a));
     if (drinkTags.some((x) => isTag(s, x))) return f.has(...drinkTags);
@@ -374,7 +379,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
       case 'business': case 'part': return f.business || f.act?.a === 'business' || (f.act?.a === 'scrolling' && g.tags.has('post'));
       case 'muscle': case 'exercise': return gym;
       case 'act': {
-        if (!f.act) return (f.has('session') || (f.has('people', 'company') && ['social', 'family', 'meal'].includes(s.a)) || (f.has('class') && ['hobby', 'sport', 'transport'].includes(s.a)) || (f.muscle && s.sport === 'gym') || (f.business && s.a === 'business')) && !f.subject;
+        if (!f.act) return (f.has('session') || (f.has('people', 'company') && ['social', 'family', 'meal'].includes(s.a)) || (f.has('class') && ['hobby', 'sport', 'transport'].includes(s.a) && !(s.a !== 'transport' && apart(w, g, a.i))) || (f.muscle && s.sport === 'gym') || (f.business && s.a === 'business')) && !f.subject;
         if (f.act.id === s.id) return true;
         if (f.has('watch') && (s.a === 'hobby' || f.act.a === 'hobby')) return true;
         if (f.act.a === 'sport' && s.a === 'sport') return f.act.id === 'sport:sport' || s.id === 'sport:sport' || (f.act.sport === s.sport);
