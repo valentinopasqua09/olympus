@@ -17,3 +17,13 @@ describe('a lesson that I give', () => {
   it.each(['gave 2 lessons 40€', 'donné 2 cours de maths, 40€', 'donné 2 cours de soutien 40€', 'earned 40€ giving lessons'])('is neither my class nor my revision: %s', (t) => { const u = read(t); expect(u.blocks.map((b) => [b.activity, b.subject])).toEqual([['chores', null]]); expect(u.money.map((m) => [m.type, m.cents])).toEqual([['revenue', 4000]]); });
   it('the class I sit in stays a class', () => { expect(read('had 2 lessons').blocks[0]!.activity).toBe('class'); });
 });
+describe('twenty other sentences of a tired evening', () => {
+  const lines = (t: string) => read(t).blocks.map((b) => [b.subject ?? b.activity, b.end - b.start]);
+  it.each(['matinée perdue sur insta', 'après-midi perdu sur tiktok', 'aprem gâchée sur tiktok', 'spent my morning on tiktok', 'spent my evening on my phone'])('a lost morning is a slip: %s', (t) => { expect(read(t).slips.scrolling).toBe(1); });
+  it('"out at 6" is the end of the class, not its beginning, nor an evening out', () => { for (const t of ['chem lab went long, out at 6', 'cours de chimie, sorti à 18h']) expect(read(t).blocks).toMatchObject([{ activity: 'class', subject: 'chemistry', start: 960, end: 1080 }]); expect(read('school, got out at 5').blocks).toMatchObject([{ activity: 'class', end: 1020 }]); expect(read('cours, sorti à 20h avec léa').blocks.at(-1)).toMatchObject({ activity: 'social', start: 1200 }); });
+  it('the page of a site is not the page of a book', () => { expect(read('coded the login page 2 to 6').blocks).toMatchObject([{ start: 840, end: 1080 }]); expect(lines('maths page 2 to 6 1h')).toEqual([['maths', 60]]); });
+  it('what I did instead of the class', () => { for (const t of ['skipped class to finish the cs project, 5h straight', "séché le cours de maths pour finir le projet d'info, 5h"]) { expect(lines(t)).toEqual([['cs', 300]]); expect(read(t).notDone).toHaveLength(1); } expect(lines('skipped class to sleep')).toEqual([]); });
+  it('late for physics: a class, not revision', () => { expect(read('late for physics lol. then lab til 1').blocks.every((b) => b.activity === 'class')).toBe(true); });
+  it('a bill is money that goes', () => { expect(read('invoiced the client 200€, paid').money).toMatchObject([{ type: 'revenue', cents: 20000 }]); for (const t of ['facture edf 60€', 'facture électricité 60€']) expect(read(t).money).toMatchObject([{ type: 'cost', cents: 6000 }]); });
+  it('the café is only the place, and useful hours are the same hours', () => { expect(lines('3h de maths mais franchement que 1h30 utile')).toEqual([['maths', 180]]); expect(lines('worked at the cafe on my pitch deck 2h')).toEqual([['business', 120]]); expect(lines('travaillé au café 9h-12h')).toEqual([['chores', 180]]); });
+});

@@ -4,7 +4,7 @@ import type { Clock, Moment, Time } from './times.ts';
 import type { ReadingContext } from './types.ts';
 import { table } from './text.ts';
 
-export interface Draft { activity: Activity | 'wake' | 'bed'; times: Time[]; writtenAt: number; title: string; /** "Back at 4, physics 1h": not before I came home. */ since?: Clock; /** Known from the schedule. */ known?: { start: number; end: number } | undefined; /** How long it usually lasts, when that is known better: three episodes, two films. */ usual?: number | undefined }
+export interface Draft { activity: Activity | 'wake' | 'bed'; times: Time[]; writtenAt: number; title: string; subject?: string | null; /** "Back at 4, physics 1h": not before I came home. */ since?: Clock; /** Known from the schedule. */ known?: { start: number; end: number } | undefined; /** How long it usually lasts, when that is known better: three episodes, two films. */ usual?: number | undefined }
 export interface Placed { start: number; end: number; said: { start: number | null; end: number | null; minutes: number | null; vague: boolean }; sure: number }
 
 const LENGTH: Record<Activity, number> = { study: 60, anki: 20, class: 120, exam: 120, sport: 60, business: 60, meal: 40, social: 110, family: 110, hobby: 50, chores: 35, transport: 30, rest: 30, nap: 30, scrolling: 30, 'video-games': 60, alcohol: 30, masturbation: 10, other: 45 };
@@ -129,7 +129,7 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
     if (said.start !== null) { start = said.start; end = said.end ?? (d.known && start < d.known.end ? d.known.end : start + usual); if (said.end === null) { const stop = busy.filter(([a]) => a > start).map(([a]) => a).sort((x, y) => x - y)[0]; if (stop !== undefined && stop < end && stop - start >= 10) end = stop; if (d.writtenAt - start >= 10) end = Math.min(end, Math.ceil(d.writtenAt / 5) * 5); sure *= 0.75; } }
     // "Chem class this morning": my timetable knows the hours.
     else if (d.known && (!n.time || (n.time.part !== undefined && !n.time.until && !n.time.before && !n.time.after && Math.min(d.known.end, window(n.time.part)[1]) - Math.max(d.known.start, window(n.time.part)[0]) >= 45))) { /* Up at 9:30, class or exam from 8: I came late. */ start = wake !== null && wake > d.known.start ? wake + 20 : d.known.start; end = said.end ?? (said.minutes !== null ? start + said.minutes : Math.max(d.known.end, start + (d.activity === 'exam' ? d.known.end - d.known.start : 30))); sure *= 0.8; }
-    else if (said.end !== null) { end = said.end; const from = before < end - 10 ? before : end - usual; /* "class till 5": the whole day at school */ start = d.activity === 'class' ? Math.max(from, Math.min(Math.max(480, morning + 30), end - 60)) : Math.max(from, end - 2.5 * usual); sure *= 0.6; }
+    else if (said.end !== null) { end = said.end; const from = before < end - 10 ? before : end - usual; /* "class till 5": the whole day at school */ start = d.activity === 'class' && d.subject ? /* One lesson, not a day of school. */ Math.max(from, end - 120) : d.activity === 'class' ? Math.max(from, Math.min(Math.max(480, morning + 30), end - 60)) : Math.max(from, end - 2.5 * usual); sure *= 0.6; }
     else {
       const x = n.time, want = n.minutes ?? usual;
       sure *= n.minutes !== undefined ? 0.6 : 0.4;
