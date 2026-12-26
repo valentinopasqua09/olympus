@@ -730,6 +730,8 @@ export function read(text: string, context: ReadingContext, late = false): Readi
   for (const g of groups) if (g.tags.has('exam') && !g.neg && !g.skip && g.day === 'today' && !g.facts.length) {
     const next = w.slice(g.j, g.j + 6).join(' '), said = /^(is |est |c est |it s |will be )?(on |le |this |ce |pour |for )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)( (?!dernier|passe)|$)/.test(next), before = /(^| )(monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)( i have| j ai| on a| we have)?( a| an| un| une| my| mon| ma)?$/.test(w.slice(Math.max(0, g.i - 5), g.i).join(' '));
     if ((said || before) && !w.slice(Math.max(0, g.i - 6), g.i).some((x) => /^(had|eu|passe|did|fait|was|last|went|got)$/.test(x)) && g.senses.some((s) => s.k === 'subject' || s.k === 'concept')) g.day = 'tomorrow';
+    // "Exam on friday so tomorrow I must do 3h": no subject, and not today: those three hours are not an exam.
+    else if (said && !g.senses.length && !g.times.length && !/ (was|went|etait) /.test(` ${w.slice(g.j, g.j + 5).join(' ')} `) && !w.slice(Math.max(0, g.i - 6), g.i).some((x) => /^(had|eu|passe|did|fait|was|last|went|got)$/.test(x))) g.dropped = true;
   }
   const lonelyTimes = attach(times, groups, atoms, w);
   // "Scrolling 0h", "0 min of sport": I did not do it.

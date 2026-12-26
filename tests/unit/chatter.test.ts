@@ -418,3 +418,66 @@ describe('what I said next is not swallowed (81,462 things told with an hour, re
   it('the phone after another thing, and a book on the phone', () => { expect(what('cleaning anyway was on my phone 20 min')).toEqual(['chores', 'scrolling']); expect(what("j'ai lu un livre sur mon téléphone pendant 1h")).not.toContain('scrolling'); });
   it('a doctor who says no is not a friend who offers a beer', () => { expect(what('they offered me a beer and i said no chilled with people at 4pm')).toEqual(['social']); expect(read('doctor said no sport for 2 weeks').blocks.some((b) => b.activity === 'sport')).toBe(false); });
 });
+describe('my work for the test of tomorrow is my work of today (found by playing three evenings)', () => {
+  const exam = (text: string) => read(text).tomorrow.find((x) => x.activity === 'exam');
+  it('the hours are mine, and the exam is kept', () => {
+    for (const t of ['maths 18h-19h30 pour le contrôle de demain', "maths 6 to 7:30 for tomorrow's test", 'maths 6pm-7:30pm for the test tomorrow', "ensuite maths 18h-19h30 pour le contrôle de demain, mum made pasta"]) { expect([t, lines(t)]).toEqual([t, [['maths', 1080, 1170]]]); expect([t, exam(t)?.subject, exam(t)?.exam?.days, exam(t)?.exam?.start ?? null]).toEqual([t, 'maths', 1, null]); }
+    expect(names('maths 1h30 for the physics exam tomorrow then dinner')[0]).toEqual(['maths', 90]); expect(exam('maths 1h30 for the physics exam tomorrow then dinner')?.subject).toBe('physics');
+    expect(names("anki 20 min pour le partiel de chimie demain et tiktok 1h")).toEqual([['anki', 20], ['scrolling', 60]]); expect(lines('maths 18h-19h30 pour demain')).toEqual([['maths', 1080, 1170]]);
+  });
+  it('an exam of friday, of next monday, of next week', () => {
+    for (const [t, day] of [['maths 18h-19h30 pour le contrôle de vendredi', 5], ["maths 2h for friday's test", 5], ['maths 2h pour le partiel de lundi prochain', 1]] as const) expect([t, names(t)[0]![0], exam(t)?.exam?.weekday]).toEqual([t, 'maths', day]);
+    expect(names("maths 2h pour l'exam de la semaine prochaine")).toEqual([['maths', 120]]); expect(exam("maths 2h pour l'exam de la semaine prochaine")).toMatchObject({ later: true });
+  });
+  it('what is still to do is not done', () => { for (const t of ["je dois faire 2h de physique pour l'exam de demain", 'il me reste 1h de maths pour demain', 'il me reste 1h de maths pour le contrôle de demain', 'maths 2h à faire pour le contrôle de demain', '1h of maths left for the test tomorrow', '1h of maths left', "j'ai encore 2h de maths à faire", 'i still have 2h of maths to do', 'demain maths 18h-19h30 pour le contrôle', 'i will do 2h of maths for the test tomorrow', 'maths exam tomorrow at 10']) expect([t, read(t).blocks]).toEqual([t, []]); });
+  it('done all the same', () => { expect(names("j'avais 2h de maths à faire, j'ai fini")).toEqual([['maths', 120]]); expect(names("j'ai mis 2h à faire mes maths")).toEqual([['maths', 120]]); expect(names('left school at 5, maths 1h')).toEqual([['maths', 60]]); expect(exam('il me reste 1h de maths pour le contrôle de demain')?.subject).toBe('maths'); });
+  it('an exam on friday is not three hours of exam today', () => {
+    for (const t of ['no chem today but exam on friday so tomorrow i must do 3h', 'exam on friday', 'contrôle vendredi donc demain je dois faire 3h']) expect([t, read(t).blocks]).toEqual([t, []]);
+    expect(names('maths exam on friday so i did 3h then gym')[0]).toEqual(['maths', 180]); expect(names("contrôle de physique jeudi donc j'ai bossé 2h")).toEqual([['physics', 120]]); expect(names('exam on friday so i did 3h')).toEqual([['study', 180]]); expect(names('exam 2h')).toEqual([['exam', 120]]);
+  });
+  it('after school, until 9 is the evening', () => {
+    for (const t of ['gym 1h after school, then physics exercises until 9', "muscu 1h après les cours puis physique jusqu'à 9h", 'this evening gym 1h, physics until 9']) expect([t, lines(t).at(-1)![0], lines(t).at(-1)![2]]).toEqual([t, 'physics', 1260]);
+    expect(lines('gym after school, maths at 8 this morning').at(-1)).toEqual(['maths', 480, 540]); expect(lines("ce soir gym 1h, ce matin maths jusqu'à 9h").at(-1)![2]).toBe(540); expect(lines('class 8 to 10, gym after class then maths until 12').at(-1)![2]).toBe(720);
+  });
+  it('a total is not seven hours more', () => {
+    for (const t of ['cours 8h-midi, cours sept heures en tout la journée', 'class 8 to 12, 7 hours of class in total', 'cours 8h-12h, 7h de cours en tout']) expect([t, lines(t)]).toEqual([t, [['class', 480, 720]]]);
+    expect(names('cours 7h en tout')).toEqual([['class', 420]]); expect(names('maths 1h, chimie, puis maths deux heures en tout').map(([n]) => n)).toEqual(['maths', 'chemistry']);
+  });
+});
+describe('home at 6:30, then maths 8 to 9:30 (written by hand on 26 December)', () => {
+  it('eight is eight in the evening when I am already home', () => {
+    for (const t of ['got home at 6:30 then maths 8 to 9:30', 'back at 6:30, ate, revised maths from 8 to 9:30', 'home at 6, maths 8 to 9:30']) expect([t, lines(t).at(-1)]).toEqual([t, ['maths', 1200, 1290]]);
+    expect(lines('maths 8 to 9, home at 6 then gym 7 to 8')).toEqual([['maths', 480, 540], ['running', 1140, 1200]].map((x) => (x[0] === 'running' ? [read('gym 1h').blocks[0]!.sport ?? 'sport', ...x.slice(1)] : x)));
+    expect(lines('I got up at 6 30 went for a run came back at 7 15 and studied until 9').at(-1)![2]).toBe(540); expect(lines('home at 6am, slept, maths 2 to 4').at(-1)).toEqual(['maths', 840, 960]);
+  });
+  it('maths at 18:00 are not a class', () => {
+    for (const t of ['levé 7h, cours, rentré à 17h, maths 18h-19h30', 'up at 7, class, home at 5, maths 6 to 7:30', 'cours, maths 18h-19h30']) expect([t, read(t).blocks.at(-1)]).toMatchObject([t, { activity: 'study', subject: 'maths', start: 1080 }]);
+    expect(read('class, maths 8 to 10, physics 10 to 12').blocks.every((b) => b.activity === 'class')).toBe(true);
+  });
+  it('done today, and tomorrow is tomorrow', () => {
+    expect(names("gym 1h et demain j'ai maths à 8h")).toEqual(names('gym 1h')); expect(read("gym 1h et demain j'ai maths à 8h").tomorrow[0]).toMatchObject({ subject: 'maths' }); expect(read("j'ai eu 14 en maths et demain j'ai physique à 8h")).toMatchObject({ blocks: [], grades: [{ subject: 'maths', value: 14 }] });
+  });
+  it('small things', () => {
+    expect(names('salle fermée donc 30 pompes et 20 min de gainage à la maison').map(([, m]) => m)).toEqual([20]); expect(names('anki 20 min then maths exercises 4 to 9, 1h20').at(-1)).toEqual(['maths', 80]);
+    expect(lines('révisé la physique... non la chimie de 20h à 21h30')).toEqual([['chemistry', 1200, 1290]]); expect(read('did maths, no chemistry').blocks).toHaveLength(1);
+    for (const [t, n] of [['pris un verre avec des potes à 19h, 2 bières', 2], ['had a drink with friends at 7, 2 beers', 2], ['un verre avec Tom', 1], ['un verre de vin et 2 bières', 3]] as const) expect([t, read(t).drinks]).toEqual([t, n]);
+  });
+});
+describe('whole evenings, as they are typed (26 December)', () => {
+  it('what I had planned is not done because something else was', () => {
+    const r = read("j'avais prévu de bosser la physique mais j'ai joué à fifa de 18h à 20h avec mon frère. ensuite 45 min de chimie quand même"); expect(r.blocks.map((b) => b.subject ?? b.activity)).toEqual(['video-games', 'chemistry']); expect(r.notDone[0]).toMatchObject({ subject: 'physics' });
+    expect(read("je comptais bosser la chimie mais j'ai dormi").blocks).toEqual([]); expect(names("j'avais prévu la physique, je l'ai fait quand même").map(([n]) => n)).toEqual(['physics']);
+  });
+  it('the phone after dinner has its own hour', () => { for (const t of ['dinner, phone until 10', "dîner puis tel jusqu'à 22h"]) expect([t, lines(t).map((x) => x[0]), lines(t).at(-1)![2]]).toEqual([t, ['meal', 'scrolling'], 1320]); expect(names('phone call until 10').map(([n]) => n)).not.toContain('scrolling'); });
+  it('a gap in the school day', () => { for (const t of ["bahut 8h-17h avec un trou de 10 à 11 où j'ai fait mes anki", 'school 8-5 with a gap from 10 to 11 where i did anki']) expect([t, lines(t)]).toEqual([t, [['class', 480, 1020], ['anki', 600, 660]]]); });
+  it('what follows two points is inside the hours', () => {
+    expect(lines("cours le matin, l'aprem bibliothèque 14h-17h : 1h30 de maths puis 1h de physique").slice(-2)).toEqual([['maths', 840, 930], ['physics', 930, 990]]); expect(lines('bossé de 14h à 17h : 2h de maths')).toEqual([['maths', 840, 960]]); expect(lines('bossé de 14h à 17h, maths 1h')).toHaveLength(2);
+    for (const t of ["j'ai passé la soirée avec ma copine de 19h à 23h, resto puis série", 'spent the evening with my girlfriend 7 to 11, restaurant then a series']) expect([t, lines(t)]).toEqual([t, [['social', 1140, 1380]]]); expect(lines('friends 7 to 9 then a movie')).toHaveLength(2);
+  });
+  it('stuck on an exercise is an hour of work, and an afternoon counts once', () => {
+    expect(names("bloqué sur un exo de physique pendant 1h, abandonné, joué à valo 1h30").map(([n, m]) => [n, m])).toEqual([['physics', 60], ['video-games', 90]]); expect(read('bloqué tiktok 2h').blocks.map((b) => b.activity)).not.toContain('study');
+    for (const t of ["j'ai bossé tout l'aprem mais genre avec des pauses, maths surtout, 14h-18h", 'worked all afternoon but with breaks, mostly maths, 2 to 6']) expect([t, lines(t)]).toEqual([t, [['maths', 840, 1080]]]); expect(lines('worked all morning, maths 2 to 4')).toHaveLength(2);
+  });
+  it('the canteen with friends is at lunch time', () => { for (const t of ['cours 8h-midi, cantine avec les potes, maths 17h30-18h15', 'class 8 to 12, canteen with friends']) expect([t, lines(t)[1]![1]]).toEqual([t, 750]); });
+  it('an oral has a grade, a parcel is work', () => { expect(read('maths oral at 5 went badly, 6/20')).toMatchObject({ blocks: [{ activity: 'exam', subject: 'maths' }], grades: [{ value: 6 }] }); for (const t of ['etsy shop: 3 orders, 20 min packing', "boutique etsy: 3 commandes, 20 min d'emballage"]) expect([t, names(t)]).toEqual([t, [['business', 20]]]); });
+});

@@ -40,6 +40,8 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
   interface State { cost: number; at: ([number, number] | null)[]; last: number; wake: number | null; taken: [number, number][] }
   let beam: State[] = [{ cost: 0, at: [], last: 0, wake: null, taken: [] }];
   const outside = (d: Draft, m: number) => { const h = HOURS[d.activity] ?? [6, 28], u = (USUAL[d.title] ?? USUAL[d.activity]) ?? [8, 26]; return (m < h[0] * 60 || m > h[1] * 60 ? 2.5 : 0) + (m < u[0] * 60 || m > u[1] * 60 ? 0.9 : 0); };
+  /** Not before I came home. "Up at 6:30, a run, back at 7:15" is the morning; with nothing just before it, home at 6:30 is the evening. */
+  const homes = drafts.map((d) => (s: State): number => { const l = (d.since ?? []).map(([m]) => m).filter((m) => m <= d.writtenAt), from = Math.max(s.wake ?? 0, s.last), soon = l.find((m) => from > 0 && m < 660 && m >= from && m - from <= 180); if (soon !== undefined) return soon; const late = l.filter((m) => m >= 660); return late.length ? Math.min(...late) : 0; });
   drafts.forEach((d, i) => {
     const n = needs[i]!, options: [number, number, number][] = [];
     const usual = d.activity === 'wake' || d.activity === 'bed' ? 0 : lengthOf(d);
@@ -47,8 +49,12 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
     if (!options.length && n.from) for (const [a, c] of n.from) { options.push([a, a + (n.minutes ?? usual), c]); if (d.activity === 'bed' && a < 480) options.push([a + 1440, a + 1440, c]); }
     if (!options.length && n.to) for (const [b, c] of n.to) options.push([b - (n.minutes ?? Math.min(usual, 60)), b, c]);
     // "had dinner then we played cards until 10": what follows a dinner is in the evening.
-    const table = eats(d) && d.title === 'dinner' ? context.dinner - 60 : eats(d) && d.title === 'lunch' ? context.lunch - 60 : 0;
-    if (!options.length) { for (const s of beam) { s.at.push(null); s.last = Math.max(s.last, table); } return; }
+    const table = eats(d) && d.title === 'dinner' ? context.dinner - 60 : eats(d) && d.title === 'lunch' ? context.lunch - 60
+      // "Gym after school, then physics until 9", "this evening gym, maths until 9": nine in the evening. Not when a class of this message ended in the morning.
+      : n.time?.after === 'class' && !needs.some((x, k) => drafts[k]!.activity === 'class' && x.to?.every(([m]) => m < 840 || m > 1200)) ? 930 : !n.time?.after && !n.time?.before && !n.time?.until && n.time?.part === 'evening' ? 1080 : !n.time?.after && !n.time?.before && !n.time?.until && n.time?.part === 'afternoon' ? 780 : 0;
+    if (!options.length) { for (const s of beam) { s.at.push(null); s.last = Math.max(s.last, table, homes[i]!(s)); } return; }
+    // "Got home at 6:30 then maths 8 to 9:30": home from school is not at 6:30 in the morning, and eight is eight in the evening.
+    for (const s of beam) s.last = Math.max(s.last, homes[i]!(s));
     const next: State[] = [];
     for (const s of beam) for (const [a, b, c] of options) {
       let cost = s.cost + c + outside(d, n.from || d.activity === 'bed' || (n.minutes === undefined && !(s.wake !== null && b > s.wake && b - s.wake <= 180) && ['sport', 'study', 'business'].includes(d.activity)) ? a : b);
@@ -61,6 +67,8 @@ export function place(drafts: readonly Draft[], context: ReadingContext): { plac
         if (a < 330) cost += 2;
         // "Guitar at 8 this morning" is not at 20:00.
         const half = n.from ? n.time?.part : undefined; if ((half === 'morning' && a >= 780) || (half === 'afternoon' && (a < 690 || a > 1200)) || (half === 'evening' && a < 1000)) cost += 2.5;
+        // "Maths until 9 this morning" does not end at 21:00.
+        if (!n.from && n.to && !n.time?.after && ((n.time?.part === 'morning' && b >= 840) || (n.time?.part === 'evening' && b < 1080))) cost += 2.5;
         if ((n.to ? b : a) > d.writtenAt + 15) cost += 9;
         for (const [x, y] of s.taken) { const over = Math.min(b, y) - Math.max(a, x); if (over > 5) cost += Math.min(1.6, 0.4 + over / 60); }
         if (d.activity !== 'class' && d.activity !== 'exam') for (const k of context.classes) if (Math.min(b, k.end) - Math.max(a, k.start) > 20) cost += 0.35;

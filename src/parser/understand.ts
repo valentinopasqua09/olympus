@@ -452,7 +452,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (item.slip && item.sure < 0.6) { if ((g.tags.has('earn') || g.tags.has('spend')) && !g.tags.has('play') && !g.times.length) return; item.asks = item.slip; item.slip = null; items.push(item); return; }
       // "two classes, physics at 8 and maths at 10", "class from 1 to 5, amphi de maths"
       const lastItem = items.at(-1);
-      if (item.activity === 'study' && !g.tags.has('work') && !g.tags.has('homework') && ['comma', 'and'].includes(g.link) && item.times.some((t) => t.from) && lastItem?.activity === 'class' && lastItem.text === n && !lastItem.times.some((t) => t.from && t.to) && (lastItem.subject === null ? !lastItem.times.length : lastItem.listed)) { item.activity = 'class'; item.listed = true; if (lastItem.subject === null) items.pop(); }
+      if (item.activity === 'study' && !g.tags.has('work') && !g.tags.has('homework') && ['comma', 'and'].includes(g.link) && /* "Class, maths 6 to 7:30", "cours, rentré à 17h, maths 18h": the school is closed. */ item.times.some((t) => t.from?.some(([m]) => m >= 450 && m < 1050)) && !/ (home|back|rentree?s?) /.test(` ${reading.tokens.slice(lastItem?.group.j ?? g.i, g.i).map((t) => t.w).join(' ')} `) && lastItem?.activity === 'class' && lastItem.text === n && !lastItem.times.some((t) => t.from && t.to) && (lastItem.subject === null ? !lastItem.times.length : lastItem.listed)) { item.activity = 'class'; item.listed = true; if (lastItem.subject === null) items.pop(); }
       // "cours de maths de 8h à 10h puis physique de 10h à 12h": the next hour of class.
       const until = lastItem?.activity === 'class' && lastItem.text === n ? lastItem.times.find((t) => t.from && t.to)?.to : undefined, next = item.times.find((t) => t.from && t.to)?.from;
       // "maths class 9 to 11, then maths again 11 to 1": the second one is mine.
@@ -498,6 +498,12 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
     });
     // "Back at 4. Physics 1h": what I tell next was not before I came home.
     for (const g of reading.groups) { const x = g.senses.length === 0 && !g.neg && !g.skip && g.day === 'today' ? g.times[0] : undefined; if (!x || g.times.length !== 1 || !(x.from ?? x.to) || (x.from && x.to) || !/(^| )(home|rentre|rentree|rentres|revenu|revenue)( |$)/.test(g.words.join(' '))) continue; const next = items.find((y) => y.text === n && y.group.i >= g.j); if (next && !/(^| )(before|avant|earlier|plus tot)( |$)/.test(reading.tokens.slice(g.j, next.group.i).map((t) => t.w).join(' '))) next.since = (x.from ?? x.to)!; }
+    // "Got home at 6:30 then maths 8 to 9:30", "back at 6, ate, chemistry 8 to 9": the same, when the hour stands alone.
+    for (const x of [...reading.lonelyTimes, ...reading.groups.flatMap((y) => (y.neg || y.day !== 'today' ? [] : y.times))]) {
+      if (!(x.from ?? x.to) || (x.from && x.to) || x.minutes !== undefined) continue; const l = reading.tokens.slice(Math.max(0, x.i - 5), x.i).map((t) => t.w), at = l.findLastIndex((y) => /^(home|back|rentre|rentree|rentres|revenu|revenue)$/.test(y));
+      if (at < 0 || !l.slice(at + 1).every((y) => /^(home|at|by|around|about|a|vers|chez|moi|la|the|maison|from|du|de|des|school|class|work|lycee|cours|fac|uni|bahut|taf|boulot|d|ecole|l)$/.test(y)) || l[at - 1] === 'stayed') continue;
+      const next = items.find((y) => y.text === n && y.group.i >= x.j); if (next && !next.since && !/(^| )(before|avant|earlier|plus tot)( |$)/.test(reading.tokens.slice(x.j, next.group.i).map((t) => t.w).join(' '))) next.since = (x.from ?? x.to)!;
+    }
     // "Party from 8pm, home at 1", "soirée à 21h, rentré à 1h": coming home is the end of it.
     for (const x of [...reading.lonelyTimes, ...reading.groups.flatMap((y) => (y.neg || y.day !== 'today' ? [] : y.times))]) if (x.from && !x.to && x.minutes === undefined && reading.tokens.slice(Math.max(0, x.i - 3), x.i + 1).some((t) => /^(home|maison|rentre|rentree|rentres)$/.test(t.w))) {
       const night = items.findLast((y) => y.text === n && y.group.j <= x.i), t = night?.times.length === 1 ? night.times[0]! : null; if (night?.title === 'watching' && /^(movie night|soiree film)$/.test(night.group.words.join(' '))) Object.assign(night, { activity: 'social', title: 'friends' }); // and I came home: it was somewhere else
@@ -568,6 +574,11 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
   for (let k = items.length - 1; k >= 0; k--) { const x = items[k]!; if (x.activity === 'study' && !x.subject && !x.times.length && /^(studied|revised|etudie|revise)$/.test(x.group.words.join(' ')) && items.some((y) => y !== x && y.text === x.text && y.activity === 'study')) items.splice(k, 1); }
   // "Worked on my store 9 to 11 (product photos)": what is between brackets is that work, not photography.
   items = items.filter((x, k) => { const b = items[k - 1]; return !(b?.activity === 'business' && b.times.length && x.activity === 'hobby' && x.text === b.text && !x.times.length && /\((\w+ ){0,2}$/.test(texts[x.text]!.text.slice(b.group.from, x.group.from))); });
+  // "Spent the evening with my girlfriend 7 to 11, restaurant then a series": that is what we did in these hours.
+  for (let k = 0; k < items.length; k++) {
+    const x = items[k]!; if (!['social', 'family'].includes(x.activity) || !x.times.some((t) => t.from && t.to)) continue;
+    while (items[k + 1]) { const y = items[k + 1]!, said = texts[x.text]!.text.slice(Math.max(0, x.group.from - 40), y.group.from).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), own = said.split(/[.!?;\n]\s/); if (y.text !== x.text || y.times.length || !(['social', 'meal'].includes(y.activity) || y.title === 'watching') || !/\b(evening|soiree|afternoon|aprem|apres-midi|night|day|journee)\b[^.;!?]*\b(with|avec)\b/.test(own.at(-1)!) || y.group.i - x.group.j > 16) break; items.splice(k + 1, 1); }
+  }
   // "At the library from 2 to 6: 2h maths, 1h chem, 1h break": the parts follow each other inside these hours.
   for (let k = 0; k < items.length; k++) {
     const x = items[k]!, range = x.times.length === 2 ? x.times.find((t) => t.from && t.to) : undefined, own = x.times.find((t) => t.minutes !== undefined && !t.from && !t.to); if (x.activity !== 'study' || !x.subject || !range || !own) continue;
@@ -582,10 +593,13 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
     const whole = all.times[0]!; if (!t0 && whole.minutes !== undefined && !whole.from && !whole.to) { const parts = items.slice(k + 1).filter((x) => x.text === all.text), end = parts.findIndex((x) => x.activity !== 'study' || (!x.subject && /^(study|studied|)$/.test(x.title)) || x.times.length !== 1 || x.times[0]!.minutes === undefined || x.times[0]!.from), mine = end < 0 ? parts : parts.slice(0, end), apart = /^(then|and)$/.test(mine[0]?.group.link ?? ''); if (mine.length > 1 && !apart && Math.abs(mine.reduce((s, x) => s + x.times[0]!.minutes!, 0) - whole.minutes) <= 5) items.splice(k, 1); continue; }
     if (!t0) continue;
     const parts: Item[] = []; for (const x of items.slice(k + 1)) { if (x.text !== all.text || x.activity !== 'study' || !x.subject || x.times.length !== 1 || x.times[0]!.minutes === undefined || x.times[0]!.from) break; parts.push(x); }
-    const sum = parts.reduce((s, x) => s + x.times[0]!.minutes!, 0); if (parts.length < 2) continue;
-    const start0 = t0.from!.find(([a]) => t0.to!.some(([b]) => Math.abs(b - a - sum) <= 15)); if (!start0) continue;
+    // "Library 14h-17h: 1h30 of maths, 1h of physics, the rest on insta": what follows the two points is inside, even when it does not fill it.
+    const colon = !!parts[0] && /:\s/.test(texts[all.text]!.text.slice(all.group.from, parts[0].group.from)), sum = parts.reduce((s, x) => s + x.times[0]!.minutes!, 0); if (parts.length < (colon ? 1 : 2)) continue;
+    const start0 = t0.from!.find(([a]) => t0.to!.some(([b]) => Math.abs(b - a - sum) <= 15 || (colon && b > a && b - a <= 600 && sum <= b - a + 15 && sum * 2 >= b - a))); if (!start0) continue;
     let at = start0[0]; for (const x of parts) { const m = x.times[0]!.minutes!; x.times = [{ ...x.times[0]!, from: [[at, start0[1]]] }]; at += m; } items.splice(k, 1);
   }
+  // "Worked all afternoon, mostly maths, 2 to 6": these hours are the afternoon, not something on top of it.
+  for (let k = 0; k + 1 < items.length; k++) { const x = items[k]!, y = items[k + 1]!; if (x.activity === 'study' && !x.subject && x.times.length === 1 && x.times[0]!.part && x.times[0]!.full && x.times[0]!.minutes === undefined && y.activity === 'study' && y.subject && y.text === x.text && y.times.some((t) => t.from?.some(([m]) => ({ morning: m >= 360 && m < 780, afternoon: m >= 720 && m < 1140, evening: m >= 1020, day: true })[x.times[0]!.part!]) && t.to) && !/[.!?;\n]\s|\b(then|puis|ensuite|also|aussi)\b/i.test(texts[x.text]!.text.slice(x.group.to, y.group.from))) items.splice(k, 1); }
   // "Worked 9 to 12, maths and physics", "bossé de 14h à 19h, maths puis chimie": the subjects share these hours, none of them comes on top.
   const shares = new Map<Item, Item[]>();
   for (let k = 0; k < items.length; k++) {
@@ -647,7 +661,7 @@ function sameHours(a: Item['times'], b: Item['times']): boolean {
 /** The meal named in "dinner with my mother", "déjeuner chez mamie". */
 function mealIn(text: string, g: Group): 'dinner' | 'lunch' | 'breakfast' | null {
   const said = text.slice(g.from, g.to).toLowerCase();
-  return /\b(dinner|supper|souper)\b|d[iî]ner/.test(said) && !/d[eé]jeuner/.test(said) ? 'dinner' : /\b(lunch|brunch)\b|d[eé]jeuner/.test(said) && !/petit/.test(said) ? 'lunch' : /breakfast|petit d[eé]j/.test(said) ? 'breakfast' : null;
+  return /\b(dinner|supper|souper)\b|d[iî]ner/.test(said) && !/d[eé]jeuner/.test(said) ? 'dinner' : /\b(lunch|brunch|cantine|canteen|cafeteria)\b|d[eé]jeuner/.test(said) && !/petit/.test(said) ? 'lunch' : /breakfast|petit d[eé]j/.test(said) ? 'breakfast' : null;
 }
 function context_(text: string, g: Group): string {
   const a = Math.max(0, g.from - 25), b = Math.min(text.length, g.to + 15);
