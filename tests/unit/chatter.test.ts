@@ -391,3 +391,30 @@ describe('what I really said is never lost (found in round l)', () => {
     for (const [t, x] of [['cours de piano 1h', 'hobby'], ['photography class 2h', 'hobby'], ['tennis class 5pm-6pm', 'tennis'], ['cours de 9h à 12h de musique', 'hobby'], ['studied maths at school 2h', 'maths']] as const) expect([t, what(t)]).toEqual([t, [x]]);
   });
 });
+describe('what I said next is not swallowed (81,462 things told with an hour, read again)', () => {
+  const what = (text: string) => read(text).blocks.map((b) => b.sport ?? b.subject ?? b.activity);
+  it('from noon to 12:30 is half an hour, not half a day', () => {
+    for (const [t, end] of [['chem from noon to 12:30', 750], ['chem from noon until 12:30', 750], ['chem from noon to 1pm', 780], ['chem from noon to 2', 840]] as const) expect([t, lines(t)]).toEqual([t, [['chemistry', 720, end]]]);
+    expect(lines('studied from after lunch to 6')[0]![2]).toBe(1080); expect(lines('vu des potes 11 heures-midi')).toEqual([['social', 660, 720]]); expect(lines('friends noon-half past twelve')).toEqual([['social', 720, 750]]);
+  });
+  it('a call to make, a question to friends, a plan for tomorrow: what I did after them is done', () => {
+    expect(lines('saw friends at 2 tomorrow i will do cs honestly was on my phone at 10:05 pm for 20 min').at(-1)).toEqual(['scrolling', 1325, 1345]); expect(read('need to study cs tomorrow sat down with my chem stuff around 9:30pm').blocks[0]).toMatchObject({ subject: 'chemistry', start: 1290 });
+    expect(what('i should call grandma some guitar for 2h25')).toEqual(['hobby']); expect(what('faut que je rappelle mamie un footing à 9h15')).toEqual(['running']); expect(what('phone cases, asked friends if they knew someone just rested at 5:50pm for 20 minutes')).toContain('rest');
+    for (const t of ['i should call grandma and do the shopping', 'i should call grandma and buy bread', 'tomorrow i will do cs', 'demain je bosse la chimie à 14h']) expect([t, what(t)]).toEqual([t, []]);
+  });
+  it('the cards of one subject are not those of the next, and half past twelve is not thirty cards', () => {
+    expect(names('anki for physics at 2pm 118 cards anki for maths at 3pm for 15 min').map(([n]) => n)).toEqual(['physics', 'maths']); expect(lines('un peu de photo de 12h05 à 12h30 cartes de maths 14h15-14h35')).toEqual([['hobby', 725, 750], ['maths', 855, 875]]);
+    expect(what('flashcards 57 cards did some chemistry at 10:30pm for 1h30')).toEqual(['anki', 'chemistry']);
+  });
+  it('the hours of school are the hours of school', () => {
+    expect(lines('a run session school from 8 to 3pm').at(-1)).toEqual(['class', 480, 900]); expect(names('cours sept heures')).toEqual([['class', 420]]); expect(names("j'étais au lycée 7h")).toEqual([['class', 420]]); expect(lines('cours 7h50')[0]!.slice(0, 2)).toEqual(['class', 470]);
+    for (const t of ["j'avais cours, et un peu de maths de 13h30 a 14 heures", 'had class and some maths from 1:30 to 2pm', 'cours et un peu de maths de 13h30 à 14h']) expect([t, lines(t).at(-1), what(t)]).toEqual([t, ['maths', 810, 840], ['class', 'maths']]); expect(read('cours de maths 8h-10h').blocks[0]).toMatchObject({ activity: 'class', subject: 'maths' });
+    expect(names('cours à peu près 8h pendant 7h')).toEqual([['class', 420]]); expect(names('studied physics had class for 8h').at(-1)).toEqual(['class', 480]); expect(names('guitar school at 9am for 8 hours').at(-1)).toEqual(['class', 480]); expect(names('music school at 9 for 4 hours')).toEqual([['hobby', 240]]);
+  });
+  it('a nap said the French way, and my night', () => {
+    expect(names('je me suis endormi pendant 30 min')).toEqual([['nap', 30]]); expect(names('fell asleep for half an hour')).toEqual([['nap', 30]]); expect(names("les courses jusqu'à 16h45, je me suis endormie une demi-heure").at(-1)).toEqual(['nap', 30]);
+    expect(read('je me suis endormi à 23h')).toMatchObject({ blocks: [], bed: 1380 }); expect(read('fell asleep at 11')).toMatchObject({ blocks: [], bed: 1380 });
+  });
+  it('the phone after another thing, and a book on the phone', () => { expect(what('cleaning anyway was on my phone 20 min')).toEqual(['chores', 'scrolling']); expect(what("j'ai lu un livre sur mon téléphone pendant 1h")).not.toContain('scrolling'); });
+  it('a doctor who says no is not a friend who offers a beer', () => { expect(what('they offered me a beer and i said no chilled with people at 4pm')).toEqual(['social']); expect(read('doctor said no sport for 2 weeks').blocks.some((b) => b.activity === 'sport')).toBe(false); });
+});

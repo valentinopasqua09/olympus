@@ -52,8 +52,8 @@ export function tokenize(raw: string): Token[] {
     end = at + w.length;
     if (/^\d/.test(w)) out.push({ w, kind: 'number', from, to, glued });
     else if (/^[a-z]/.test(w)) { const accent = /[àâçéèêëîïôöùûü]/i.test(raw.slice(from, to).normalize('NFC')); for (const part of GLUE_SPLIT[w] ?? [w]) out.push({ w: part, kind: 'word', from, to, glued, ...(accent ? { accent } : {}) }); }
-    // A dash inside a word ("demi-heure") is only a space.
-    else if (/[.,;:!?/€$%+&\n-]/.test(w) && !(w === '-' && !/\d/.test(clean[at + 1] ?? '') && !/\d|h|m/.test(clean[at - 1] ?? '') && /[a-z]/.test(clean[at + 1] ?? ''))) out.push({ w, kind: 'sign', from, to, glued });
+    // A dash inside a word ("demi-heure") is only a space, but "noon-half past one" and "10 heures-midi" go from an hour to another.
+    else if (/[.,;:!?/€$%+&\n-]/.test(w) && !(w === '-' && !(/(^|[^a-z])(noon|midday|midi|midnight|minuit|heures?|hours?)$/.test(clean.slice(Math.max(0, at - 9), at)) && /^(half|quarter|noon|midday|midi|midnight|minuit)([^a-z]|$)/.test(clean.slice(at + 1, at + 10))) && !/\d/.test(clean[at + 1] ?? '') && !/\d|h|m/.test(clean[at - 1] ?? '') && /[a-z]/.test(clean[at + 1] ?? ''))) out.push({ w, kind: 'sign', from, to, glued });
   }
   // Line breaks separate sentences.
   for (const m of clean.matchAll(/\n+/g)) { const from = place[m.index]!; const i = out.findIndex((t) => t.from >= from); out.splice(i < 0 ? out.length : i, 0, { w: '.', kind: 'sign', from, to: from + 1, glued: false }); }

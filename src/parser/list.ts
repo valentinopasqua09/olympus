@@ -129,7 +129,7 @@ export function sentences(t: Token[]): Token[] {
     // "Chest+tri", "pecs tri": triceps.
     else if (w(i) === 'tri' && /^(chest|pecs?|shoulders?|epaules|arms|bras|biceps?|bis?|push|back|dos)$/.test(/^[+,&]$/.test(w(i - 1)) || /^(and|et)$/.test(w(i - 1)) ? w(i - 2) : w(i - 1))) t[i] = { ...t[i]!, w: 'triceps' };
     // "Physics from lunch until 5": from one o'clock.
-    else if (/^(from|after|depuis|apres|since)$/.test(w(i)) && /^(lunch|midi|noon)$/.test(w(i + 1)) && /^(until|till|til|to|jusqu)$/.test(w(i + 2)) && [num(i + 3), num(i + 4)].some((x) => x >= 1 && x <= 23)) t.splice(i, 2, { ...t[i]!, w: 'from' }, { ...t[i + 1]!, w: '13', kind: 'number', glued: false }, { ...t[i + 1]!, w: 'h', kind: 'word', glued: true });
+    else if ((/^(from|after|depuis|apres|since)$/.test(w(i)) && w(i + 1) === 'lunch' || /^(after|apres)$/.test(w(i)) && /^(midi|noon)$/.test(w(i + 1))) && /^(until|till|til|to|jusqu)$/.test(w(i + 2)) && [num(i + 3), num(i + 4)].some((x) => x >= 1 && x <= 23)) t.splice(i, 2, { ...t[i]!, w: 'from' }, { ...t[i + 1]!, w: '13', kind: 'number', glued: false }, { ...t[i + 1]!, w: 'h', kind: 'word', glued: true });
     // "L'aprem BU jusqu'à 17h30 pour bosser l'info": at the library.
     else if (w(i) === 'bu' && /^(aprem|matin|soir|midi|,|a|la|the|at)$/.test(w(i - 1)) && /^(jusqu|de|pour|from|until|till|avec|,|[.;])$/.test(w(i + 1)) && t.slice(i, i + 9).some((x) => /^(bosser|bosse|reviser|revise|travailler|travaille|study|work)$/.test(x.w))) t.splice(i, 1);
     // "Maths 1h before dinner and 1h after": twice.

@@ -3,12 +3,28 @@ import { DICTIONARY, match } from './lexicon.ts';
 import type { Token } from './text.ts';
 
 const SIGN = /^[.,;!?]$/, HOURS = /^(h|hr|hrs|hours?|heures?)$/, UNTIL = /^(until|till|til|to)$/;
+/** Small words between two things told. */
+const FILLER = /^(honestly|anyway|well|you|know|like|later|then|after|that|afterwards|and|et|euh|genre|franchement|bref|du|coup|puis|ensuite|apres)$/;
 /** Words that open the next thing told. */
-const NEXT = /^(then|later|afterwards|after|anyway|honestly|well|you|puis|ensuite|apres|bref|genre|franchement|euh)$/;
+const NEXT = /^(then|later|afterwards|after|anyway|honestly|well|you|like|puis|ensuite|apres|bref|genre|franchement|euh)$/;
 export function story(t: Token[]): void {
   const w = (k: number) => t[k]?.w ?? '', num = (k: number) => (t[k]?.kind === 'number' ? Number(w(k).replace(',', '.')) : NaN);
   /** "2", "two" and "deux" things. */ const some = (k: number) => num(k) || { two: 2, deux: 2, three: 3, trois: 3, four: 4, quatre: 4, five: 5, cinq: 5, six: 6, seven: 7, sept: 7, eight: 8, huit: 8, nine: 9, neuf: 9, ten: 10, dix: 10 }[w(k)] || NaN;
   const say = (k: number, said: string): Token => ({ w: said, kind: SIGN.test(said) ? 'sign' : /^\d/.test(said) ? 'number' : 'word', from: t[k]!.from, to: t[k]!.to, glued: false }), put = (i: number, n: number, ...said: string[]) => t.splice(i, n, ...said.map((x) => say(i, x)));
+  /** Is the word at `k` the beginning of something I did, told in the past? */
+  const did = (k: number): boolean => { const a = w(k), b = w(k + 1), c = w(k + 2); return (a === 'was' && /^(at|out|on|with|in)$/.test(b)) || (a === 'had' && /^(class|classes|school|lectures?|lunch|dinner|breakfast|to)$/.test(b)) || (a === 'got' && b === 'lost') || (a === 'lay' && b === 'on') || (a === 'sat' && b === 'down') || (a === 'it' && b === 'rained') || (a === 'just' && /^(rested|scrolled|chilled)$/.test(b)) || (a === 'took' && b === 'a') || /^(hung|chilled|saw|went|did|wasted|scrolled|doomscrolled|ate|gamed|played|watched|studied|revised|grinded|worked|pushed|tried|reviewed|enjoyed|rested|napped|cleaned|cooked)$/.test(a) || (a === 'spent' && b === 'time')
+    || (a === 'j' && /^(etais|ai)$/.test(b)) || (a === 'je' && b === 'me' && c === 'suis') || (a === 'un' && b === 'peu' && c === 'de') || (a === 'perdu' && b === 'du') || (a === 'sur' && b === 'mon' && /^tel/.test(c)) || (/^(traine|sorti)$/.test(a) && b === 'avec') || (a === 'vu' && b === 'des') || (a === 'joue' && b === 'a') || (/^(some|sum)$/.test(a) && match(DICTIONARY, t.map((p) => p.w), k + 1)?.sense.k === 'act'); };
+  /** What has just ended at `i`: a thing still to do, a question to others, a pile of cards, a plan for tomorrow, a no. */
+  const ends = (i: number): 'call' | 'told' | 'future' | null => {
+    const a = w(i - 1), near = (from: number, re: RegExp) => { for (let k = i - 1; k >= Math.max(0, i - from) && !SIGN.test(w(k)); k--) if (re.test(w(k))) return true; return false; };
+    if (/^(grandma|gradma|gradnma|granny|grandpa|mamie|papi|mum|mom|dad|maman|papa)$/.test(a) && near(4, /^(call|ring|text|rappelle|rappeler|appelle|appeler)$/) && !near(12, /^(tomorrow|tmrw|tmr|demain)$/)) return 'call';
+    if ((a === 'someone' && near(3, /^(knew|know)$/)) || (a === 'un' && w(i - 2) === 'quelqu' && near(5, /^connaiss/))) return 'told';
+    if (/^(cards|cartes)$/.test(a) && num(i - 2) > 0 && near(14, /^(anki|flashcards|reviewed)$/)) return 'told';
+    if (a === 'insta' && near(6, /^(post|poste|posted|dessus)$/)) return 'told';
+    if ((a === 'non' && w(i - 2) === 'dit') || (a === 'no' && w(i - 2) === 'said' && did(i)) || (/^(jeux|addiction)$/.test(a) && near(5, /^addiction$/)) || (/^(games|video)$/.test(a) && near(4, /^(no|pas)$/))) return 'told';
+    if (near(9, /^(tomorrow|tmrw|tmr|demain)$/) && !/^(i|j|je|he|she|they|we|it|what|that|as|if|when|because|since|exam|test|same|who|que|ce|car|quand)$/.test(a)) return 'future';
+    return null;
+  };
   /** The end of a clock hour, 0 when there is none. */
   const clock = (i: number) => (!(num(i) >= 0 && num(i) <= 24) ? 0 : w(i + 1) === ':' && t[i + 1]!.glued && num(i + 2) < 60 ? i + 3 : /^(h|am|pm)$/.test(w(i + 1)) ? (t[i + 2]?.glued && num(i + 2) < 60 ? i + 3 : i + 2) : /^(min|mins|minutes?|hours?|heures?|euros?|km|k|%|€)$/.test(w(i + 1)) ? 0 : i + 1);
   const minutes = (i: number, j: number) => { const n = t.slice(i, j).filter((x) => x.kind === 'number').map((x) => Number(x.w)); return n[0]! * 60 + (n[1] ?? 0); };
@@ -123,19 +139,22 @@ export function story(t: Token[]): void {
       if (/^(funny|drole|nice|cool|sympa|boring|chiant|annoying|strict|kind|gentil|gentille|angry|enerve|enervee|weird|bizarre|great|amazing|genial|geniale)$/.test(w(k)) && t[and]?.kind === 'word' && !/^(he|she|they|il|elle|ils|elles|who|qui|because|car|but|mais|with|avec|gave|said|told|let|made|talked|spoke|a|nous|m|today|aujourd|about|when|quand|in|en|at|to|as|that|cause|bc|parce|during|pendant|dans)$/.test(w(and))) { if (and === k + 2) t[k + 1] = say(k + 1, ','); else t.splice(k + 1, 0, say(k, ',')); i = k + 1; continue; }
     }
     // "Mum made pasta and a run 1:30-2:30": she cooked, I ran.
-    if (/^(made|cooked|fait|prepare|cuisine)$/.test(w(i)) && /^(mum|mom|dad|mother|father|mere|pere|maman|papa|sister|soeur|grandma|mamie)$/.test(w(i - 1) === 'a' ? w(i - 2) : w(i - 1))) {
+    if (/^(made|cooked|fait|fais|prepare|cuisine)$/.test(w(i)) && /^(mum|mom|dad|mother|father|mere|pere|maman|papa|sister|soeur|grandma|mamie)$/.test(w(i - 1) === 'a' ? w(i - 2) : w(i - 1))) {
       let k = i + 1; while (/^(some|des|du|de|la|a|the|une|un|les)$/.test(w(k))) k++; const n = /^(a|an|the|une|un|le|la)$/.test(w(k + 2)) ? k + 3 : k + 2, s = match(DICTIONARY, t.map((p) => p.w), n)?.sense;
       // "Mum made pasta later was out with the guys": she cooked, and what comes next is mine, unless the words say her.
       // The first owner word decides: "with her friends" is hers, "with my brother and his friends" is mine.
       const hers = (from: number): boolean => { for (let e = from; e < from + 9 && t[e] && !SIGN.test(w(e)) && !(e > from && NEXT.test(w(e))); e++) { if (/^(i|j|je|we|on|my|mon|ma|mes|me|our|nos|notre)$/.test(w(e)) && !(w(e) === 'on' && /^(her|his|my)$/.test(w(e + 1)))) return false; if (/^(she|he|they|her|his|their|elle|il|elles|ils|sa|son|ses)$/.test(w(e))) return true; } return false; };
+      // "Mum made pasta and was out with the guys", "maman a fait des pâtes et flashcards pendant 15 min": still a list of my day.
+      let and = i + 1; while (and < i + 5 && t[and]?.kind === 'word' && !/^(et|and)$/.test(w(and))) and++;
+      if (and > i + 1 && /^(et|and)$/.test(w(and))) { let m = and + 1; while (FILLER.test(w(m)) && m < and + 5) m++; if (!hers(m) && ((/^(was|j|hung|saw|sorti|traine|had|played|gamed)$/.test(w(m)) && did(m) && !(w(m) === 'had' && w(m + 1) === 'to')) || (/^(anki|flashcards|cartes)$/.test(w(m)) && t.slice(m, m + 7).some((y) => y.kind === 'number' || w(m + 1) === 'for')))) { t[and] = say(and, '.'); i = and; continue; } }
       let link = i + 1; while (link < i + 6 && t[link]?.kind === 'word' && !NEXT.test(w(link))) link++;
       if (link > i && NEXT.test(w(link)) && !(w(link) === 'after' && w(link + 1) !== 'that') && !(w(link) === 'you' && w(link + 1) !== 'know')) {
         let m = link; while (/^(then|later|afterwards|after|that|puis|ensuite|apres|ca|and|et|like|well|honestly|anyway|you|know|genre|bref|euh)$/.test(w(m)) && m < link + 7) m++;
-        if ((/^(was|had|did|went|studied|worked|revised|grinded|sat|saw|hung|chilled|played|gamed|watched|took|napped|scrolled|doomscrolled|wasted|trained|ran|read|got|tried|spent|pushed|reviewed|etais|vu|traine|joue|sorti|perdu)$/.test(w(m)) || match(DICTIONARY, t.map((p) => p.w), m)?.sense.k === 'subject') && !hers(m)) { const at = /^(and|et)$/.test(w(link - 1)) ? link - 1 : link; t.splice(at, 0, say(at - 1, ',')); i = at; continue; }
+        if ((/^(was|had|did|went|studied|worked|revised|grinded|sat|saw|hung|chilled|played|gamed|watched|took|napped|scrolled|doomscrolled|wasted|trained|ran|read|got|tried|spent|pushed|reviewed|ate|lay|enjoyed|etais|vu|traine|joue|sorti|perdu|mange)$/.test(w(m)) || match(DICTIONARY, t.map((p) => p.w), m)?.sense.k === 'subject') && !hers(m)) { const at = /^(and|et)$/.test(w(link - 1)) ? link - 1 : link; t.splice(at, 0, say(at - 1, ',')); i = at; continue; }
         if (/^(was|went|watched|played|had|did|read|ran|took|scrolled|trained|worked|studied|a|est|etait|regarde|joue)$/.test(w(m)) && hers(m)) { t.splice(m, 0, say(m, 'she')); i = m; continue; }
       }
       // "Mum made pasta had dinner around 8": what I did next.
-      if (t[k]?.kind === 'word' && /^(had|was|did|went|studied|worked|revised|grinded|sat|saw|hung|chilled|played|took|napped|scrolled|bosse|taffe|revise|travaille|vu|traine|joue|perdu|j)$/.test(w(k + 1)) && !/^(for|good|great|delicious|nice|bon|super|very|so|the)$/.test(w(k + 2))) { t.splice(k + 1, 0, say(k, ',')); i = k + 1; continue; }
+      if (t[k]?.kind === 'word' && /^(had|was|did|went|studied|worked|revised|grinded|sat|saw|hung|chilled|played|took|napped|scrolled|ate|gamed|reviewed|bosse|taffe|revise|travaille|vu|traine|joue|perdu|sorti|mange|j)$/.test(w(k + 1)) && !/^(for|good|great|delicious|nice|bon|super|very|so|the)$/.test(w(k + 2))) { t.splice(k + 1, 0, say(k, ',')); i = k + 1; continue; }
       if (t[k]?.kind === 'word' && /^(the|l|le|un|ds)$/.test(w(k + 1)) && t.slice(k + 1, k + 6).some((x) => /^(exam|examen|test|ds|partiel|controle)$/.test(x.w))) { t.splice(k + 1, 0, say(k, ',')); i = k + 1; continue; }
       if (t[k]?.kind === 'word' && /^(and|et)$/.test(w(k + 1)) && s && (s.k === 'subject' || (s.k === 'act' && ['sport', 'study', 'business'].includes(s.a)))) { t[k + 1] = say(k + 1, ','); i = k + 1; continue; }
     }
@@ -185,6 +204,57 @@ export function story(t: Token[]): void {
       const told = /^(pushed|worked|did|was|had|went|studied|revised|reviewed|grinded|sat|played|watched|scrolled|wasted|hung|saw|got|cooked|cleaned|finished)$/.test(w(k)) || (w(k) === 'seance' && w(k + 1) === 'de') || (x && ['act', 'subject', 'business'].includes(x.sense.k) || (x?.sense.k === 'tag' && /^(class|cards|exam)$/.test(x.sense.t))) && t.slice(n, n + 4).some((y) => y.kind === 'number' || /^(half|an|une|noon|midi)$/.test(y.w));
       if (told) { t.splice(i + 1, k - i - 1, say(i, '.')); i++; continue; }
     }
+    // What I did next is not still to do, not somebody else's, and not for tomorrow: "I should call grandma was out with the guys", "asked friends if they knew someone just rested at 5", "tomorrow I will do CS honestly was on my phone", "83 cards anki for coding".
+    const over = i > 0 && t[i]?.kind === 'word' ? ends(i) : null;
+    if (over) {
+      let k = i; while (FILLER.test(w(k)) && k < i + 5) k++;
+      const soon = t.slice(k, k + 6).some((y) => y.kind === 'number' || /^(half|noon|midi|une|minuit|midnight|trois)$/.test(y.w)), x = match(DICTIONARY, t.map((p) => p.w), k) ?? match(DICTIONARY, t.map((p) => p.w), k + 1), noun = !!x && (['act', 'subject', 'fork', 'muscle'].includes(x.sense.k) || (x.sense.k === 'tag' && /^(class|cards|exam)$/.test(x.sense.t)));
+      if (t[k]?.kind === 'word' && !(/^(et|and)$/.test(w(i)) && w(i + 1) === 'que') && (did(k) || (over !== 'future' && noun && soon && !(/^(and|et)$/.test(w(k - 1)) && over === 'call')))) { t.splice(i, 0, say(i - 1, '.')); i++; continue; }
+    }
+    // "Cleaning anyway was on my phone 15 min", "chimie j'ai traîné sur mon téléphone": the phone is another thing.
+    if (i > 0 && t[i - 1]!.kind === 'word' && !FILLER.test(w(i - 1))) {
+      let k = i; while (FILLER.test(w(k)) && k < i + 4) k++;
+      const lost = (w(k) === 'was' && w(k + 1) === 'on' && w(k + 2) === 'my' && w(k + 3) === 'phone') || (w(k) === 'got' && w(k + 1) === 'lost' && w(k + 2) === 'in') || (w(k) === 'wasted' && w(k + 1) === 'time' && w(k + 2) === 'on') || (w(k) === 'perdu' && w(k + 1) === 'du' && w(k + 2) === 'temps' && w(k + 3) === 'sur') || (w(k) === 'j' && w(k + 1) === 'ai' && w(k + 2) === 'traine' && w(k + 3) === 'sur')
+        || (w(k) === 'sur' && w(k + 1) === 'mon' && /^tel/.test(w(k + 2)) && /^(cleaning|menage|cooking|cuisine|lessive|laundry|courses|shopping|orders|commandes|ville|projet|kg)$/.test(w(i - 1)) && t.slice(k + 3, k + 8).some((y) => y.kind === 'number'));
+      if (lost && !/^(i|he|she|they|we|it|who|that|which|what|while|when|and|or|had|have|just|almost|nearly|not|never|ai|as|a|j|ont|presque|qui|que|quand|car|parce|si|et|mum|mom|dad|brother|sister|friend|teacher|prof|mate|roommate|everyone)$/.test(w(i - 1))) { t.splice(i, 0, say(i - 1, '.')); i++; continue; }
+    }
+    // "Je me suis endormi pendant 30 min": a nap. "Endormi à 23h" is my night.
+    if (/^(endormi|endormie)$/.test(w(i)) || (w(i) === 'fell' && w(i + 1) === 'asleep')) {
+      let k = w(i) === 'fell' ? i + 2 : i + 1, long = false; while (/^(pendant|environ|a|peu|pres|for|like|about|genre|encore|just)$/.test(w(k)) && k < i + 7) { if (/^(pendant|for)$/.test(w(k))) long = true; k++; }
+      const min = num(k) >= 5 && num(k) <= 180 && /^(min|mins|minutes?|mn)$/.test(w(k + 1)), hour = long && num(k) >= 1 && num(k) <= 3 && /^(h|heures?|hours?)$/.test(w(k + 1)), said = (/^(une?|an?|half|trois)$/.test(w(k)) && /^(demi|quarts?|heure|hour|half|an)$/.test(w(k + 1))) || (w(k - 1) === 'a' && /^(half|quarter)$/.test(w(k)));
+      if (min || hour || said) { const from = w(i) !== 'fell' && w(i - 1) === 'suis' ? (w(i - 3) === 'je' ? i - 3 : i - 2) : i, n = (w(i) === 'fell' ? i + 2 : i + 1) - from; t.splice(from, n, ...(from > 0 && !SIGN.test(w(from - 1)) ? [say(from - 1, '.')] : []), say(i, w(i) === 'fell' ? 'nap' : 'sieste')); i = from + 1; continue; }
+    }
+    // "Après cours pendant 4h", "après dîner pendant 30 min": then class, then dinner. "Après cours" alone can be both.
+    if (w(i) === 'apres' && (i === 0 || !/^(d|l|juste|jusqu)$/.test(w(i - 1))) && /^(cours|ecole|school|lectures|class|lecture|diner|dejeuner|sieste)$/.test(w(i + 1)) && (/^(pendant|for)$/.test(w(i + 2)) || (w(i + 2) === 'jusqu' && w(i + 3) === 'a'))) { t[i] = say(i, '.'); continue; }
+    // "Physics had class for 8h", "grinded chemistry lectures at 8am for 8 hours": the hours are the school's.
+    if (i > 1 && ((/^(had|was)$/.test(w(i)) && /^(class|school|lectures|at)$/.test(w(i + 1)) && (w(i + 1) !== 'at' || w(i + 2) === 'school')) || w(i) === 'lectures' || w(i) === 'school') && /^(studied|grinded|revised|worked|understand|test|exam|homework|stuff)$/.test(match(DICTIONARY, t.map((p) => p.w), i - 1)?.sense.k === 'subject' ? w(i - 2) : w(i - 1)) && t.slice(i + 1, i + 8).some((y, q) => y.kind === 'number' && /^(h|hours?|heures?|am|to|-)$/.test(t[i + 2 + q]?.w ?? ''))) { t.splice(i, 0, say(i - 1, '.')); i++; continue; }
+    // "Guitar school at 9 for 8 hours", "dancing was at school from 9 to 5": nobody plays the guitar for eight hours at school.
+    if (i > 0 && (w(i) === 'school' || w(i) === 'lectures' || (w(i) === 'was' && w(i + 1) === 'at' && w(i + 2) === 'school') || (w(i) === 'had' && /^(class|school|lectures)$/.test(w(i + 1)))) && !/^(music|dance|dancing|driving|art|cooking|language)$/.test(w(i) === 'school' ? w(i - 1) : '')) {
+      const x = match(DICTIONARY, t.map((p) => p.w), i - 1)?.sense; let long = w(i) !== 'school' && w(i) !== 'lectures'; for (let k = i + 1; k < i + 8 && t[k] && !SIGN.test(w(k)); k++) if (num(k) >= 4 && num(k) <= 10 && /^(h|hours?)$/.test(w(k + 1)) && /^(for|about|around|like)$/.test(w(k - 1))) long = true;
+      if (long && x?.k === 'act' && ['hobby', 'sport', 'chores', 'video-games', 'meal'].includes(x.a)) { t.splice(i, 0, say(i - 1, '.')); i++; continue; }
+    }
+    // "J'avais cours, et un peu de maths de 13h30 à 14h", "had class and some maths": I studied after class.
+    if (/^(et|and)$/.test(w(i)) && ((w(i + 1) === 'un' && w(i + 2) === 'peu' && w(i + 3) === 'de') || (w(i + 1) === 'a' && w(i + 2) === 'bit' && w(i + 3) === 'of') || /^(some|sum)$/.test(w(i + 1))) && /^(cours|cour|class|classes|school|lectures|lycee|fac)$/.test(SIGN.test(w(i - 1)) ? w(i - 2) : w(i - 1)) && match(DICTIONARY, t.map((p) => p.w), /^(some|sum)$/.test(w(i + 1)) ? i + 2 : i + 4)?.sense.k === 'subject') { t[i] = say(i, '.'); continue; }
+    // "Dancing about 8:30 was at school from 9 to 5".
+    if (i > 2 && t[i - 1]!.kind === 'number' && w(i - 2) === ':' && ((w(i) === 'was' && w(i + 1) === 'at' && w(i + 2) === 'school') || (w(i) === 'had' && /^(class|school|lectures)$/.test(w(i + 1))))) { t.splice(i, 0, say(i - 1, '.')); i++; continue; }
+    // "Cours sept heures", "lycée à peu près 7h, "school 7h": how long, not when. "Cours à 8h" and "cours 8h" are when.
+    if (/^(cours|cour|lycee|ecole|fac|school|class|lectures)$/.test(w(i))) {
+      let k = i + 1, about = false; if (w(k) === 'a' && w(k + 1) === 'peu' && w(k + 2) === 'pres') { k += 3; about = true; } else if (/^(environ|about|around)$/.test(w(k))) { k++; about = w(k - 1) === 'environ'; }
+      const n = num(k), unit = w(k + 1), end = t[k + 2]?.glued && num(k + 2) < 60 ? k + 3 : k + 2;
+      if (k > i && n >= 4 && n <= 10 && /^(h|heures|hours)$/.test(unit) && !/^(-|a|to|until|till|jusqu|du|pile|pendant|for)$/.test(w(end)) && ((n <= 7 && end === k + 2) || unit !== 'h' || about)) { t.splice(i + 1, k - i - 1, say(i, /^(school|class|lectures)$/.test(w(i)) ? 'for' : 'pendant')); i++; continue; }
+    }
+    // "De 12h05 à 12h30 cartes de maths": half past twelve, then my cards. Not thirty cards.
+    if (/^(cards|cartes|flashcards)$/.test(w(i)) && t[i - 1]?.kind === 'number' && num(i - 1) < 60 && num(i - 3) <= 24 && ((t[i - 1]!.glued && /^(h|:)$/.test(w(i - 2))) || (/^(h|heures?)$/.test(w(i - 2)) && num(i - 1) % 5 === 0 && /^(-|a|to)$/.test(w(i - 4)) && /^(de|d)$/.test(w(i + 1))))) { t.splice(i, 0, say(i - 1, '.')); i++; continue; }
+    // "Maths anki for CS", "physique anki maths 9h": the cards are another thing.
+    if (i > 0 && w(i) === 'anki' && (match(DICTIONARY, t.map((p) => p.w), i - 1)?.sense.k === 'subject' || w(i - 1) === 'stuff')) { const x = match(DICTIONARY, t.map((p) => p.w), i + (/^(for|de|d)$/.test(w(i + 1)) ? 2 : 1)); if (x?.sense.k === 'subject') { t.splice(i, 0, say(i - 1, '.')); i++; continue; } }
+    // "Cours de 8h à 15h un peu de physique de 17h à 18h", "anki un peu de maths": a little of something is a new thing.
+    if (i > 0 && w(i) === 'un' && w(i + 1) === 'peu' && w(i + 2) === 'de' && (t[i - 1]!.kind === 'number' || /^(h|anki|flashcards|cartes|cours|lycee)$/.test(w(i - 1))) && match(DICTIONARY, t.map((p) => p.w), i + 3)?.sense.k === 'subject') { t.splice(i, 0, say(i - 1, '.')); i++; continue; }
+    // "Photo et j'étais avec des amis de 17h à 18h": with its own hours, it is another moment.
+    if (/^(et|and)$/.test(w(i)) && ((w(i + 1) === 'j' && w(i + 2) === 'etais' && w(i + 3) === 'avec') || (w(i + 1) === 'was' && w(i + 2) === 'out' && w(i + 3) === 'with')) && t.slice(i + 5, i + 11).some((y) => y.kind === 'number')) { t[i] = say(i, '.'); continue; }
+    // "A run session school from 8 to 3": the hours are the school's.
+    if (/^(school|lectures)$/.test(w(i)) && i > 0 && /^(session|running|run|gym|workout|lifting)$/.test(w(i - 1)) && t.slice(i + 1, i + 4).some((y) => y.kind === 'number')) { t.splice(i, 0, say(i - 1, '.')); i++; continue; }
+    // "10 heures-midi".
+    if (/^(heures?|hours?)$/.test(w(i)) && num(i - 1) >= 0 && w(i + 1) === '-') { t[i] = { ...say(i, 'h'), glued: true }; continue; }
     // "Faut que je rappelle mamie et que je fasse les courses": both are still to do.
     if (/^(et|and)$/.test(w(i)) && w(i + 1) === 'que' && /^(je|j)$/.test(w(i + 2)) && t.slice(Math.max(0, i - 10), i).some((x) => /^(faut|faudrait|faudra)$/.test(x.w))) { t.splice(i, 1, say(i, '.'), say(i, 'faut')); i += 3; continue; }
     // "Jusqu'à midi un peu de photo": the noon was the lesson's.
