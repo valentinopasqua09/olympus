@@ -547,3 +547,32 @@ describe('what hurts (D271)', () => {
   });
   it('every part that can hurt lets some muscles rest', () => { for (const p of ['arms', 'ribs', 'hand', 'foot', 'neck', 'calf']) expect([p, (PAIN[p] ?? []).length > 0]).toEqual([p, true]); });
 });
+describe('a first name typed without its capital letter is still a person', () => {
+  it.each([['saw tom 1h, gym 1h', [['social', 60], ['gym', 60]]], ['vu léa 1h', [['social', 60]]], ['vu léa et tom 14h-16h', [['social', 120]]], ['called tom 20 min', [['social', 20]]], ['appelé maman 15 min', [['family', 15]]], ['saw mum 1h', [['family', 60]]], ['vu mes grands parents 2h', [['family', 120]]]])('%s', (text, all) => { expect(names(text)).toEqual(all); });
+  it('a wish, a no or something of his is not time together', () => { for (const t of ['want to see tom', "didn't see tom", 'pas vu maman', "saw tom's new car", "haven't seen tom for 2 weeks", 'saw that i had an exam']) expect([t, read(t).blocks]).toEqual([t, []]); });
+});
+describe('a seventh batch', () => {
+  it.each([['foot w lucas 1h', [['football', 60]]], ['maths ex 5 to 12, 2 hours', [['maths', 120]]], ['did questions 1 to 10 of the chem sheet 1h', [['chemistry', 60]]], ['read chapter 3 to 5 of my book 1h', [['hobby', 60]]], ["prépa interro d'info 1h", [['cs', 60]]], ['prep for the maths test 1h', [['maths', 60]]], ['studied 2 to 5, mostly maths, bit of physics', [['maths', 90], ['physics', 90]]]])('%s', (text, all) => { expect(names(text)).toEqual(all); });
+  it('the numbers of a book are not hours, hours stay hours', () => { expect(lines('maths ex 5 to 7pm')).toEqual([['maths', 1020, 1140]]); expect(lines('class prépa 8 to 12')).toEqual([['class', 480, 720]]); });
+  it('sick of maths is not ill', () => { for (const t of ['sick of maths, did 45 min anyway', 'sick and tired of physics, 1h']) expect([t, read(t).sick]).toEqual([t, false]); expect(read('sick today').sick).toBe(true); });
+  it('so much an hour is counted with the hours', () => { const paid = (t: string) => read(t).money.map((m) => m.cents); expect(paid('worked my shift 10-6, 11€/h')).toEqual([8800]); expect(paid("baby-sitting 4h à 10€ de l'heure")).toEqual([4000]); expect(paid('11€/h at my new job')).toEqual([]); });
+  it('beers until one is one in the night', () => { expect(lines('beers w/ the boys til 1')[0]![2]).toBe(1500); });
+});
+describe('the study hall', () => {
+  it.each([['étude 18h-20h maths et physique', [['maths', 60], ['physics', 60]]], ["2h d'étude, chimie", [['chemistry', 120]]], ['étude surveillée 17h-18h30', [['study', 90]]], ['étude de marché 1h', [['business', 60]]], ['market research 1h', [['business', 60]]]])('%s', (text, all) => { expect(names(text)).toEqual(all); });
+});
+describe('an eighth batch', () => {
+  it('what I order I pay, what is ordered from me is paid to me', () => {
+    const money = (t: string) => read(t).money.map((m) => [m.type, m.cents]);
+    for (const t of ['commandé des chaussures 90€', 'ordered new shoes 90€', 'commandé 2 t-shirts 90€', 'ordered 2 books 90€', "j'ai commandé un sac 90€"]) expect([t, money(t)]).toEqual([t, [['cost', 9000]]]);
+    for (const t of ['un client a commandé 3 stickers 15€', 'a customer ordered 2 mugs 15€', 'une commande 15€']) expect([t, money(t)]).toEqual([t, [['revenue', 1500]]]);
+    expect(names('commandé une pizza 14€')).toEqual([['meal', 40]]);
+  });
+  it('after the break, the same subject again', () => {
+    expect(lines('maths 9 to 11, break, then back to it until 1')).toEqual([['maths', 540, 660], ['maths', 660, 780]]); expect(lines("physique 14h-16h, pause, repris jusqu'à 18h")).toEqual([['physics', 840, 960], ['physics', 960, 1080]]);
+    expect(names("j'ai repris le sport")).toEqual([['sport', 60]]);
+  });
+  it('episodes are no gym class', () => { expect(names('netflix 2 eps').map(([n]) => n)).toEqual(['hobby']); expect(names('eps 2h')).toEqual([['sport', 120]]); });
+  it('a bit ill is ill', () => { expect(read('a bit ill, still did 1h of maths').sick).toBe(true); });
+});
+it('the parts of a total are not one hour each', () => { expect(names('studied like crazy, 6h total: 3 maths 2 physics 1 chem')).toEqual([['maths', 180], ['physics', 120], ['chemistry', 60]]); });

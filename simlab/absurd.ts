@@ -25,6 +25,7 @@ const RULES_TEXT = [
   'a gentle restart after two ill days or more',
   'nothing before an exam of the day, except one last look at the same subject', 'no work on a subject after its exam, the same day, unless another one is near',
   'three days or less before an exam, some work on it, when I study at all that day',
+  'one step towards a dream is short: it never fills an evening',
   'on my real day, nothing that Zeus placed himself starts before I got up',
 ] as const;
 export const RULES = RULES_TEXT.map((text, i) => ({ id: i + 1, text }));
@@ -57,6 +58,7 @@ export class Critic {
       c(7, b.end - b.start >= 10, () => b.title); c(8, b.end - b.start <= 180, () => `${b.title} ${b.end - b.start}`);
     }
     for (const e of today) for (const b of blocks.filter((x) => !x.rest)) { const same = b.activity === 'study' && b.subject === e.subject; c(61, b.start >= e.start! || today.some((x) => x.start! > b.start && b.activity === 'study' && b.subject === x.subject), () => `${b.title} at ${at(b.start)}, ${e.subject} exam at ${at(e.start!)}`); if (same && !exams.some((x) => x.subject === e.subject && x.key !== e.key && x.day >= day && x.day <= addDays(day, 10))) c(62, b.start < e.start! || b.concepts.length === 0, () => `${b.title} at ${at(b.start)}, after the exam`); }
+    for (const d of rows(state, 'dream')) for (const b of blocks) if (b.title.startsWith(`${d.title}: `)) c(64, b.end - b.start <= 60, () => `${b.title}, ${b.end - b.start} min`);
     blocks.forEach((b, i) => { if (i) c(6, b.start >= blocks[i - 1]!.end, () => `${blocks[i - 1]!.title} / ${b.title}`); });
     c(9, long(blocks) <= 660, () => `${long(blocks)} min`); if (classes.length >= 3) c(10, long(work) <= 390, () => `${long(work)} min`);
     for (const s of sports) {

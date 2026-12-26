@@ -27,6 +27,18 @@ const freeze = <T>(x: T): T => { if (typeof x === 'object' && x !== null && !Obj
 /** A frozen copy: no reference to the living objects can cross. */
 export const pass = <T>(x: T): T => freeze(structuredClone(x));
 
+const DREAMS = ['Learn to surf', 'See Japan', 'Write a short book', 'Sleep in a hut', 'Run a marathon', 'Learn to dive'], EVENTS = ['Dentist', 'Haircut', 'Driving lesson', 'Birthday lunch', 'Doctor'];
+/** The rest of what the app lets me write: dreams, appointments, a habit of my own, the steps of my plan, my money. Its own luck, so the lives themselves do not change. */
+function restOf(life: Life, today: string, index: number, rng: Rng): Change[] {
+  const { person } = life, r = rng.fork('own'), out: Change[] = [], add = (c: unknown) => out.push(c as Change);
+  if (index === 0) {
+    const first = r.int(0, DREAMS.length - 1); for (let k = 0; k < (r.chance(0.8) ? (r.chance(0.5) ? 2 : 1) : 0); k++) add(change('dream', `dream-${k}`, { title: DREAMS[(first + k * 2) % DREAMS.length]!, deadlineAge: r.int(person.age + 1, 40), importance: r.int(2, 5), ...(r.chance(0.3) ? { step: 'Ask two people who did it' } : {}) }));
+    if (person.businessDrive > 0.25 && r.chance(0.6)) { add(change('planStep', 'step-0', { business: null, title: 'Spend less', order: 1 })); add(change('cash', today, { day: today, cents: r.int(0, 60) * 1000 })); }
+    if (r.chance(0.4)) add(change('habit', 'own-habit', { title: 'Energy drinks', severity: 'minor', words: ['energy drinks', 'energy drink'] }));
+  }
+  if (r.chance(0.08)) { const start = r.int(18, 38) * 30; add(change('fixedEvent', `event-${today}`, { day: addDays(today, r.int(1, 6)), start, end: start + 30 * r.int(1, 4), title: r.pick(EVENTS) })); }
+  return out;
+}
 function formsOf(life: Life, today: string, index: number, rng: Rng): Change[] {
   const { year, person, results } = life;
   const out: Change[] = [];
@@ -133,7 +145,7 @@ export function simulate(person: Person, seed: string, start: string, count: num
   for (let i = 0; i < count; i++) {
     const day = life.today;
     const before = life.year.trips.find((t) => day >= t.from && day <= t.until)?.tz ?? 'Europe/Paris';
-    const forms = formsOf(life, day, i, rng);
+    const forms = [...formsOf(life, day, i, rng), ...restOf(life, day, i, rng)];
     const morning = momentOf(day, 5 * 60, before);
     if (forms.length) app.receive(pass({ now: morning, tz: before, day, text: null, changes: forms, fixes: [], answers: [] }));
     watch?.(life);

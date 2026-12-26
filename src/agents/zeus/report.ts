@@ -40,7 +40,7 @@ export function dayReport(world: World, day: Day, tomorrow: Plan | null): DayRep
   // --- one problem ---
   const worst = together(g.steps).filter((s) => s.points < -0.4).sort((a, b) => a.points - b.points)[0];
   const lost = worst ? { what: worst.kind === 'habit' ? habitName(world, worst.label) : worst.label, points: (Math.round(-worst.points * 10) / 10).toFixed(1) } : null;
-  const problem = lost ? speak('problem', worst!.kind === 'habit' ? 'problem/habit' : (worst!.done ?? 0) >= 0.2 ? 'problem/part' : 'problem/task', lost) : speak('problem', 'problem/none');
+  const problem = lost ? speak('problem', worst!.kind === 'habit' ? 'problem/habit' : (worst!.done ?? 0) >= 0.2 || /* half an hour of guitar: "something you love did not happen" would be false */ (plan.blocks.some((b) => b.title === worst!.label && AREA[b.activity] === 'life') && done.some((x) => AREA[x.activity] === 'life')) ? 'problem/part' : 'problem/task', lost) : speak('problem', 'problem/none');
   return { day, result, blocks, win, problem: bad ? `${problem} ${say('bad-day', {}, day)}` : problem, order, calm: null, codes };
 }
 

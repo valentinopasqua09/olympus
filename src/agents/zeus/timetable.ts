@@ -128,7 +128,7 @@ export function confirm(state: LogState, day: Day, u: Understood): Change[] {
     const { type, days, weekday: on, date, between } = u.away; let from: Day | null = null, until = addDays(day, days ?? (on === null ? 0 : ((on - weekday(day) + 6) % 7) + 1));
     if (date !== null) { until = addDays(day, 1); for (let i = 0; i < 45 && Number(until.slice(8)) !== date; i++) until = addDays(until, 1); }
     if (between) {
-      const find = (e: Edge, start: Day): Day => { let d = start; for (let i = 0; i < 400; i++) { if (e.weekday !== null ? weekday(d) === e.weekday : Number(d.slice(8)) === e.date && (e.month === null || Number(d.slice(5, 7)) === e.month)) return addDays(d, e.plus); d = addDays(d, 1); } return start; };
+      const find = (e: Edge, start: Day): Day => { let d = start; if (e.weekday === null && e.date === null) return addDays(d, e.plus); /* tomorrow */ for (let i = 0; i < 400; i++) { if (e.weekday !== null ? weekday(d) === e.weekday : Number(d.slice(8)) === e.date && (e.month === null || Number(d.slice(5, 7)) === e.month)) return addDays(d, e.plus); d = addDays(d, 1); } return start; };
       from = find(between[0], addDays(day, 1)); until = find(between[1], between[1].plus ? addDays(day, 1) : from);
     }
     const first = from ?? addDays(day, 1);

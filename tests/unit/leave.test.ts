@@ -51,3 +51,11 @@ describe('a trip that has not started (D271)', () => {
     a.rewrite(day, a.raw(day, at(day, 1313)).texts[0]!.key, 'maths 1h', at(day, 1313)); expect(row(a.state, 'period', `${day}/away`) ?? null).toBeNull();
   });
 });
+describe('a trip with its first day and its length (D273)', () => {
+  const day = '2026-11-16' as Day, days = (text: string) => { const a = app(); a.tell(day, `maths 1h. ${text}`, at(day, 1310)); const p = row(a.state, 'period', `${day}/away`); return p ? [p.from, p.until] : null; };
+  it.each([
+    ['je pars au ski samedi pour une semaine', '2026-11-21', '2026-11-27'], ['je pars une semaine au ski samedi', '2026-11-21', '2026-11-27'], ['off to london on friday for 3 days', '2026-11-20', '2026-11-22'], ['going to spain for a week on saturday', '2026-11-21', '2026-11-27'],
+    ['je pars en vacances samedi pour 10 jours', '2026-11-21', '2026-11-30'], ['je pars au ski demain pour 4 jours', '2026-11-17', '2026-11-20'], ["je pars à lyon vendredi soir jusqu'à dimanche", '2026-11-20', '2026-11-22'], ['leaving friday for 2 nights', '2026-11-20', '2026-11-22'],
+  ])('%s', (text, from, until) => { expect(days(text)).toEqual([from, until]); });
+  it.each(['je pars au ski samedi', 'going to the gym on monday for 2 weeks', 'going to study on saturday for 3 days', 'my sister is going to spain on monday for a week', 'going to work on monday for 5 days'])('%s: no trip', (text) => { expect(days(text)).toBeNull(); });
+});

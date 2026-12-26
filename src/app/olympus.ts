@@ -42,7 +42,7 @@ const FOLLOWS = 'it follows what you did yesterday';
 const QUESTIONS = 3;
 const FUN = new Set<string>(['hobby', 'social', 'family']);
 /** What I add the first day, that changes what a good plan is. */
-const SETUP: ReadonlySet<string> = new Set(['profile', 'subject', 'concept', 'exam', 'studyTask', 'mySport', 'classBlock', 'fixedEvent', 'period', 'business', 'dream', 'habit']);
+const SETUP: ReadonlySet<string> = new Set(['profile', 'subject', 'concept', 'exam', 'studyTask', 'mySport', 'classBlock', 'fixedEvent', 'period', 'business', 'dream', 'habit', 'planStep', 'cash']);
 const thing = (b: { activity: string; subject: string | null; sport?: string | null }): string => `${b.activity}/${b.subject ?? b.sport ?? ''}`;
 /** A task I ticked, where the app put it: not a line I told, nor one I moved. */
 const placed = (day: Day, b: { key: string; guessed: boolean; confidence: number }): boolean => (/^a\d+$/.test(b.key.slice(day.length + 1)) && b.confidence < 1) || (/^t\d+$/.test(b.key.slice(day.length + 1)) && b.guessed);

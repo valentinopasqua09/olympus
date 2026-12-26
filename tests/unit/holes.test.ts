@@ -6,6 +6,7 @@ import { dayView } from '../../src/app/views/day.ts';
 import { homeView } from '../../src/app/views/home.ts';
 import { addDays, momentOf, weekday, type Day } from '../../src/core/day.ts';
 import { change, rows, type Change } from '../../src/core/model/read.ts';
+import { dayReport } from '../../src/agents/zeus/report.ts';
 import { Rng } from '../../simlab/rng.ts';
 
 const S = ['maths', 'physics', 'chemistry', 'cs'] as const, TZ = 'Europe/Paris', at = (day: Day, m: number) => ({ now: momentOf(day, m, TZ), tz: TZ });
@@ -35,4 +36,27 @@ describe('lives with holes', () => {
     let id = 0; const app = new Olympus(undefined, () => `x${id++}`, 'mac'), day = '2026-11-16' as Day; app.save([change('profile', 'me', {}) as Change, change('studyTask', 't', { subject: 'maths', title: 'Exercises 4 to 9', due: null }) as Change], at(day, 470)); app.open(at(day, 480));
     const plan = app.world(at(day, 480)).plans.get(day)!; expect(plan.blocks.some((b) => b.title === 'Maths: Exercises 4 to 9')).toBe(true); expect(plan.advice.find((a) => a.title === 'Maths: Exercises 4 to 9')?.code).toBe('job/someday');
   });
+});
+
+describe('free time and the step of a dream are two things', () => {
+  const D = (k: number) => addDays('2026-11-23' as Day, k), begin = () => { let id = 0; const app = new Olympus(undefined, () => `x${id++}`, 'mac'); app.save([change('profile', 'me', { wake: 480, bed: 1410 }), change('dream', 'd', { title: 'Learn to surf', deadlineAge: 30, importance: 3 }), change('mySport', 'gym', { sport: 'gym', active: true })] as Change[], at(D(0), 400)); app.open(at(D(0), 480)); return app; };
+  it('a new plan in the day never calls the free evening "Learn to surf: Find out what it costs"', () => {
+    const app = begin(); let seen = 0, free = 0;
+    for (let k = 0; k < 6; k++) {
+      const read = (m: number) => { for (const b of app.world(at(D(k), m)).plans.get(D(k))!.blocks) { if (b.title === 'Something you love') free++; if (b.title.startsWith('Learn to surf: ')) { seen++; expect(b.end - b.start, `day ${k} at ${m}`).toBeLessThanOrEqual(45); } } };
+      app.open(at(D(k), 490)); read(490); app.tell(D(k), `new exam: ${S[k % 4]} on saturday`, at(D(k), 960), false); read(960); app.tell(D(k), 'saw friends 1h, gym 1h', at(D(k), 1390)); app.seal(D(k), at(D(k), 1390));
+    }
+    expect(free).toBeGreaterThan(1);
+    expect(seen).toBeGreaterThan(3);
+  });
+  it('twenty minutes of guitar: my free time was short, not absent', () => {
+    let short = 0;
+    for (let k = 0; k < 6; k++) { const app = begin(), t = at(D(k), 1390); app.open(at(D(k), 480)); app.tell(D(k), 'physics 1h, chemistry 1h, maths 1h, business 30 min, gym 1h, guitar 20 min', t); app.seal(D(k), t); const p = dayReport(app.world(t), D(k), null).problem; if (/love|friend/.test(p)) { short++; expect(p).toMatch(/too early|only a start|not finished/); } }
+    expect(short).toBeGreaterThan(0);
+  });
+});
+
+it('the first day, a step of my money plan enters the plan like a class or a dream does', () => {
+  let id = 0; const day = '2026-09-07' as Day, t = at(day, 480), app = new Olympus(undefined, () => `x${id++}`, 'mac'); app.save([change('profile', 'me', { wake: 480, bed: 1410 })] as Change[], t); app.begin(t);
+  app.form([change('planStep', 's', { business: null, part: null, title: 'Spend less', order: 1 })] as Change[], t); expect(app.world(t).plans.get(day)!.blocks.map((b) => b.title)).toContain('Spend less');
 });
