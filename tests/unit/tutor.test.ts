@@ -49,7 +49,7 @@ describe('a small step I finish does not come back', () => {
   it('a dream goes on to its next step, and never runs out of words', () => {
     const a = app(), step = () => nextStep(a.world(at(500)), dreams(a.world(at(500)))[0]!), seen: string[] = [];
     for (let i = 0; i < 4; i++) { const s = step(); seen.push(s); const d = row(a.state, 'dream', 'd')!; a.save([change('dream', 'd', { did: [...d.did, { step: s, day: TODAY }] }) as Change], at(600 + i)); }
-    expect(seen).toEqual(['Find out what it costs', 'Choose a date and tell someone', 'Do the first small part of it', 'Write your next step in Life']);
+    expect(seen).toEqual(['Find out what it takes', 'Choose a date and tell someone', 'Do the first small part of it', 'Write your next step in Life']);
   });
 });
 describe('the money of a week and of a month', () => {

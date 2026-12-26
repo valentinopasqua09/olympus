@@ -3,6 +3,7 @@ import { healedIn, wellAgain } from './healed.ts';
 import { later, leaveOf, sportAgain, stopOf } from './leave.ts';
 import type { Activity, FieldsOf, Part, Subject } from '../core/model/kinds.ts';
 import { joinLifts, writeLifts } from '../core/model/lifts.ts';
+import { oneClass } from './lexicon.ts';
 import { DICTIONARY, match, type Sense, type Tag } from './lexicon.ts';
 import { place, type Draft } from './place.ts';
 import { read, SLIP_ACTS, type Group, type Reading } from './read.ts';
@@ -45,7 +46,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
   // "Mal au genou depuis le vélo", "since the ride": the ride of another moment.
   if (g.prep === 'depuis' && !timed) return null;
   if (g.unknown) return timed ? make('other', '', { what: true, sure: 0.3 }) : null;
-  if (habit && !act) return make('other', habit.key, { slip: habit.key });
+  if (habit && !act) return make('other', habit.key, { slip: habit.key, count: Math.max(1, g.count) });
   if (has('alcohol', 'glass', 'drank', 'drunk')) return null; // counted apart
 
   // Going to a class of something is that thing, except for school subjects.
@@ -77,7 +78,7 @@ function meaning(g: Group, context: ReadingContext, nearBusiness: string | null)
     if (has('work', 'homework', 'watch')) return study();
     const today = context.exams.find((e) => !subject || e.subject === subject);
     if (!today && !timed && !subject && g.day !== 'tomorrow') return null;
-    const known = today?.start != null ? { start: today.start, end: today.start + 120 } : undefined;
+    const known = today?.start != null ? { start: today.start, end: today.start + 120 } : (() => { const c = context.classes.find((k) => k.subject === subject && subject && (!g.times[0]?.part || (g.times[0].part === 'morning') === (k.start < 720))), m = g.times.find((t) => t.minutes !== undefined)?.minutes; return c ? { start: c.start, end: m ? c.start + m : c.end } : undefined; })();
     return make('exam', subject ?? today?.subject ?? 'exam', { subject: subject ?? today?.subject ?? null, ...(known ? { known } : {}) });
   }
   // "home from school", "before class": only a landmark. "behind in physics": only a mention.
@@ -489,7 +490,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         // "physics from 4:30 to 5:30, did the exercises on waves": the exercises are what I did in that hour.
         || (x.text === n && x === items.at(-1) && x.activity === 'study' && x.times.some((t) => t.minutes !== undefined || (t.from && t.to)) && !item.times.length && ['comma', 'none', 'verb'].includes(g.link) && g.i - x.group.j <= (x.subject === null ? 12 : 8) && !g.tags.has('again') && !g.words.includes('more'))
         // "worked on logo design from 10 to 12, did the orders": what I did in those two hours, not two more hours.
-        || (x.text === n && x === items.at(-1) && x.activity === 'business' && !item.times.length && ['comma', 'and', 'none', 'verb'].includes(g.link) && g.i - x.group.j <= 18 && !g.senses.some((s) => s.k === 'business'))));
+        || (x.text === n && x === items.at(-1) && x.activity === 'business' && !item.times.length && ['comma', 'and', 'none', 'verb'].includes(g.link) && g.i - x.group.j <= 18 && !g.senses.some((s) => s.k === 'business' || (s.k === 'act' && s.learned)))));
       if (twin >= 0) {
         const old = items[twin]!, was = old.times.find((t) => t.from), now_ = item.times.length === 1 && item.times[0]!.minutes !== undefined && !item.times[0]!.from && !item.times[0]!.to ? item.times[0]! : null;
         // Only the length was corrected: it still started at the hour I gave.
@@ -634,6 +635,32 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
     else { k = from; continue; }
     items.splice(from + 1, more.length); k = from;
   }
+  // "Orthodontist", and my week says 16:00: its hour is known. "Maths this morning", and that is my class: I was in class.
+  // "Vaped twice": it counts, but nobody draws three quarters of an hour for it. With a length ("poker 2h") it has its place.
+  for (let i = items.length - 1; i >= 0; i--) { const x = items[i]!; if (x.activity !== 'other' || !x.slip) continue; if (!x.times.length) { out.slips[x.slip] = (out.slips[x.slip] ?? 0) + x.count; items.splice(i, 1); } else x.title = context.habits.find((h) => h.key === x.slip)?.words[0] ?? x.title; }
+  // "Physics, maths, then cards 30 min", on a day with these classes: I was in class. Later in my story, a subject alone is my own work.
+  const school = !items.some((x) => x.activity === 'class' && x.title === 'class');
+  for (const [i, x] of items.entries()) {
+    if (x.activity !== 'study' || x.times.some((t) => t.minutes !== undefined || t.from || t.to || t.until || t.before || t.after) || x.group.tags.size || x.concepts.length || x.action || /* "did some maths": my own work */ /(^|[^a-zà-ÿ])(did|do|done|some|bit|fait|faire|peu|worked|grind|grinded|reviewed|studied|revised|révisé|bossé|travaillé)([^a-zà-ÿ][^,.;!?\n]*)?$/i.test(texts[x.text]!.text.slice(Math.max(0, x.group.from - 24), x.group.from))) { if (x.activity === 'wake' || x.activity === 'class') continue; break; }
+    const part = x.times.find((t) => t.part)?.part, k = school ? context.classes.find((k) => (x.subject ? k.subject === x.subject : k.title && oneClass(k.title, x.title)) && (part !== 'morning' || k.start < 720) && (part !== 'afternoon' || k.start >= 720)) : undefined; if (!k || items.slice(0, i).some((y) => y.known?.start === k.start)) break;
+    x.activity = 'class'; x.vagueSubject = false; x.known = { start: k.start, end: k.end }; x.times = []; if (!k.subject && k.title) x.title = k.title;
+  }
+  // "Slides for the pitch night 2h": getting ready for it. The night itself is another line.
+  for (let i = items.length - 1; i >= 0; i--) { const x = items[i]!; if (!/^(for|pour)$/.test(x.group.prep) || !x.group.senses.some((s) => s.k === 'act' && s.learned) || !context.events?.some((v) => sameThing(v.title, x.title, simple(x.group.key)))) continue; const b = items[i - 1]; if (b?.text === x.text) { if (!b.times.length) b.times = x.times; items.splice(i, 1); } }
+  const met = new Set<unknown>();
+  for (const x of items) {
+    if (x.activity === 'study' && (!x.subject || !x.group.senses.some((s) => s.k === 'subject' || s.k === 'concept' || (s.k === 'act' && s.learned)))) { const c = clause(texts[x.text]!.text, x.group), mine = context.homework?.filter((h) => { const n = simple(h.title); return n.length > 0 && n.some((w) => w.length > 1) && n.every((w) => c.includes(w)); }) ?? []; if (!mine.length) mine.push(...(context.homework?.filter((h) => simple(h.title).some((w) => c.includes(w) && /^(expose|presentation|essay|dissertation|report|rapport|project|projet|worksheet|poster|dm)$/.test(w))) ?? [])); if (mine.length === 1) { if (x.title === 'study' || x.title === x.subject) x.title = mine[0]!.subject; x.subject = mine[0]!.subject; x.vagueSubject = false; } }
+    // "Practice 1h30", and I play basketball: that is my practice.
+    const only = context.sports?.filter((s) => !/^(gym|running|calisthenics|walking|yoga|stretching|cycling|hiking)$/.test(s)) ?? []; if (((x.activity === 'study' && !x.subject && /^(practice|a practice|team practice)$/.test(x.group.words.join(' '))) || (/* "13/20 maths test, practice 40 min" */ x.activity === 'study' && x.group.words.join(' ') === 'practice' && !x.group.senses.some((s) => s.k === 'subject')) || (x.activity === 'sport' && x.title === 'sport' && x.group.words.some((s) => /^(practice|training|match|tournament|entrainement|tournoi)$/.test(s)))) && only.length) { x.activity = 'sport'; x.subject = null; x.vagueSubject = false; x.title = x.sport = only.length === 1 ? only[0]! : 'sport'; }
+    if (x.times.some((t) => t.from || t.to || t.until || t.before || t.after)) continue;
+    const e = context.events?.find((v) => sameThing(v.title, x.title, /* slides "for the pitch night" are not the pitch night */ beforeFor(clause(texts[x.text]!.text, x.group)))); if (e && !met.has(e) && !x.times.some((t) => t.part) && !(minutes_(x) !== undefined && Math.abs(minutes_(x)! - (e.end - e.start)) > 45)) { met.add(e); x.known = { start: e.start, end: e.end }; if (x.activity === 'other' || (x.activity === 'business' && !x.business)) x.title = e.title; continue; }
+    const minutes = x.times.find((t) => t.minutes !== undefined)?.minutes, fits = (k: { start: number; end: number }) => minutes === undefined || Math.abs(minutes - (k.end - k.start)) <= 30;
+    if (x.activity === 'class' && !x.subject && !x.known) { const k = context.classes.find((k) => k.title && (sameThing(k.title, x.title, clause(texts[x.text]!.text, x.group)) || oneClass(k.title, x.title))); if (k && fits(k)) { x.known = { start: k.start, end: k.end }; x.title = k.title!; } /* "English 1h", in the evening: at my desk */ else if (k) x.activity = 'study'; if (k) continue; }
+    const part = x.times.find((t) => t.part)?.part, c = x.activity === 'study' && x.subject && !x.group.tags.size && (part === 'morning' || part === 'afternoon') ? context.classes.find((k) => k.subject === x.subject && (part === 'morning' ? k.start < 720 : k.start >= 720) && fits(k)) : undefined;
+    if (c) { x.activity = 'class'; x.known = { start: c.start, end: c.end }; }
+  }
+  // "Cours, anglais": the English class is inside the day of school I just told.
+  if (items.some((x) => x.activity === 'class' && !x.subject && !x.known && x.title === 'class')) for (let i = items.length - 1; i >= 0; i--) if (items[i]!.activity === 'class' && !items[i]!.subject && items[i]!.known && items[i]!.title !== 'class') items.splice(i, 1);
   const { placed, wake, bed } = place(items.map((x) => (['social', 'family'].includes(x.activity) && !x.times.some((t) => t.from || t.to || t.part) ? { ...x, title: mealIn(texts[x.text]!.text, x.group) ?? x.title } : x.title === 'watching' ? { ...x, usual: x.usual ?? screenTime(texts[x.text]!.text.slice(x.group.from, x.group.to).toLowerCase()) } : x)), context);
   out.wake = wake; out.bed = bed ?? tonight; out.drinks = drinks || null;
   for (let i = items.length - 1; i >= 0; i--) {
@@ -648,7 +675,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
     const words = texts[x.text]!.text.slice(x.group.from, x.group.to);
     const block: ReadBlock = {
       activity: x.activity, title: x.what && !x.title ? words : x.title, subject: x.subject, concepts: x.concepts, sport: x.sport, business: x.business, part: x.part, action: x.action, details: { ...x.details, ...cards(x.group) },
-      start: p.start, end: p.end, said: p.said, confidence: Math.round(x.sure * p.sure * 100) / 100, spans: [{ text: x.text, from: x.group.from, to: x.group.to }], words: x.group.key,
+      ...((x.known && !['class', 'exam'].includes(x.activity) && p.start === x.known.start && p.end === x.known.end) || /* "all afternoon" */ (x.activity === 'study' && x.times.some((t) => t.full && t.part && t.minutes === undefined)) ? { booked: true as const } : {}), start: p.start, end: p.end, said: p.said, confidence: Math.round(x.sure * p.sure * 100) / 100, spans: [{ text: x.text, from: x.group.from, to: x.group.to }], words: x.group.key,
     };
     out.blocks.push(block);
     if (x.slip) out.slips[x.slip] = (out.slips[x.slip] ?? 0) + x.count;
@@ -744,6 +771,18 @@ export function lessonFrom(block: ReadBlock, right: { activity: Activity; subjec
 }
 /** "Math tutoring" is my project "Maths tutoring". */
 const alike = (a: string, b: string): boolean => a === b || (Math.min(a.length, b.length) >= 4 && typos(a, b, 1) <= 1);
+/** "Orthodontiste" and the appointment "Orthodontist", "dentist" and "Dentiste": the same thing. */
+function sameThing(event: string, title: string, said: readonly string[]): boolean {
+  const mine = simple(event).filter((w) => w.length > 2 && !/^(the|and|avec|with|chez|les|des|une|for|pour)$/.test(w)), own = mine.filter((w) => w.length > 3 && !COMMON.test(w)), is = (w: string) => said.some((x) => x === w || (w.length > 5 && x.slice(0, 6) === w.slice(0, 6)));
+  return own.some(is) || (mine.length > 0 && mine.every(is)) || own.some((w) => { const m = match(DICTIONARY, [w], 0); return m?.sense.k === 'act' && m.sense.title === title && title === 'doctor'; });
+}
+const beforeFor = (l: string[]): string[] => { const k = l.findIndex((w) => /^(for|pour)$/.test(w)); return k > 0 ? l.slice(0, k) : l; };
+const minutes_ = (x: { times: Time[] }): number | undefined => x.times.find((t) => t.minutes !== undefined)?.minutes;
+const simple = (text: string): string[] => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/** Words that many appointments share: alone, they name none of them. */
+const COMMON = /^(call|appel|meeting|reunion|rendez|vous|appointment|match|game|night|soiree|lesson|lecon|cours|class|session|dinner|lunch|diner|dejeuner|repas|visit|visite|test|birthday|anniversaire|practice|training|entrainement|party|with)$/;
+/** The words around a thing I told, between two commas. */
+const clause = (text: string, g: { from: number; to: number }): string[] => { const a = Math.max(...[',', '.', ';', '\n', '!'].map((c) => text.lastIndexOf(c, Math.max(0, g.from - 1)))) + 1, ends = [',', '.', ';', '\n', '!'].map((c) => text.indexOf(c, g.to)).filter((x) => x >= 0); return simple(text.slice(g.from === 0 ? 0 : a, ends.length ? Math.min(...ends) : text.length)); };
 /** Does Zeus believe this lesson? A new word: at once. A well-known word ("maths", "guitar"): only after the same correction twice, because
  * the mistake may be mine. And a well-known harmless word, or the name of one of my projects or concepts, never becomes a bad habit. */
 export function lessonCounts({ word, activity, times }: { word: string; activity: string; times: number }, names: readonly string[] = []): boolean {

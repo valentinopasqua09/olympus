@@ -48,6 +48,7 @@ export const LINES = {
   'win/told': ['You told your day. That is the start.', 'You looked at the day as it was. Keep that.', 'You are here, and you said it. Good.'],
   'problem/task': ['{what} was left behind: {points} points.', 'Missing: {what}. {points} points.', '{what} did not happen. {points} points.'],
   'problem/part': ['{what} stopped too early: {points} points.', '{what}: only a start. {points} points.', '{what} was not finished. {points} points.'],
+  'problem/look': ['No last look at {what} before the exam: {points} points.', 'The last look at {what}: skipped. {points} points.', '{what} got no last look this morning. {points} points.'],
   'problem/habit': ['{what} cost you {points} points.', '{points} points lost to {what}.', '{what}: {points} points. Look at it.'],
   'problem/none': ['Nothing to correct.', 'No problem worth a word.', 'Nothing broke today.'],
   'order/first': ['{what}. {time}, {minutes}.', 'First thing: {what}. {time}, {minutes}.', 'Start with {what}. {time}, {minutes}.'],

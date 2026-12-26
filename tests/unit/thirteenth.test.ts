@@ -47,7 +47,7 @@ describe('what I announce, and what I correct', () => {
   });
   it('"the ride", corrected in the evening, is a word I understood', () => { const u = understand([{ text: 'cycling 40 min', writtenAt: 900 }, { text: 'no wait the ride was 1h not 40 min', writtenAt: 1390 }], EMPTY_CONTEXT); expect(u.unknown).toEqual([]); expect(u.blocks.map((b) => b.end - b.start)).toEqual([60]); });
   it('my step, told in the past, is done', () => {
-    expect(didStep('Sell my old bike', ['sold my old bike 80€!! gym no'])).toBe(true); expect(didStep('Sell my old bike', ['no gym. old bike sold, 80 in cash'])).toBe(true); expect(didStep('Climb in Yosemite: Find out what it costs', ['found out what the trip costs'])).toBe(true); expect(didStep('Vendre mon vieux vélo', ['vendu mon vieux vélo 80€'])).toBe(true); expect(didStep('Call the bank', ['called the bank'])).toBe(true);
+    expect(didStep('Sell my old bike', ['sold my old bike 80€!! gym no'])).toBe(true); expect(didStep('Sell my old bike', ['no gym. old bike sold, 80 in cash'])).toBe(true); expect(didStep('Climb in Yosemite: Find out what it takes', ['found out what the trip costs'])).toBe(true); expect(didStep('Vendre mon vieux vélo', ['vendu mon vieux vélo 80€'])).toBe(true); expect(didStep('Call the bank', ['called the bank'])).toBe(true);
     for (const x of ['tried to sell my old bike', 'sold my old phone', "didn't sell my old bike", 'I want to sell my old bike', 'cleaned my old bike', 'almost sold my old bike', 'sell my old bike']) expect(didStep('Sell my old bike', [x]), x).toBe(false);
     expect(didStep('Spend less', ['spent less today'])).toBe(false);
   });

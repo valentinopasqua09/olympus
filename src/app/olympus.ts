@@ -15,7 +15,7 @@ import { LogState } from '../core/log/state.ts';
 import type { Activity, FieldsOf, RowOf, Subject } from '../core/model/kinds.ts';
 import { stepIn } from '../agents/life/life.ts';
 import { blank, change, checkFields, problems, remove, row, rows, type Change, usualValue } from '../core/model/read.ts';
-import { didStep } from '../parser/step.ts';
+import { didStep, finishedTasks } from '../parser/step.ts';
 import { contextOf } from '../parser/context.ts';
 import type { Question, ReadBlock, Understood } from '../parser/types.ts';
 import { lessonFrom, understand } from '../parser/understand.ts';
@@ -209,6 +209,9 @@ export class Olympus {
 
   // --- the quick questions ---
   #ask(day: Day, closes: boolean, at: At): void {
+    // "Fini le compte rendu de chimie": that homework is done, nobody asks for it tomorrow. When the words go, it is open again.
+    const mark = `finished/${day}`, mine: string[] = JSON.parse(row(this.state, 'setting', mark)?.value || '[]'), all = rows(this.state, 'studyTask'), said = finishedTasks(all.filter((t) => (!t.done && (!t.due || t.due >= day)) || mine.includes(t.key)), rows(this.state, 'dayText').filter((t) => t.day === day).map((t) => t.text));
+    if (said.join() !== mine.join()) this.save([...all.filter((t) => said.includes(t.key) && !t.done).map((t) => change('studyTask', t.key, { done: true, doneOn: day }) as Change), ...all.filter((t) => mine.includes(t.key) && !said.includes(t.key) && t.done && t.doneOn === day).map((t) => change('studyTask', t.key, { done: false, doneOn: null }) as Change), change('setting', mark, { value: JSON.stringify(said).slice(0, 1000) }) as Change], at);
     const asked = rows(this.state, 'question').filter((q) => q.day === day), done = asked.filter((q) => q.answer !== ''), { u, anchors } = this.reading(day, at), world = this.world(at, day);
     const taps = world.day(day)?.blocks.filter((b) => !isTold(day, b.key)) ?? [];
     // What I tapped or typed in a form is known: nothing to ask about it. During the day, only the words are asked, not the whole day.

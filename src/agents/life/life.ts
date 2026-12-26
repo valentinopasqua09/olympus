@@ -39,7 +39,7 @@ export function dreams(world: World): Ranked[] {
     }).sort((a, b) => b.priority - a.priority || (a.dream.key < b.dream.key ? -1 : 1));
   });
 }
-const STEPS = ['Find out what it costs', 'Choose a date and tell someone', 'Do the first small part of it'] as const;
+const STEPS = ['Find out what it takes', 'Choose a date and tell someone', 'Do the first small part of it'] as const;
 /** The step a line of the plan speaks of, when it can be finished. "Put 20 euros aside each week" never is. */
 export const stepIn = (d: FieldsOf<'dream'>, title: string): string | null => { const step = title.startsWith(`${d.title}: `) ? title.slice(d.title.length + 2) : ''; return step && (step === d.step || (STEPS as readonly string[]).includes(step)) ? step : null; };
 /** What to do now for a dream: my own next step, or the first thing that blocks it. */
@@ -91,7 +91,7 @@ export const memories = (world: World): MemoryCard[] => world.all('dream').filte
 /** What I like to do: my hobby, my friends, from my own days. */
 function favourite(world: World): { activity: 'hobby' | 'social'; title: string; minutes: number }[] {
   const seen = world.last(60).flatMap((d) => d.blocks), of = (a: Activity) => seen.filter((b) => b.activity === a), names = new Map<string, number>();
-  for (const b of of('hobby')) if (b.title && b.title.length <= 24) names.set(b.title, (names.get(b.title) ?? 0) + 1);
+  for (const b of of('hobby')) if (b.title && b.title.length <= 24 && /* nobody loses points for a missed series */ !/^(watching|screens?|tv)$/i.test(b.title)) names.set(b.title, (names.get(b.title) ?? 0) + 1);
   const best = [...names].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0], usual = (a: Activity, first: number) => { const l = of(a).map(minutesOf); return l.length >= 3 ? clamp(mean(l), 30, 120) : first; };
   return [{ activity: 'hobby', title: best ? best[0]!.toUpperCase() + best.slice(1) : 'Something you love', minutes: usual('hobby', 50) }, { activity: 'social', title: 'See a friend', minutes: usual('social', 75) }];
 }

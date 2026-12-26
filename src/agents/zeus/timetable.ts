@@ -21,7 +21,7 @@ export function fix(u: Understood, line: number, right: Right): Understood {
 /** "Did maths", without how long: the time I usually give it, or the planned time, is a better guess than a default. */
 export function settle(u: Understood, planned: readonly { activity: string; subject: string | null; sport: string | null; start: number; end: number; rest: boolean }[], usual: (b: Right) => number | null): Understood {
   const blocks = u.blocks.map((b) => {
-    if (b.said.minutes !== null || b.said.end !== null || !['study', 'anki', 'sport', 'business'].includes(b.activity)) return b;
+    if (b.booked || b.said.minutes !== null || b.said.end !== null || !['study', 'anki', 'sport', 'business'].includes(b.activity)) return b;
     const asked = planned.filter((p) => !p.rest && p.activity === b.activity && p.subject === b.subject && (!b.sport || p.sport === b.sport)).reduce((s, p) => s + p.end - p.start, 0), mine = usual(b), guess = asked && mine ? Math.min(asked, (asked + mine) / 2) : asked || mine;
     return guess ? { ...b, end: b.start + Math.round(guess / 5) * 5 } : b;
   });
@@ -29,7 +29,7 @@ export function settle(u: Understood, planned: readonly { activity: string; subj
 }
 /** Two things at once, and one of them has no hour of its own (its usual length pushed it, or the day was full): it slides to the nearest free place, two hours away at most, with its length, still between the hours I gave before and after it in my story. A length I did not say stops where the next hour I gave begins. No place near: it stays. */
 export function untangle(u: Understood, until: (text: number) => number, up: number): Understood {
-  type Line = Understood['blocks'][number]; const blocks = [...u.blocks], loose = (b: Line) => b.said.start === null && b.said.end === null && /* My timetable knows the hours of a class: things happen inside it, it never moves. */ b.activity !== 'class' && b.activity !== 'exam', near = (s: number, b: Line) => Math.abs(s - b.start) <= 120, order = blocks.map((_, i) => i).sort((i, j) => { const a = blocks[i]!.spans[0], b = blocks[j]!.spans[0]; return a && b ? a.text - b.text || a.from - b.from : i - j; });
+  type Line = Understood['blocks'][number]; const blocks = [...u.blocks], loose = (b: Line) => b.said.start === null && b.said.end === null && /* My timetable knows the hours of a class: things happen inside it, it never moves. */ b.activity !== 'class' && b.activity !== 'exam' && !b.booked, near = (s: number, b: Line) => Math.abs(s - b.start) <= 120, order = blocks.map((_, i) => i).sort((i, j) => { const a = blocks[i]!.spans[0], b = blocks[j]!.spans[0]; return a && b ? a.text - b.text || a.from - b.from : i - j; });
   // Lines without an hour that come later in the story make way: they are placed after this one.
   const set = new Set(order.filter((i) => !loose(blocks[i]!))), others = (i: number) => blocks.filter((_, k) => k !== i && set.has(k)), over = (s: number, e: number, i: number) => others(i).some((x) => Math.min(x.end, e) - Math.max(x.start, s) > 0);
   blocks.forEach((b, i) => { if (b.said.start === null || b.said.end !== null || b.said.minutes !== null || b.activity === 'class' || b.activity === 'exam') return; const next = blocks.filter((x, k) => k !== i && x.said.start !== null && x.start >= b.start + 10).map((x) => x.start).sort((x, y) => x - y)[0]; if (next !== undefined && next < b.end) blocks[i] = { ...b, end: next }; });

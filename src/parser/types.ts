@@ -8,8 +8,11 @@ export interface Span { text: number; from: number; to: number }
 export interface ReadingContext {
   lunch: number; dinner: number; wakeTarget: number; bedTarget: number;
   /** Today's classes, exams and fixed events. */
-  classes: { start: number; end: number; subject: Subject | null }[];
+  classes: { start: number; end: number; subject: Subject | null; /** Of a class outside my four subjects: "English". */ title?: string }[];
   exams: { subject: Subject; start: number | null }[];
+  /** My open homework: "ex 12 to 18" is my maths. */ homework?: { title: string; subject: Subject }[];
+  /** The sports I practise: "practice 1h30" is one of them. */ sports?: string[];
+  /** What I typed in my week for this day: the dentist at 16:00. */ events?: { title: string; start: number; end: number }[];
   businesses: { id: string; title: string }[];
   concepts: { id: string; subject: Subject; title: string }[];
   /** Habits I added myself, with the words I use for them. */
@@ -34,6 +37,7 @@ export interface ReadBlock {
   confidence: number; spans: Span[];
   /** The words that made Zeus choose this activity: what he learns from when I correct him. */
   words: string;
+  /** My week gave its hours (an appointment): it never moves and never changes its length. */ booked?: true;
 }
 export interface NotDone { activity: Activity; subject: Subject | null; sport: string | null; why: 'denied' | 'intended' | 'skipped' | 'almost' }
 export interface Wish { activity: Activity; subject: Subject | null; sport: string | null }
