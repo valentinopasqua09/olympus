@@ -7,7 +7,7 @@ const FIRST: ReadonlySet<string> = new Set(NAMES.trim().split(/\s+/)), SIGN = /^
 const DAY = /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|tomorrow)$/;
 export function plain(t: Token[]): void {
   const w = (k: number) => t[k]?.w ?? '', num = (k: number) => (t[k]?.kind === 'number' ? Number(w(k).replace(',', '.')) : NaN), end = (k: number) => k >= t.length || STOP.test(w(k));
-  const said = (k: number, ...words: string[]): Token[] => words.map((x) => ({ w: x, kind: SIGN.test(x) ? 'sign' : /^\d/.test(x) ? 'number' : 'word', from: t[k]!.from, to: t[k]!.to, glued: false }));
+  const said = (k: number, ...words: string[]): Token[] => words.map((x) => ({ w: x, kind: SIGN.test(x) ? 'sign' : /^\d/.test(x) ? 'number' : 'word', from: (t[k] ?? t.at(-1))?.from ?? 0, to: (t[k] ?? t.at(-1))?.to ?? 0, glued: false }));
   /** The end of "14h30", "2:15", "5pm" or of a bare hour at `k`; 0 when it is none. */
   const clock = (k: number, bare = false): number => !(num(k) >= 0 && num(k) <= 24) ? 0 : w(k + 1) === ':' && num(k + 2) < 60 ? (/^(am|pm)$/.test(w(k + 3)) ? k + 4 : k + 3) : /^(h|am|pm)$/.test(w(k + 1)) ? (t[k + 2]?.glued && num(k + 2) < 60 ? k + 3 : k + 2) : bare && !HOURS.test(w(k + 1)) && !MIN.test(w(k + 1)) ? k + 1 : 0;
   /** The end of "2h", "1h30" or "20 min" at `k`. */
@@ -24,6 +24,7 @@ export function plain(t: Token[]): void {
   // "Saw tom 1h", "vu léa et tom cet aprem", "saw mum 1h", "called tom 20 min": a name without its capital letter is still a person.
   const someone = (k: number): 'friend' | 'family' | '' => { if (/^(my|ma|mon|mes)$/.test(w(k))) k++; if (/^(mum|mom|dad|mother|father|parents|grandma|grandpa|sister|brother|maman|papa|mamie|papi|mere|pere|soeur|frere|grands)$/.test(w(k))) return 'family'; const x = match(DICTIONARY, t.map((p) => p.w), k); return x && x.words.length === 1 && x.sense.k === 'tag' && x.sense.t === 'person' && FIRST.has(w(k)) ? 'friend' : ''; };
   const TEST = /^(interros?|controles?|ds|exams?|examens?|partiels?|kholles?|colles?|oral|bac|tests?|quiz|midterms?|finals?)$/;
+  const dotted = (k: number): boolean => { const m = /^(\d{1,2})[.,]([0-5]\d)$/.exec(w(k)); return m !== null && Number(m[1]) <= 24; }, unit = (k: number): boolean => /^(€|\$|%|h|km|kg|k|l|eur|euros?|min|mins|\/|x)$/.test(w(k)), undot = (k: number): void => { const [a, b] = w(k).split(/[.,]/) as [string, string]; t.splice(k, 1, { ...t[k]!, w: a }, { ...t[k]!, w: 'h', kind: 'word', glued: true }, { ...t[k]!, w: b, glued: true }); };
   for (let i = 0; i < t.length; i++) {
     // "Sick of maths", "sick and tired of physics": enough of it, not ill.
     if (w(i) === 'sick' && (w(i + 1) === 'of' || (w(i + 1) === 'and' && w(i + 2) === 'tired'))) { t[i] = said(i, 'tired')[0]!; continue; }
@@ -91,6 +92,35 @@ export function plain(t: Token[]): void {
     if (/^(insta|tiktok|tel|telephone|ecrans?|sociaux)$/.test(w(i)) && w(i + 1) === 'de' && w(i + 2) === 'la' && w(i + 3) === 'journee' && before(i, 3, /^(pas|sans|zero|aucun)$/)) { t.splice(i + 1, 3); continue; }
     // "Journée exam: maths 9h-13h, anglais 14h30-16h": every line is an exam.
     if (/^(journee|exam|day|exams|examens?|partiels|matinee)$/.test(w(i)) && /^(exam|exams|examens?|partiels?|day|ds)$/.test(w(i + 1)) && w(i) !== w(i + 1) && w(i + 2) === ':') { let k = i + 3, n = 0; const at: number[] = []; while (k < t.length && !/^[.;!?]$/.test(w(k))) { const s = subject(k) || (/^(anglais|english|francais|french|philo|history|histoire|geo|spanish|espagnol|svt|bio|biology|economics|eco)$/.test(w(k)) ? 1 : 0); if (s && clock(k + s, true)) { at.push(k); n++; } k++; } if (n) { for (const x of at.reverse()) t.splice(x, 0, ...said(x, 'exam')); t.splice(i, 3); continue; } }
+    // "Class 9.30-11.30": hours written with a dot.
+    if (dotted(i) && ((/^(-|to|a|till|until)$/.test(w(i + 1)) && (dotted(i + 2) || clock(i + 2, true)) && !unit(i + 3)) || (/^(-|to|a|till|until)$/.test(w(i - 1)) && clock(i - 2, true) === 0 && w(i - 2).match(/^\d+$/) && !unit(i + 1)))) { undot(i); const k = i + 4; if (dotted(k) && !unit(k + 1)) undot(k); i += 2; continue; }
+    // "Slept until 5" after lunch or once home: an afternoon.
+    if (/^(slept|dormi)$/.test(w(i)) && (/^(until|till|til)$/.test(w(i + 1)) || (w(i + 1) === 'jusqu' && w(i + 2) === 'a')) && before(i, 10, /^(lunch|home|dej|dejeuner|rentre|rentree|midi|class|cours)$/)) { const a = w(i + 1) === 'jusqu' ? i + 3 : i + 2, e = clock(a, true); if (e && num(a) <= 7 && !t.slice(a, e).some((x) => x.w === 'am')) { t[i] = said(i, 'napped')[0]!; continue; } }
+    // "4 blocs de 45 min (2 maths, 2 physique)": ninety minutes each.
+    if (num(i) >= 1 && num(i) <= 12 && /^(blocs?|blocks?|sessions?|seances?|sprints?|creneaux|slots?)$/.test(w(i + 1)) && /^(de|d|of|x)$/.test(w(i + 2)) && long(i + 3)) {
+      const e = long(i + 3), one = MIN.test(w(i + 4)) ? num(i + 3) : num(i + 3) * 60 + (num(e - 1) > 0 && e - 1 > i + 4 ? num(e - 1) : 0), out: Token[] = []; let k = e; if (/^[(:,]$/.test(w(k))) k++;
+      while (num(k) >= 1 && num(k) <= 12) { const a = /^(de|d|of)$/.test(w(k + 1)) ? k + 2 : k + 1, n = subject(a); if (!n) break; out.push(...(out.length ? said(k, ',') : []), ...t.slice(a, a + n), ...said(k, String(num(k) * one), 'min')); k = a + n; if (/^(,|and|et|\+)$/.test(w(k)) && num(k + 1) > 0 && subject(k + 2)) k++; }
+      if (out.length) { t.splice(i, k - i, ...out); i += out.length - 1; continue; }
+      const total = num(i) * one, a = /^(de|d|of)$/.test(w(e)) ? e + 1 : e; if (subject(a)) { t.splice(i, a - i, ...said(i, String(total), 'min', 'of')); i += 2; continue; }
+    }
+    // "9 to noon with breaks, about 2h15 real work": inside the same hours.
+    if (long(i) && i > 0 && /^((of|de|d) )?(real|actual|effective|vrai|vraies?|true) (work|travail|boulot|taf|focus)/.test([w(long(i)), w(long(i) + 1), w(long(i) + 2)].join(' ')) && before(i, 14, /^(to|-|a|h|min)$/)) { const f = long(i) + (/^(of|de|d)$/.test(w(long(i))) ? 3 : 2); let b = i; while (b > 0 && /^(about|like|maybe|environ|genre|dont|with|around|,|so|donc)$/.test(w(b - 1))) b--; if (b > 0 && end(f)) { t.splice(b, f - b); i = b - 1; continue; } }
+    // "Médecin pour mon genou": my knee hurts.
+    if (/^(medecin|doctor|physio|kine|osteo|doc)$/.test(w(i)) && /^(for|pour)$/.test(w(i + 1)) && /^(my|mon|ma)$/.test(w(i + 2)) && /^(knee|genou|back|dos|shoulder|epaule|ankle|cheville|wrist|poignet|neck|cou|elbow|coude|hip|hanche|foot|pied)$/.test(w(i + 3))) { const place = t[i + 3]!; t.splice(i + 1, 3); t.splice(i + 1, 0, ...said(i + 1, ',', 'my'), place, ...said(i, 'hurts'), ...(end(i + 1) ? [] : said(i, ','))); i += 4; continue; }
+    if (/^(latte|cappuccino|espresso|americano|matcha|croissant|sandwich|smoothie)$/.test(w(i)) && num(i + 1) > 0 && /^(€|eur|euros?|\$)$/.test(w(i + 2)) && (i === 0 || STOP.test(w(i - 1)))) { t.splice(i, 1, ...said(i, 'bought', 'snack')); i += 1; continue; }
+    if (w(i) === 'vol' && long(i + 1)) { t[i] = said(i, 'flight')[0]!; continue; }
+    if (/^(on|sur)$/.test(w(i)) && w(i + 1) === 'youtube' && /^(lectures?|courses?|classes|cours|tutorials?|tutos?)$/.test(w(i - 1))) { t.splice(i, 2); i--; continue; }
+    if (/^(cofounder|co-founder|associe|associee)$/.test(w(i)) && /^(my|mon|ma)$/.test(w(i - 1)) && before(i, 5, /^(call|meeting|met|appel|reunion|talked|call(ed)?)$/)) { t[i] = said(i, 'client')[0]!; continue; }
+    // "Cours de physique (1h), fait les exos 1 à 6 (1h15)": two lengths, two things.
+    if (/^(exos?|exercices?|exercises?|problems?|problemes?)$/.test(w(i))) { let z = i + 1; while (z < t.length && !/^[.,;!?]$/.test(w(z)) && !/^(then|puis)$/.test(w(z))) z++; let b = i; while (b > 0 && !SIGN.test(w(b - 1))) b--; let p = b - 1; while (p > 0 && !SIGN.test(w(p - 1))) p--; const has = (from: number, to: number): number => { for (let k = from; k < to; k++) if (subject(k)) return k; return -1; }, sized = (from: number, to: number): boolean => { for (let k = from; k < to; k++) if (long(k)) return true; return false; };
+      if (b > 0 && w(b - 1) === ',' && p >= 0 && p < b && has(b, z) < 0 && sized(i, z) && sized(p, b - 1)) { const from = has(p, b - 1); if (from >= 0) { const name = said(i, ...t.slice(from, from + subject(from)).map((x) => x.w)); const e = num(i + 1) > 0 && !long(i + 1) ? (/^(to|-|a|through)$/.test(w(i + 2)) && num(i + 3) > 0 ? i + 4 : i + 2) : i + 1; t.splice(i + 1, e - i - 1, ...said(i, /^(exercises?|problems?)$/.test(w(i)) ? 'of' : 'de'), ...name); i += 1 + name.length; continue; } } }
+    // "Réveil 5h30 pour l'avion": I woke up, then the plane.
+    if (/^(pour|for)$/.test(w(i)) && /^(l|le|the|my|mon|a)$/.test(w(i + 1)) && /^(avion|train|vol|flight|plane|bus|aeroport|airport)$/.test(w(i + 2)) && before(i, 6, /^(reveil|leve|levee|debout|up|woke|alarm)$/) && before(i, 6, /^\d/)) { t[i] = said(i, ',')[0]!; continue; }
+    // "Réveil 5h30, muscu": at half past five, not five hours and a half.
+    if (/^(reveil|reveille|reveillee|leve|levee|debout|alarme)$/.test(w(i)) && w(i - 1) !== 'pas' && num(i + 1) >= 3 && num(i + 1) <= 5 && HOURS.test(w(i + 2)) && clock(i + 1) && !/^(de|d|of|par|en|plus|avant|apres)$/.test(w(clock(i + 1)))) { t.splice(i + 1, 0, { ...said(i, 'a')[0]!, accent: true }); i = clock(i + 2) - 1; continue; }
+    // "Rattrapé le cours d'hier (1h)": yesterday's class, today's hour.
+    if (w(i) === 'd' && w(i + 1) === 'hier' && before(i, 8, /^(rattrape|relu|revu|recopie|refait|repris|appris)$/) && !SIGN.test(w(i - 1))) { t.splice(i, 2); i--; continue; }
+    if (w(i) === 'yesterday' && w(i + 1) === 's' && before(i, 5, /^(up|rewatched|reviewed|reread|copied|revised|redid)$/)) { t.splice(i, 2); i--; continue; }
     // "Then lol until 1", "lol 2h": the game, not a laugh.
     if (w(i) === 'lol' && (i === 0 || STOP.test(w(i - 1))) && (long(i + 1) || (/^(until|till|til|jusqu|from|de)$/.test(w(i + 1)) && clock(i + (w(i + 2) === 'a' ? 3 : 2), true)))) { t.splice(i, 0, ...said(i, 'played')); i++; continue; }
     // "New price 4€ per unit": a price, not money that moved. "Sold 10 at 4€ per unit": each.
