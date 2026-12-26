@@ -204,7 +204,7 @@ export function sentences(t: Token[]): Token[] {
     }
     // "Exos 12 à 15 page 80 en maths": numbers of a book, neither hours nor a grade.
     else if (/^(exos?|exercices?|exercises?|questions?|pages?|problems?|ex|q|p|n|num|numeros?)$/.test(w(i - 1)) && num(i) >= 0 && t[i - 1]!.kind === 'word') {
-      let j = i + 1; while (/^(a|to|et|and|,|-)$/.test(w(j)) && num(j + 1) >= 0) j += 2; if (!/^(h|hr|hrs|hours?|heures?|min|mins|mn|minutes?|:|am|pm|km|kg|x|€|%|\/|sur|on|of)$/.test(w(j))) { t.splice(i, j - i); i--; }
+      let j = i + 1; /* "Exo 4, 2 beers": the second number counts something else. */ const other = (k: number): boolean => t[k]?.kind === 'word' && !/^(de|en|of|in|page|pages|p|and|et|then|puis)$/.test(w(k)) && !/^(subject|concept)$/.test(match(DICTIONARY, t.map((x) => x.w), k)?.sense.k ?? 'concept'); while (/^(a|to|et|and|,|-)$/.test(w(j)) && num(j + 1) >= 0 && !(/^(,|et|and)$/.test(w(j)) && other(j + 2))) j += 2; if (!/^(h|hr|hrs|hours?|heures?|min|mins|mn|minutes?|:|am|pm|km|kg|x|€|%|\/|sur|on|of)$/.test(w(j))) { t.splice(i, j - i); i--; }
     }
     // "DM d'info": homework. "DM'd 3 clients" is a message.
     else if (w(i) === 'd' && w(i - 1) === 'dm' && /^(subject|concept)$/.test(match(DICTIONARY, t.map((x) => x.w), i + 1)?.sense.k ?? '')) t.splice(i, 1);

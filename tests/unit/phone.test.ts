@@ -46,3 +46,18 @@ describe('one outing is one line', () => {
   it('a shift is work, and cash is what I got', () => { const u = read('went to work 10-14, 48€ cash, then studied chem 1h'); expect(u.blocks.map((b) => [b.activity, b.start, b.end])).toEqual([['chores', 600, 840], ['study', 840, 900]]); expect(u.money).toMatchObject([{ type: 'revenue', cents: 4800 }]); });
   it('the hours of a bad night are not hours of maths', () => { for (const t of ['mal dormi 5h, maths 1h', 'mal dormi (5h), maths 1h', 'bad night (5h), maths 1h', 'nuit pourrie, 5h, maths 1h']) { const u = read(t); expect([t, u.sleepMinutes, u.blocks.map((b) => b.end - b.start)]).toEqual([t, 300, [60]]); } expect(lines('bad night, 4h of maths')).toEqual([['study', 240]]); });
 });
+describe('each thing keeps what is said of it, whatever stands beside it', () => {
+  const one = (t: string) => read(t).blocks.map((b) => [b.subject ?? b.sport ?? b.activity, b.start, b.end]);
+  it('shifts at night and in the morning', () => {
+    for (const t of ['night shift 10-6', 'gym 1h then night shift 10-6', 'shift de nuit 10h-6h', 'did my night shift 10-6']) expect([t, one(t).at(-1)]).toEqual([t, ['chores', 1320, 1800]]);
+    expect(one('morning shift 6-10')).toEqual([['chores', 360, 600]]); expect(one('early shift 7-12')).toEqual([['chores', 420, 720]]); expect(one('gym 1h then shift 10-14').at(-1)).toEqual(['chores', 600, 840]);
+  });
+  it('sleep by day after a night of work', () => { expect(read('night shift 11 to 7, slept 8 to 2').sleepMinutes).toBe(360); expect(read('slept 8am to 2pm').sleepMinutes).toBe(360); expect(one('exam 8-10, slept 10h-16h').map((x) => x[0])).toEqual(['exam', 'nap']); });
+  it('a short night next to its wake-up', () => { const u = read('nuit de 5h, réveil à 6h40'); expect([u.sleepMinutes, u.wake]).toEqual([300, 400]); });
+  it('a night told after the class', () => { const u = read('class 14h-16h, dormi de 23h à 7h'); expect(one('class 14h-16h, dormi de 23h à 7h')).toEqual([['class', 840, 960]]); expect([u.wake, u.lastBed]).toEqual([420, 1380]); });
+  it('lost time, a pain, a wait: lengths of their own', () => { for (const t of ['headache for 3h, maths 1h', 'no phone for 3h, maths 1h', 'waited 40 min, maths 1h', 'late 20 min, maths 1h', 'maths 1h, headache for 3h']) expect([t, one(t).map((x) => [x[0], Number(x[2]) - Number(x[1])])]).toEqual([t, [['maths', 60]]]); expect(one('gym 1h then phone 2h').map((x) => x[0])).toEqual(['gym', 'scrolling']); });
+  it('a headache gives no length to the thing without one', () => { for (const t of ['headache for 3h, valorant 3 games', '5km run, headache for 3h']) expect([t, one(t).map((x) => Number(x[2]) - Number(x[1]))]).toEqual([t, [60]]); });
+  it('the exercise has a number, the beers too', () => { for (const t of ['exo 4, 2 beers', 'exos 4, 5 et 6, 2 bières']) expect([t, read(t).drinks]).toEqual([t, 2]); });
+  it('energy 5/10 is not a mark', () => { expect(read('ds de physique 14/20, energy 5/10').grades).toMatchObject([{ subject: 'physics', value: 14 }]); });
+  it('what I sold, then what I bought', () => { for (const [t, sold, spent] of [['sold 2 stickers 6€, pizza 12€', 600, 1200], ['sold 2 stickers 6€, courses 35€', 600, 3500]] as const) expect([t, read(t).money.map((m) => [m.type, m.cents])]).toEqual([t, [['revenue', sold], ['cost', spent]]]); expect(read('3 commandes expédiées, courses 35€').money).toMatchObject([{ type: 'cost', cents: 3500 }]); expect(read('sold 3 pizzas 30€').money).toMatchObject([{ type: 'revenue', cents: 3000 }]); });
+});
