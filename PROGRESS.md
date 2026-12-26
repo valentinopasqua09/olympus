@@ -1,6 +1,6 @@
 # Progress
 
-**Steps 6 and 7 of 9: their joint gate is green** (run 51777602204 on `bfe7986`, 25 December: whole lab on v19 and v20, 409 planted bugs, all tests). One part of gate 7 waits for the owner: the disasters on the real server, which is full (D160). Earlier tries: D153, D199, D220. **Step 8 is open.**
+**Steps 6 and 7 of 9: their joint gate is green** (run 51777602204 on `bfe7986`, 25 December: whole lab on v19 and v20, 409 planted bugs, all tests). One part of gate 7 waits for the owner: the disasters on the real server, which is full (D160). Earlier tries: D153, D199, D220. **Gate 8 is green on the frozen version** (run 51925805492 on `98e25dd`, 26 December, D278). Step 8 stays open: a repaired reader waits for its own three rounds and a second gate.
 
 ## Done
 - Step 1: encryption, installable page, sync server, push. Proven on the owner's real locked iPhone
@@ -32,7 +32,7 @@
 ## Exact next action
 1. After a green gate: `gh run download <id> -D .cache/gate-scores`, copy both `score-locked*.json` to `.cache/`, `RUN="gate 8" OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`, `node scripts/lab.ts write "gate 8" locked,locked-b`, `node scripts/right-subject.ts locked,locked-b`
 2. The page online: `PUBLISH = yes` lets a version out only if `LAB.json` knows its engines (D168). Check the live page after each publication
-3. Step 8: the first repairs are done (D188-D274: long, crossed and dictated messages, exam days, fourteen people played by hand, dark evenings). Rounds a and b: not clean (one misreading each, repaired, D249, D252). Rounds c and d: clean, but the reader changed after each (D253-D259). Round e: clean, older code. Round f: not clean, lines drawn before I got up (D259). Round h: not clean (D262). Round i: clean (D263). Round j: not clean (D265). k clean, l and m not clean, n clean but older code, o cancelled (D266-D269). p and q clean, then the engines were opened again for money told without its business (D271), then for exams told without an hour (D272) for dreams and appointments that no virtual person had (D273), and for eleven weeks told by hand (D274: a first round r, clean, on older code). **The code of the engines is frozen from D274.** Rounds s, t, u: clean, three in a row (D275-D277). Repairs for the next version wait on the local branch `step9-draft`: they need three new rounds and a second gate. Next: gate 8 (`gh workflow run gate.yml`), then merge that branch, review, rounds v, w, x. Old note: round u (`gh workflow run round.yml -f name=round-u`), read the five worst days, fix every real cause with a test; three clean rounds in a row. One heavy simulation at a time
+3. Step 8: the first repairs are done (D188-D274: long, crossed and dictated messages, exam days, fourteen people played by hand, dark evenings). Rounds a and b: not clean (one misreading each, repaired, D249, D252). Rounds c and d: clean, but the reader changed after each (D253-D259). Round e: clean, older code. Round f: not clean, lines drawn before I got up (D259). Round h: not clean (D262). Round i: clean (D263). Round j: not clean (D265). k clean, l and m not clean, n clean but older code, o cancelled (D266-D269). p and q clean, then the engines were opened again for money told without its business (D271), then for exams told without an hour (D272) for dreams and appointments that no virtual person had (D273), and for eleven weeks told by hand (D274: a first round r, clean, on older code). Rounds s, t, u: clean, three in a row on D274 (D275-D277); gate 8 green on it (D278). **Next: the local branch `step9-draft`** (over 200 new messages read, their faults repaired): merge main into it, `LOCKED_VERSION` 23 / 24, all checks, independent review, freeze, rounds v, w, x (`gh workflow run round.yml -f name=round-v`), then the second gate (`gh workflow run gate.yml`). One heavy simulation at a time
 4. MORNING.md and `review/` stay up to date (local only; pictures: `.cache/review.spec.ts` copied to `tests/e2e/zz.spec.ts`). The owner asked on 24 December to go on without waiting
 ## Known bugs / risks
 - Run long things under `caffeinate -is` on the charger (`-i` alone is ignored once the Mac has slept)
@@ -53,7 +53,7 @@
 - Gate only, 3 h 20: `OLYMPUS_GATE=1 SIM_GROUP=locked SIM_SEEDS=5 SIM_DAYS=365 npx vitest run tests/sim`, then `locked-b`, then `OLYMPUS_GATE=1 node scripts/sim-report.ts locked,locked-b 5`
 - `node scripts/right-subject.ts locked,locked-b` (the right subject alone, from the saved scores) | `gh workflow run iphone.yml` (Apple Silicon since 24 December). Check that the run uses the latest commit
 
-## Last simulation scores (gate 7, locked v19 / v20, 120 lives of a year). See SIM_REPORT.md
-Reading 98.5% (target 90%), 0 false bad habits in 33,713 texts, 4,981 of them traps, 96% of real ones seen.
-Gains: no app +0.41/+0.41, equal time +0.24/+0.30, nearest deadline +0.22/+0.22. Fair grade 0.81/0.81. Exams 80% and 82% in range, 1.2 points off. Work time 21% and 20%.
-Right subject 66.9% and 64.8% (floor 66%, the second only with its margin of luck). 0 absurd in 6.93 M checks, 0 orders broken of 56,491, nobody harmed. These groups are now used.
+## Last simulation scores (gate 8, locked v21 / v22, 120 lives of a year). See SIM_REPORT.md
+Reading 99.2% (target 90%), 0 false bad habits in 33,660 texts, 4,942 of them traps, 97% of real ones seen.
+Gains: no app +0.40/+0.38, equal time +0.28/+0.26, nearest deadline +0.22/+0.21. Fair grade 0.81/0.80. Exams 80% and 81% in range, 1.2 and 1.3 points off. Work time 21% and 22%.
+Right subject 65.9% and 65.4% (floor 66%, both only with their margin of luck). 0 absurd in 7.27 M checks, 0 orders broken of 62,897, nobody harmed. Planted bugs: 535 of 550 caught. These groups are now used.
