@@ -500,3 +500,32 @@ describe('120 evenings read by hand after the reader was frozen: every cause fou
     expect(read('rdv client à 17h30 45 min, il a signé pour 200€').money).toMatchObject([{ type: 'revenue', cents: 20000 }]); expect(names("j'ai galéré sur un algo pendant 2h mais ça marche enfin")).toEqual([['cs', 120]]);
   });
 });
+describe('money finds its business (D271)', () => {
+  const shop = { ...EMPTY_CONTEXT, businesses: [{ id: 'lessons', title: 'Maths tutoring', type: 'service' as const }, { id: 'stickers', title: 'Custom stickers', type: 'product' as const }] }, one = { ...EMPTY_CONTEXT, businesses: [shop.businesses[1]!] };
+  const books = (text: string, c = shop) => { const u = understand([{ text, writtenAt: 1390 }], c); return { money: u.money.map((m) => [m.type, m.cents / 100, m.business]), blocks: u.blocks.map((b) => [b.business ?? b.subject ?? b.activity, b.end - b.start]) }; };
+  it.each([
+    ['tutoring 17 to 18, paid 31€', [['revenue', 31, 'lessons']], [['lessons', 60]]], ['worked on custom stickers 1h, sold for 12€', [['revenue', 12, 'stickers']], [['stickers', 60]]], ['un élève m\'a payé 25€', [['revenue', 25, 'lessons']], []],
+    ['2 students today 5 to 6 and 6:15 to 7:15 at 20€ each', [['revenue', 40, 'lessons']], [['lessons', 60], ['lessons', 60]]], ['j\'ai bossé sur les stickers 1h30 et j\'ai gagné 18€', [['revenue', 18, 'stickers']], [['stickers', 90]]], ['cours particulier de 17h à 18h, 25€', [['revenue', 25, 'lessons']], [['lessons', 60]]],
+    ['maths tutoring 5-6 20€ and stickers 6-7 sold 2 for 8€', [['revenue', 20, 'lessons'], ['revenue', 8, 'stickers']], [['lessons', 60], ['stickers', 60]]], ['worked on stickers 1h, spent 12€ on ink', [['cost', 12, 'stickers']], [['stickers', 60]]], ['taught maths to my neighbour 1h 15€', [['revenue', 15, 'lessons']], [['lessons', 60]]],
+    ['lesson with Emma 4 to 5, she paid me 22€', [['revenue', 22, 'lessons']], [['lessons', 60]]], ['2 cours particuliers cet aprem 14h-15h et 15h30-16h30, 45€ en tout', [['revenue', 45, 'lessons']], [['lessons', 60], ['lessons', 60]]], ['printed 20 stickers, 45 min, ink cost me 9€', [['cost', 9, 'stickers']], [['stickers', 45]]],
+    ['sold 5 stickers at school, 15€', [['revenue', 15, 'stickers']], []], ['sold two sticker packs 10€ each and one for 4€', [['revenue', 20, 'stickers'], ['revenue', 4, 'stickers']], []], ['cours particulier de physique avec mon prof 17h-18h', [], [['physics', 60]]],
+  ])('%s', (text, money, blocks) => { expect(books(text)).toEqual({ money, blocks }); });
+  it('what is not the business stays out of it', () => {
+    expect(books('worked on stickers 1h, spent 12€ on lunch').money).toEqual([['cost', 12, null]]); expect(books('stickers 1h, mum gave me 50€').money).toEqual([['revenue', 50, null]]); expect(books('tutoring 5-6 then cinema 12€').money).toEqual([['cost', 12, null]]); expect(books('sold my old bike 60€').money).toEqual([['revenue', 60, null]]);
+    expect(books('had a tutoring session with my physics teacher 5 to 6').blocks).toEqual([['physics', 60]]); expect(books('un client m\'a payé 30€').money).toEqual([['revenue', 30, null]]); expect(books('un client m\'a payé 30€', one).money).toEqual([['revenue', 30, 'stickers']]);
+  });
+  it('an invoice that I sent is not paid yet', () => { for (const t of ['invoice sent 120€', 'sent the invoice, 120€', 'envoyé la facture 120€']) expect([t, books(t).money]).toEqual([t, []]); expect(books('client paid the invoice 120€').money).toEqual([['revenue', 120, null]]); });
+});
+describe('found while reading the notes again (D271)', () => {
+  it('minutes without the word, a night, a grade that came back', () => {
+    expect(names('maths 1h then physics 45 then cs 30')).toEqual([['maths', 60], ['physics', 45], ['cs', 30]]); expect(names('pomodoro 4x25 maths')).toEqual([['maths', 100]]); expect(names('anki 15 min physics 30 cards, 5 new')).toEqual([['physics', 15]]); expect(read('nuit de 6h30').sleepMinutes).toBe(390); expect(read('13 en physique au contrôle de lundi')).toMatchObject({ grades: [{ subject: 'physics', value: 13 }], tomorrow: [] });
+    expect(names('dm de maths à rendre pour mardi, bossé 1h dessus')).toEqual([['maths', 60]]); expect(names('homework for monday: exercises 3 to 7 in maths')).toEqual([['maths', 60]]); expect(read('le ds de chimie est reporté au 12 janvier').tomorrow).toMatchObject([{ exam: { start: null, date: 12, month: 1 } }]);
+  });
+  it('in bed is at night, except in the morning; "no phone all day" moves nothing', () => {
+    expect(read('maths 2 to 4, scrolled an hour in bed').blocks.find((b) => b.activity === 'scrolling')!.start).toBeGreaterThan(1300); expect(read('scrolled 30 min in bed this morning').blocks[0]!.start).toBeLessThan(720); expect(lines('class 8 to 3, cs 45 min after dinner, no phone all day')).toEqual([['class', 480, 900], ['cs', 1215, 1260]]);
+  });
+  it('then class: the classes that come after', () => {
+    const c = { ...EMPTY_CONTEXT, classes: [{ start: 480, end: 715, subject: null }, { start: 840, end: 1020, subject: null }] }, at = (text: string) => understand([{ text, writtenAt: 1390 }], c as unknown as typeof EMPTY_CONTEXT).blocks.map((b) => [b.activity, b.start, b.end]);
+    expect(at('friends 1pm to 2pm then class')).toEqual([['social', 780, 840], ['class', 840, 1020]]); expect(at('ran at 7, then class')).toEqual([['sport', 420, 480], ['class', 480, 1020]]);
+  });
+});

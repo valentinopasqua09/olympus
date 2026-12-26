@@ -70,6 +70,8 @@ export function lexiconFor(context: ReadingContext): Lexicon {
     for (const x of w) if (x.length >= 5 && !ORDINARY_WORDS.has(x) && !DICTIONARY_WORDS.has(x)) parts.set(x, [...(parts.get(x) ?? []), b.id]);
   }
   for (const [w, ids] of parts) if (ids.length === 1 && context.businesses.every((b) => words(b.title).join(' ') !== w)) own([w], { k: 'business', id: ids[0]! });
+  // I sell lessons: "tutoring 5 to 6" is my business, whatever I called it.
+  const teaching = context.businesses.filter((b) => /tutor|lesson|teach|coach|soutien|cours\b|prof\b/i.test(b.title)); if (teaching.length === 1) for (const x of ['tutoring', 'tutoring lesson', 'tutoring lessons', 'tutoring session', 'tutoring sessions', 'cours particulier', 'cours particuliers']) own(x.split(' '), { k: 'business', id: teaching[0]!.id });
   for (const h of context.habits) for (const x of h.words) { const w = words(x); mine.push(...w); own(w, { k: 'habit', key: h.key }); }
   for (const l of context.learned) {
     const w = words(l.word); mine.push(...w);

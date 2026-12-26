@@ -7,7 +7,7 @@ import { addDay, fact, spell } from '../forms.ts';
 import { Bar, Button, Card, Empty, Icon, Medal, NAME, Ready, Round, Segmented, Tag } from '../kit/index.tsx';
 import { Bars, Figure, Line, Month } from '../kit/Chart.tsx';
 import { gradeText } from './Home.tsx';
-import { GradeCard, Verdict } from './Tell.tsx';
+import { GradeCard, MoneyToday, Verdict } from './Tell.tsx';
 
 type Span = 'day' | 'week' | 'month';
 const SPANS: [Span, string][] = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']], ARROW = { up: 'up', flat: 'flat', down: 'fall', unknown: 'dots' } as const satisfies Record<Trend, string>, SAID = { up: 'rising', flat: 'steady', down: 'falling', unknown: 'too early to say' } as const;
@@ -21,7 +21,7 @@ function DayReport({ day }: { day?: string | undefined }) {
   const v = useView('day', day ? { day } : {}), days = useView('days').data?.days ?? [];
   return <Ready of={v}>{(d) => { const last = days.filter((x) => x.told && x.day <= d.today).at(-1)?.day; if (!day && !d.told && last && last !== d.day) { queueMicrotask(() => go(`#/reports/day/${last}`)); return null; }
     return <div class="stack"><Head title={d.name === d.date ? d.date : d.name} left={days.some((x) => x.told && x.day < d.day) || d.day > '2020'} right={d.day < d.today} onLeft={() => go(`#/reports/day/${addDay(d.day, -1)}`)} onRight={() => go(`#/reports/day/${addDay(d.day, 1)}`)} />
-      {!d.told ? <Card><Empty icon="pencil" tone="zeus" title="This day was not told" text="Two lines are enough to get a grade."><Button kind="primary" tone="zeus" to={`#/tell/${d.day}`}>Tell this day</Button></Empty></Card> : <div class="cols"><div class="stack"><Card tone="zeus" class="lead"><p class="line"><b class="huge num">{d.grade ? gradeText(d.grade.value) : '—'}</b><span class="sub">{d.grade ? 'out of 20' : d.sick ? 'You were ill. No grade.' : 'No plan that day, so no grade.'}</span></p>{d.report && <Verdict d={d} />}</Card><Button wide to={`#/plan/${d.day}`}>See the whole day</Button></div><div class="stack">{d.grade && <GradeCard d={d} />}</div></div>}</div>; }}</Ready>;
+      {!d.told ? <Card><Empty icon="pencil" tone="zeus" title="This day was not told" text="Two lines are enough to get a grade."><Button kind="primary" tone="zeus" to={`#/tell/${d.day}`}>Tell this day</Button></Empty></Card> : <div class="cols"><div class="stack"><Card tone="zeus" class="lead"><p class="line"><b class="huge num">{d.grade ? gradeText(d.grade.value) : '—'}</b><span class="sub">{d.grade ? 'out of 20' : d.sick ? 'You were ill. No grade.' : 'No plan that day, so no grade.'}</span></p>{d.report && <Verdict d={d} />}</Card><Button wide to={`#/plan/${d.day}`}>See the whole day</Button></div><div class="stack">{d.grade && <GradeCard d={d} />}<MoneyToday d={d} /></div></div>}</div>; }}</Ready>;
 }
 const news = (r: WeekView['verdicts'][number]['report']): string[] => r.evidence.slice(0, 2).filter((e) => !r.advice.includes(fact(e))).map((e) => `${e.label}: ${fact(e)}`);
 function Trust({ v }: { v: WeekView['verdicts'] }) {

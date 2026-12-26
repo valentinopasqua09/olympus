@@ -80,6 +80,14 @@ test.describe('the agents: verdict and one advice first', () => {
     await visit(page, '#/job/physics'); await button(main(page), 'Import').click(); await sheet(page).getByRole('textbox').last().fill('```json\n[{"title":"Doppler effect","importance":5,"difficulty":3,"hours":1.5},{"title":"Standing waves","importance":4,"difficulty":2,"hours":1}]\n```');
     await expect(sheet(page)).toContainText('Doppler effect'); await button(sheet(page), 'Save 2 concepts').click(); await button(main(page), /^All/).click(); await expect(main(page)).toContainText('Standing waves');
   });
+  test('the evening ends with the advice of Money, brought by Zeus: what came in today, and what to do', async ({ page }) => {
+    await open(page, 'founder', '22:40', '#/tell'); await page.getByLabel('My day').fill('maths 14 to 15, tutoring 17 to 18 paid 31€'); await button(main(page), 'Send').click(); await expect(main(page)).toContainText('€31'); const close = button(main(page), /That was all|Skip the questions|Grade me/); await close.first().click();
+    const card = page.locator('.card').filter({ has: page.getByRole('heading', { name: "Money's advice" }) }); await expect(card).toContainText('+€31 today'); expect((await card.locator('.sub').innerText()).length).toBeGreaterThan(10); await card.getByRole('link').click(); await expect(main(page).getByRole('heading', { level: 1 })).toHaveText('Money');
+  });
+  test('money tied to no business is on the page, and I can say whose it is', async ({ page }) => {
+    await open(page, 'founder', '22:40', '#/tell'); await page.getByLabel('My day').fill('maths 14 to 15, got 33€'); await button(main(page), 'Send').click(); await expect(main(page)).toContainText('€33'); await visit(page, '#/money');
+    const card = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Money without a business' }) }), row = card.locator('.row').filter({ hasText: '€33' }); await expect(row).toHaveCount(1); await row.click(); const s = sheet(page); await s.getByLabel('Which business').selectOption({ index: 1 }); await button(s, 'Save').click(); await expect(row).toHaveCount(0);
+  });
   for (const [tap, more] of [['Two sales', 25], ['A double', 0]] as const) test(`Zeus asks "two sales, or a double?": I answer "${tap}" and the question goes away`, async ({ page }) => {
     await open(page, 'founder', '16:40', '#/money'); const total = page.locator('.huge').first(), euros = async () => Number((await total.innerText()).replace(/[^0-9.-]/g, ''));
     const first = await euros(); for (const n of [1, 2]) { await button(main(page), 'Add').click(); const s = sheet(page); await s.getByLabel('How much').fill('25'); await s.getByLabel('Note').fill('A twin'); await button(s, 'Save').click(); await expect.poll(euros).toBe(first + 25 * n); }
