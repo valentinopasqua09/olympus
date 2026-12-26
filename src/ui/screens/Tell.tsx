@@ -50,7 +50,9 @@ function Asked({ d }: { d: DayView }) {
 }
 /** Bad habits first: one tap removes a false one before it costs anything. */
 export function Slips({ d }: { d: DayView }) {
-  return d.slips.length ? <Card title="Bad habits I read">{d.slips.map((s) => <div key={s.habit} class="slip"><Dot icon={habitIcon(s.habit)} tone="bad" /><div class="grow"><b>{s.name}{s.times > 1 ? ` ×${s.times}` : ''}</b><br /><q>{s.quote}</q></div><Button onClick={() => void act({ do: 'not-me', day: d.day, habit: s.habit }, 'Removed')}>Not me</Button></div>)}</Card> : null;
+  // Ill, I sleep when I can: that is care, not a bad habit.
+  const read = d.slips.filter((s) => !d.sick || !s.habit.startsWith('late-'));
+  return read.length ? <Card title="Bad habits I read">{read.map((s) => <div key={s.habit} class="slip"><Dot icon={habitIcon(s.habit)} tone="bad" /><div class="grow"><b>{s.name}{s.times > 1 ? ` ×${s.times}` : ''}</b><br /><q>{s.quote}</q></div><Button onClick={() => void act({ do: 'not-me', day: d.day, habit: s.habit }, 'Removed')}>Not me</Button></div>)}</Card> : null;
 }
 export function Understood({ d, onDraft }: { d: DayView; onDraft: (b: Draft) => void }) {
   const open = (l: Line) => onDraft(draftOf(l, d.day)), said = d.texts;
