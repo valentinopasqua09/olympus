@@ -116,3 +116,14 @@ describe('twenty evenings, the sixth time', () => {
   it('every doctor is a doctor', () => { for (const t of ['dermato 15h', 'ecg de contrôle chez le cardiologue 15h']) expect([t, read(t).blocks.map((b) => [b.title, b.start])]).toEqual([t, [['doctor', 900]]]); });
   it('90m is ninety minutes, 800m is a race', () => { expect(long('maths 90m')).toEqual([['maths', 90]]); expect(long('ran 100m')).toEqual([['running', 60]]); });
 });
+describe('twenty evenings, the seventh time', () => {
+  const one = (t: string) => read(t).blocks.map((b) => [b.subject ?? b.sport ?? b.activity, b.start, b.end]), long = (t: string) => read(t).blocks.map((b) => [b.subject ?? b.sport ?? b.activity, b.end - b.start]), shop = (text: string) => understand([{ text, writtenAt: 1400 }], { ...EMPTY_CONTEXT, businesses: [{ id: 'b1', title: 'Shop', type: 'product' }] } as never);
+  it('what stands in brackets says which work it was', () => { expect(long('gym yes, study 1h30 (maths), phone way too much maybe 3h, sleep at 11')).toEqual([['gym', 60], ['maths', 90], ['scrolling', 180]]); });
+  it('the mark I expect is not an hour', () => { expect(one('partiel de 9h à 12h de maths, je pense avoir 12-13')).toEqual([['maths', 540, 720]]); });
+  it('one client after the other', () => { expect(shop('4 clients today: 9-10, 10-11, 2-3, 3-4').blocks.map((b) => [b.activity, b.start])).toEqual([['business', 540], ['business', 600], ['business', 840], ['business', 900]]); });
+  it('a class cancelled, the library at the same hour', () => { expect(one('cours 10h-12h annulé, à la place bu 10h-12h chimie')).toEqual([['chemistry', 600, 720]]); });
+  it('run 30 is thirty minutes, dinner 7 is an hour', () => { expect(long('woke 7, run 30, shower')).toEqual([['running', 30]]); expect(one('woke 7, dinner 7, tv')[0]!.slice(1)).toEqual([1140, 1180]); });
+  it('the same thing three times in the day', () => { expect(long("1h de tel le matin, 2h l'aprem, encore 1h le soir. physique 20 min")).toEqual([['scrolling', 60], ['scrolling', 120], ['scrolling', 60], ['physics', 20]]); expect(long("1h de maths le matin, 2h l'aprem")).toEqual([['maths', 60], ['maths', 120]]); });
+  it('crashed for two hours: asleep. Crashed at a friend: not', () => { expect(one('class 8-12, crashed at 2pm for 2 hours').at(-1)).toEqual(['nap', 840, 960]); expect(one("crashed at tom's place").some((x) => x[0] === 'nap')).toBe(false); });
+  it('parcels delivered, and the takings of the day', () => { const u = shop('livré 8 colis ce matin (1h), ca: 210€'); expect(u.blocks.map((b) => [b.activity, b.end - b.start])).toEqual([['business', 60]]); expect(u.money).toMatchObject([{ type: 'revenue', cents: 21000 }]); });
+});
