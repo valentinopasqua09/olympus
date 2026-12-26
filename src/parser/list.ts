@@ -2,6 +2,7 @@
 import { DICTIONARY, match } from './lexicon.ts';
 import { plain } from './plain.ts';
 import { story } from './story.ts';
+import { fuse } from './fuse.ts';
 import type { Token } from './text.ts';
 
 const SIGN = /^[.,;!?+&-]$/, NIL = /^(0|none|zero|nil|nada|nothing|rien|aucune?|no|non|nope)$/;
@@ -67,7 +68,7 @@ export function sentences(t: Token[]): Token[] {
     const at: number[] = []; for (let k = clock(a); k < b; k++) if (clock(k) && t[k - 1]!.kind === 'word' && w(k - 1) !== '-' && !t[k - 1]!.w.match(/^(at|from|to|until|till|by|around|about|before|after|a|vers|de|jusqu|jusque|pour|for|pendant|during|avant|apres|des|et|and|h|am|pm)$/)) at.push(k);
     if (at.length > 1) for (const k of at.reverse()) t.splice(k, 0, { ...like(k, ','), kind: 'sign' });
   }
-  for (let i = 0; i < t.length; i++) {
+  for (let i = 0, turns = 0, most = 40 * t.length + 400; i < t.length; i++) { if (++turns > most) { fuse.blown++; break; }
     // "a 1h30 lecture": a length, said like an adjective. "à 1h30" is an hour.
     if (w(i - 1) === 'a' && !t[i - 1]!.accent && num(i) >= 1 && num(i) <= 5 && w(i + 1) === 'h' && t[i + 2]?.glued && num(i + 2) < 60 && t[i + 3]?.kind === 'word' && !/^(j|je|on|nous|i|we|et|and|then|puis)$/.test(w(i + 3))) { t.splice(i - 1, 1); i--; }
     // "Did half of my physics sheet", "fait la moitié de mon dm": done, whatever is left.
@@ -216,7 +217,7 @@ export function sentences(t: Token[]): Token[] {
     // "studied from after lunch to 6".
     else if (w(i - 1) === 'from' && w(i) === 'after' && w(i + 1) === 'lunch' && /^(to|until|till)$/.test(w(i + 2)) && num(i + 3) >= 0) t.splice(i, 2, { ...t[i]!, w: '13', kind: 'number' }, { ...t[i]!, w: 'h', glued: true }, { ...t[i]!, w: '30', kind: 'number', glued: true });
   }
-  for (let i = 0; i < t.length; i++) {
+  for (let i = 0, turns = 0, most = 40 * t.length + 400; i < t.length; i++) { if (++turns > most) { fuse.blown++; break; }
     const opens = i === 0 || SIGN.test(w(i - 1));
     // "+20€ tutoring, -8€ lunch".
     if (/^[+-]$/.test(w(i)) && (i === 0 || w(i - 1) === ':' || SIGN.test(w(i - 1))) && t[i + 1]?.glued && /^(€|euros?|eur|balles|bucks|quid)$/.test(w(i + 2)) && num(i + 1) > 0) { put(i, 1, w(i) === '+' ? 'earned' : 'spent'); continue; }

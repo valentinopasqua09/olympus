@@ -320,6 +320,9 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
         if (real(g) && g.times.some((t) => t.part && t.full)) { items.push({ ...start, activity: 'rest', title: 'rest' }); return; }
         // "Slept from 11 to 7": the night, both ends.
         const both = g.times.find((t) => t.from && t.to), eve = both?.from!.map(([x]) => (x < 360 ? x + 1440 : x)).find((x) => x >= 1230 && x <= 1680), dawn = both && eve !== undefined ? both.to!.map(([x]) => x).find((x) => x + 1440 - eve >= 180 && x + 1440 - eve <= 840 && x < 840) : undefined;
+        // "Had lunch, slept from 1 to 4, then maths": after something I did, an afternoon sleep.
+        const noon = both && dawn !== undefined ? both.from!.map(([x]) => (x < 420 ? x + 720 : x >= 1440 && x < 1860 ? x - 720 : x)).find((x) => x >= 720 && x <= 1080) : undefined, up2 = noon === undefined ? undefined : both!.to!.map(([x]) => (x < 720 ? x + 720 : x)).find((x) => x - noon >= 20 && x - noon <= 300);
+        if (real(g) && noon !== undefined && up2 !== undefined && !g.words.some((x) => /night|nuit/.test(x)) && items.some((x) => x.text === n && x.activity !== 'wake' && x.activity !== 'bed') && !/ (last night|cette nuit|only|que|seulement) /.test(` ${reading.tokens.slice(Math.max(0, g.i - 4), g.j + 8).map((t) => t.w).join(' ')} `)) { items.push({ ...start, activity: 'nap', title: 'nap', times: [{ ...both!, from: [[noon, 1]], to: [[up2, 1]] }] }); return; }
         if (real(g) && both && eve !== undefined && dawn !== undefined) { const { to, ...rest } = both; void to; out.lastBed = eve; items.push({ ...start, activity: 'wake', title: '', times: [{ ...rest, from: [[dawn, 0]] }] }); return; }
         const until = g.times.find((t) => t.to && !t.from), length = g.times.find((t) => t.minutes !== undefined);
         if (until && real(g)) items.push({ ...start, activity: 'wake', title: '', times: [{ ...until, from: until.to! }].map(({ to: _to, ...x }) => x) });
@@ -546,6 +549,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (m && !m.slip && !m.what) { items.push({ ...m, times: [x], writtenAt, group: about!, text: n }); goods.push({ text: n, from: reading.tokens[x.i]!.from, to: reading.tokens[Math.min(reading.tokens.length, x.j + 2) - 1]!.to }); }
     }
     // "Didn't sleep well, 5h max".
+    // "Pas dormi de la nuit", "didn't sleep at all": zero hours, and the next evening is protected.
+    if (out.sleepMinutes === null && / (pas (ferme l oeil|dormi) de (la|toute la) nuit|(did not|didn t|haven t|have not) (sleep|slept) (at all|a minute|a second|last night)|no sleep (at all|last night)|zero sleep|nuit blanche|pulled an all ?nighter|pas dormi du tout) /.test(` ${reading.tokens.filter((x) => x.kind !== 'sign').map((x) => x.w).join(' ')} `) && !reading.groups.some((x) => x.tags.has('slept') && x.times.length)) out.sleepMinutes = 0;
     for (const x of reading.lonelyTimes) if (out.sleepMinutes === null && x.minutes !== undefined && x.minutes >= 120 && x.minutes <= 780 && !x.from && / (sleep|slept|dormi|dors) (well|badly|bad|terribly|bien|mal|much|enough|great|assez|beaucoup|a lot|horrible|pourrie)? ?(last night|cette nuit)? ?,? ?(only|like|just|max|maybe|genre|a peine|environ|about)? ?$/.test(` ${reading.tokens.slice(Math.max(0, x.i - 6), x.i).map((y) => y.w).join(' ')} `)) { out.sleepMinutes = x.minutes; goods.push({ text: n, from: reading.tokens[x.i]!.from, to: reading.tokens[Math.min(reading.tokens.length, x.j + 1) - 1]!.to }); reading.lonelyTimes = reading.lonelyTimes.filter((y) => y !== x); break; }
     for (const x of reading.lonelyTimes) if (x.minutes !== undefined || (x.from && x.to)) { let b = x.j; while (b < reading.tokens.length && b < x.j + 4 && reading.tokens[b]!.kind === 'word' && !reading.groups.some((g) => b >= g.i && b < g.j)) b++; const from = reading.tokens[x.i]!.from, to = reading.tokens[b - 1]!.to; if (!reading.leftovers.some(([p, q]) => p < b && q > x.i)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
     // The last word wins: a pain told after "it is fine" is back.
@@ -588,7 +593,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
   // "Class 8 to 1, then slept until 4": a nap after a morning of work, not the hour I got up.
   items.forEach((x, k) => {
     const b = items[k - 1], up = x.times[0]; if (x.activity !== 'wake' || !/^(slept|dormi)/.test(x.group.words.join(' ')) || !b || b.text !== x.text || !up?.from || !['class', 'business', 'study', 'chores', 'sport', 'exam', 'other'].includes(b.activity)) return;
-    const over = b.times.find((t) => t.to)?.to?.map(([m]) => (m > 1440 ? m - 720 : m < 420 ? m + 720 : m)).find((m) => m >= 660 && m <= 1200), until = up.from.map(([m]) => (m < 720 ? m + 720 : m)).find((m) => over !== undefined && m > over + 10 && m - over <= 300);
+    const over = b.times.find((t) => t.to)?.to?.map(([m]) => (m > 1440 ? m - 720 : m < 420 ? m + 720 : m)).find((m) => m >= 480 && m <= 1200), until = up.from.map(([m]) => (m < (over! < 660 && m >= 660 ? 660 : 720) ? m + 720 : m)).find((m) => over !== undefined && m > over + 10 && m - over <= 330);
     if (over !== undefined && until !== undefined) { x.activity = 'nap'; x.title = 'nap'; const { from: _from, ...rest } = up; void _from; x.times = [{ ...rest, from: [[over, 0]], to: [[until, 0]] }]; }
   });
   // "2h on insta and tiktok": one time, with two names.

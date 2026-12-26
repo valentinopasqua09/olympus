@@ -1,5 +1,6 @@
 // A day told as a story: "got to school for 10, stayed until 1", "from 2 to 6: first 2 hours physics then maths". Said again in the plain order the reader knows.
 import { DICTIONARY, match } from './lexicon.ts';
+import { fuse } from './fuse.ts';
 import type { Token } from './text.ts';
 
 const SIGN = /^[.,;!?]$/, HOURS = /^(h|hr|hrs|hours?|heures?)$/, UNTIL = /^(until|till|til|to)$/;
@@ -30,7 +31,7 @@ export function story(t: Token[]): void {
   const minutes = (i: number, j: number) => { const n = t.slice(i, j).filter((x) => x.kind === 'number').map((x) => Number(x.w)); return n[0]! * 60 + (n[1] ?? 0); };
   const text = (m: number) => { const h = Math.floor(m / 60) % 24, x = m % 60; return x ? [String(h), 'h', String(x).padStart(2, '0')] : [String(h), 'h']; };
   const hour = (i: number, m: number): Token[] => text(m).map((x, k) => ({ ...say(i, x), glued: k > 0 }));
-  for (let i = 0; i < t.length; i++) {
+  for (let i = 0, turns = 0, most = 40 * t.length + 400; i < t.length; i++) { if (++turns > most) { fuse.blown++; break; }
     // "Told myself I'd do maths but ended up on tiktok": it was only an idea.
     if (/^(told|promised)$/.test(w(i)) && w(i + 1) === 'myself' && t.slice(i + 2, i + 16).some((x) => /^(but|instead)$/.test(x.w))) { let k = i + 2; while (/^(that|i|d|would|ll|will|to|had|have|was|gonna|going)$/.test(w(k))) k++; put(i, k - i, 'was', 'going', 'to'); continue; }
     if (/^(je|j)$/.test(w(i)) && w(i + 1) === 'm' && /^(etais|etait)$/.test(w(i + 2)) && /^(dit|promis)$/.test(w(i + 3)) && t.slice(i + 4, i + 18).some((x) => x.w === 'mais')) { let k = i + 4; while (/^(que|qu|je|j|allais|ferais|devais|d|de|bosserais)$/.test(w(k))) k++; put(i, k - i, 'je', 'devais', 'faire'); continue; }
