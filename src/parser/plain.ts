@@ -27,8 +27,30 @@ function regular(t: Token[]): void {
   const out: Token[] = []; for (let k = 0; k < parts.length; k += 2) { const p = parts[k]!, q = parts[k + 1]!, name = 'name' in p ? p.name : 'name' in q ? q.name : [], time = 'time' in p ? p.time : 'time' in q ? q.time : []; if (k) out.push({ w: '.', kind: 'sign', from: p === undefined ? 0 : ('time' in p ? p.time : p.name)[0]!.from, to: ('time' in p ? p.time : p.name)[0]!.from, glued: false }); out.push(...name, ...time.flatMap((x, n) => { const d = /^(\d{1,2})[.,]([0-5]\d)$/.exec(x.w), y = { ...x, glued: n > 0 }; return d ? [{ ...y, w: d[1]! }, { ...y, w: 'h', kind: 'word' as const, glued: true }, { ...y, w: d[2]!, glued: true }] : [y]; })); }
   t.splice(0, t.length, ...out);
 }
+/** "Maths: 1h30 → gym: 45 min → chem: 2h", "90m maths + 45m gym": a regular list of names and lengths, whatever its signs. */
+function regularLengths(t: Token[]): void {
+  const w = (k: number) => t[k]?.w ?? '', num = (k: number) => (t[k]?.kind === 'number' ? Number(w(k).replace(',', '.')) : NaN), words = t.map((x) => x.w), BETWEEN = /^([.,;/+&:=()-]|then|puis|et|and|ensuite)$/;
+  const FRENCH = /^(physique|chimie|sieste|muscu|info|footing|cuisine|guitare|cours|diner|dejeuner|menage|puis|ensuite|marche|velo|natation)$/, ENGLISH = /^(physics|chemistry|class|gym|nap|cooking|guitar|then|lunch|dinner|of|walk|run)$/;
+  type Part = { size: number; at: Token } | { name: Token[] }; const parts: Part[] = []; let i = 0;
+  while (i < t.length) {
+    if (BETWEEN.test(w(i)) || (/^(of|de|d|for|pendant)$/.test(w(i)) && parts.length > 0)) { i++; continue; }
+    if (parts.length % 2 === 0 && num(i) === parts.length / 2 + 1 && (i === 0 || w(i - 1) === '.') && !/^(h|m|mn|min|mins|minutes?|hours?|heures?|:|-)$/.test(w(i + 1))) { i++; continue; }
+    if (num(i) > 0 || (num(i) === 0 && w(i + 1) === 'h' && num(i + 2) > 0)) {
+      const u = w(i + 1); let size = 0, e = i + 2;
+      if (/^(min|mins|mn|minutes?)$/.test(u) || (u === 'm' && t[i + 1]!.glued && num(i) >= 10 && num(i) <= 240)) size = num(i);
+      else if (/^(h|hours?|heures?)$/.test(u) && num(i) < 8) { size = num(i) * 60; if (Number.isInteger(num(i)) && num(i + 2) >= 0 && num(i + 2) < 60 && (t[i + 2]!.glued || /^(min|mins|mn|minutes?)$/.test(w(i + 3)))) { size += num(i + 2); e = i + 3; } if (/^(min|mins|mn|minutes?)$/.test(w(e))) e++; }
+      if (!size || !Number.isInteger(size)) return; parts.push({ size, at: t[i]! }); i = e; continue;
+    }
+    if (t[i]!.kind !== 'word' || /^(with|avec|in|on|no|not|pas|sans|without|pause|pauses|break|breaks)$/.test(w(i))) return;
+    const x = match(DICTIONARY, words, i); if (!x || !/^(act|subject|tag|fork|concept)$/.test(x.sense.k)) return;
+    parts.push({ name: w(i) === 'lecture' && words.some((y) => FRENCH.test(y)) && !words.some((y) => ENGLISH.test(y)) ? [{ ...t[i]!, w: 'reading' }] : t.slice(i, i + x.words.length) }); i += x.words.length;
+  }
+  if (parts.length < 6 || parts.length % 2 || parts.some((p, k) => k + 1 < parts.length && 'size' in p === 'size' in parts[k + 1]!)) return;
+  const out: Token[] = []; for (let k = 0; k < parts.length; k += 2) { const p = parts[k]!, q = parts[k + 1]!, name = 'name' in p ? p.name : 'name' in q ? q.name : [], s = 'size' in p ? p : 'size' in q ? q : null; if (!s) return; const at = { from: s.at.from, to: s.at.to }, first = 'name' in p ? p.name[0]! : p.at; if (k) out.push({ w: '.', kind: 'sign', from: first.from, to: first.from, glued: false }); out.push(...name.map((x, n) => (n ? x : { ...x, glued: false })), { w: String(s.size), kind: 'number', glued: false, ...at }, { w: 'min', kind: 'word', glued: true, ...at }); }
+  t.splice(0, t.length, ...out);
+}
 export function plain(t: Token[]): void {
-  regular(t);
+  regular(t); regularLengths(t);
   const w = (k: number) => t[k]?.w ?? '', num = (k: number) => (t[k]?.kind === 'number' ? Number(w(k).replace(',', '.')) : NaN), end = (k: number) => k >= t.length || STOP.test(w(k));
   const said = (k: number, ...words: string[]): Token[] => words.map((x) => ({ w: x, kind: SIGN.test(x) ? 'sign' : /^\d/.test(x) ? 'number' : 'word', from: (t[k] ?? t.at(-1))?.from ?? 0, to: (t[k] ?? t.at(-1))?.to ?? 0, glued: false }));
   /** The end of "14h30", "2:15", "5pm" or of a bare hour at `k`; 0 when it is none. */
@@ -154,6 +176,8 @@ export function plain(t: Token[]): void {
     // "Rattrapé le cours d'hier (1h)": yesterday's class, today's hour.
     if (w(i) === 'd' && w(i + 1) === 'hier' && before(i, 8, /^(rattrape|relu|revu|recopie|refait|repris|appris)$/) && !SIGN.test(w(i - 1))) { t.splice(i, 2); i--; continue; }
     if (w(i) === 'yesterday' && w(i + 1) === 's' && before(i, 5, /^(up|rewatched|reviewed|reread|copied|revised|redid)$/)) { t.splice(i, 2); i--; continue; }
+    // "Maths 90m": minutes. "Ran 800m", "4x100m": metres.
+    if (w(i) === 'm' && t[i]!.glued && num(i - 1) >= 15 && num(i - 1) <= 240 && num(i - 1) % 5 === 0 && w(i - 2) !== 'x') { let a = i, b = i; while (a > 0 && !SIGN.test(w(a - 1))) a--; while (b < t.length && !SIGN.test(w(b))) b++; if (!t.slice(a, b).some((x) => /^(ran|run|running|sprints?|sprinted|swam|swim|swimming|intervals?|laps?|metres?|meters?|x|couru|course|courir|nage|natation|fractionne|walked|marche|from|away|high|climbed|row|rowed|rowing|butterfly|crawl|denivele)$/.test(x.w))) { t[i] = { ...t[i]!, w: 'min' }; continue; } }
     // "Then lol until 1", "lol 2h": the game, not a laugh.
     if (w(i) === 'lol' && (i === 0 || STOP.test(w(i - 1))) && (long(i + 1) || (/^(until|till|til|jusqu|from|de)$/.test(w(i + 1)) && clock(i + (w(i + 2) === 'a' ? 3 : 2), true)))) { t.splice(i, 0, ...said(i, 'played')); i++; continue; }
     // "New price 4€ per unit": a price, not money that moved. "Sold 10 at 4€ per unit": each.

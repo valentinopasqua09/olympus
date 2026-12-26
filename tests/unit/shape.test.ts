@@ -28,3 +28,25 @@ describe('one day, every shape', () => {
     expect(wrong).toEqual([]);
   });
 });
+type M = [en: string, fr: string, what: string, minutes: number];
+const SIZES: M[][] = [
+  [['maths', 'maths', 'maths', 90], ['gym', 'muscu', 'gym', 45], ['chem', 'chimie', 'chemistry', 120], ['guitar', 'guitare', 'hobby', 30]],
+  [['physics', 'physique', 'physics', 60], ['nap', 'sieste', 'nap', 20], ['cs', 'info', 'cs', 105], ['reading', 'lecture', 'hobby', 40]],
+  [['run', 'footing', 'running', 50], ['tiktok', 'tiktok', 'scrolling', 60], ['anki', 'anki', 'anki', 25], ['cooking', 'cuisine', 'chores', 75], ['maths', 'maths', 'maths', 180]],
+];
+const H = (m: number) => Math.floor(m / 60);
+const LONG: Record<string, (m: number) => string> = { '1h30': (m) => (m < 60 ? `${m}min` : `${H(m)}h${m % 60 ? p(m % 60) : ''}`), '1h30 min': (m) => (m < 60 ? `${m} min` : `${H(m)}h${m % 60 ? p(m % 60) + 'min' : ''}`), '1h 30min': (m) => (m < 60 ? `${m}min` : `${H(m)}h${m % 60 ? ' ' + p(m % 60) + 'min' : ''}`), '1 h 30 min': (m) => (m < 60 ? `${m} min` : `${H(m)} h${m % 60 ? ' ' + p(m % 60) + ' min' : ''}`), '90 min': (m) => `${m} min`, '90min': (m) => `${m}min`, '90mn': (m) => `${m}mn`, '90 minutes': (m) => `${m} minutes`, '1.5h': (m) => (m % 30 ? `${m} min` : `${m / 60}h`), '1,5h': (m) => (m % 30 ? `${m} min` : `${m / 60}h`.replace('.', ',')), '1:30': (m) => `${H(m)}h${p(m % 60)}`, '1 hour': (m) => (m % 60 ? `${m} min` : `${m / 60} hour${m > 60 ? 's' : ''}`), "90'": (m) => `${m}'`, '90m': (m) => `${m}m` };
+const PLACE: Record<string, (w: string, n: string, fr: boolean) => string> = { 'time name': (w, n) => `${w} ${n}`, 'time of name': (w, n, fr) => `${w} ${fr ? 'de' : 'of'} ${n}`, 'time: name': (w, n) => `${w}: ${n}`, 'name time': (w, n) => `${n} ${w}`, 'name: time': (w, n) => `${n}: ${w}`, 'name : time': (w, n) => `${n} : ${w}`, 'name (time)': (w, n) => `${n} (${w})`, 'name = time': (w, n) => `${n} = ${w}`, 'name - time': (w, n) => `${n} - ${w}`, 'name for time': (w, n, fr) => `${n} ${fr ? 'pendant' : 'for'} ${w}` };
+
+describe('one day of lengths, every shape', () => {
+  it.each(Object.keys(LONG))('lengths like %s', (ck) => {
+    const wrong: string[] = [];
+    for (const day of SIZES) for (const fr of [false, true]) for (const [jk, j] of Object.entries(JOIN)) for (const o of Object.values(PLACE)) {
+      if (jk === 'then' && fr) continue; // "20 min sieste then 40 min lecture": two languages, "lecture" is anybody's guess.
+      const text = j(day.map(([en, f, , m]) => o(LONG[ck]!(m), fr ? f : en, fr)));
+      const got = understand([{ text, writtenAt: 1400 }], EMPTY_CONTEXT).blocks.map((b) => `${b.subject ?? b.sport ?? b.activity} ${b.end - b.start}`).sort().join('|');
+      if (got !== day.map(([, , x, m]) => `${x} ${m}`).sort().join('|')) wrong.push(text);
+    }
+    expect(wrong).toEqual([]);
+  });
+});
