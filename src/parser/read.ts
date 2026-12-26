@@ -776,6 +776,8 @@ export function read(text: string, context: ReadingContext, late = false): Readi
   const ends = (list: readonly string[]) => list.filter((p) => new RegExp(` ${p} ([.,;!?]|and|et|mais|but|i|je|j|so|donc|lol|$)`).test(plain) || new RegExp(` ${p} ([.,;!?]|and|et|mais|but|i|je|j|so|donc|lol|$)`).test(written)), longest = (l: string[]) => l.filter((p) => !l.some((q) => q !== p && q.includes(p)));
   const listed = 2 * longest(ends(HEAVY)).length + longest(ends(WEARY)).length, heavy = SERIOUS_EXCEPT.some(says) ? 0 : Math.max(listed, ...dark.map((x) => 2 * x.heavy)); // the same words never count twice
   void lonely;
+  // "Lost 2h, maths 1h", "no phone for 3h, maths 1h": the length just after a name is its own; the one before the comma belongs to something else.
+  for (const g of groups) if (g.times.length > 1) { const own = g.times.find((x) => x.i === g.j && ((x.minutes !== undefined && !x.from && !x.to) || (x.from && x.to))); if (own) g.times = g.times.filter((x) => x === own || (x.from && (own.from ? x.to || !/^(depuis|since)$/.test(w[x.i] ?? '') : true)) || x.to || x.part || (x.minutes === undefined && !x.from) || x.j > g.i || !w.slice(x.j, g.i).some((y) => /^[.,;!?]$/.test(y))); }
   return { tokens: t, groups, leftovers, distress, heavy, lonelyTimes };
 }
 
