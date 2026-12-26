@@ -80,6 +80,11 @@ test.describe('the agents: verdict and one advice first', () => {
     await visit(page, '#/job/physics'); await button(main(page), 'Import').click(); await sheet(page).getByRole('textbox').last().fill('```json\n[{"title":"Doppler effect","importance":5,"difficulty":3,"hours":1.5},{"title":"Standing waves","importance":4,"difficulty":2,"hours":1}]\n```');
     await expect(sheet(page)).toContainText('Doppler effect'); await button(sheet(page), 'Save 2 concepts').click(); await button(main(page), /^All/).click(); await expect(main(page)).toContainText('Standing waves');
   });
+  for (const [tap, more] of [['Two sales', 25], ['A double', 0]] as const) test(`Zeus asks "two sales, or a double?": I answer "${tap}" and the question goes away`, async ({ page }) => {
+    await open(page, 'founder', '16:40', '#/money'); const total = page.locator('.huge').first(), euros = async () => Number((await total.innerText()).replace(/[^0-9.-]/g, ''));
+    const first = await euros(); for (const n of [1, 2]) { await button(main(page), 'Add').click(); const s = sheet(page); await s.getByLabel('How much').fill('25'); await s.getByLabel('Note').fill('A twin'); await button(s, 'Save').click(); await expect.poll(euros).toBe(first + 25 * n); }
+    const ask = main(page).locator('li').filter({ hasText: /€25 .*Two sales, or a double/ }); await button(ask, tap).click(); await expect(ask).toHaveCount(0); await expect.poll(euros).toBe(first + 25 + more);
+  });
   test('money: a sale moves the total, a liked idea becomes a business', async ({ page }) => {
     await open(page, 'founder', '16:40', '#/money'); const total = page.locator('.huge').first(), before = await total.innerText(); await button(main(page), 'Add').click(); await sheet(page).getByLabel(/How much/).fill('40'); await button(sheet(page), 'Save').click(); await expect(total).not.toHaveText(before);
     const idea = page.locator('.ideas li').first(), name = await idea.locator('b').first().innerText(); await button(idea, 'I like it').click(); const title = main(page).getByRole('heading', { level: 1 }); await expect(title).not.toHaveText('Money'); const mine = await title.innerText(); expect(name.startsWith(mine)).toBe(true); await visit(page, '#/money'); await expect(page.locator('.row').filter({ hasText: mine })).toContainText('Idea');
