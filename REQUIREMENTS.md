@@ -54,7 +54,7 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R47 | Zeus: name and original spark | screenshot review, forbidden word absent | src/ui/art/, src/ui/screens/Home.tsx | scripts/guard.sh (forbidden word), seen on screen | 🟡 independent review at step 9 |
 | R48 | Video game soul, polished look | screen tests | src/ui/ | tests/e2e/look.spec.ts, screens.spec.ts, speed.spec.ts | 🟡 independent review at step 9 |
 | R49 | Best and most eye-catching interface | independent review | src/ui/ |  | 🟡 independent review at step 9 |
-| R50 | Installable on Mac and iPhone, offline | airplane-mode journey | src/sw.ts, vite.config.ts | tests/e2e/shell.spec.ts, screens.spec.ts (no network); real iPhone and Mac Chrome, 22 Dec 2026 | 🟡 the real app goes online in step 7 |
+| R50 | Installable on Mac and iPhone, offline | airplane-mode journey | src/sw.ts, vite.config.ts | tests/e2e/shell.spec.ts, screens.spec.ts (no network); real iPhone and Mac Chrome, 22 Dec 2026 | ✅ the real app is online since gate 7 (D168) |
 | R51 | Real notifications | one real push received | supabase/, src/core/note.ts, src/sw.ts | tests/unit/webpush, note; scripts/real-push.ts; real locked iPhone, 22 Dec 2026 | 🟡 planned by Zeus (src/app/calls.ts); one real planned call is still to receive once the page is online |
 | R52 | Inbox with a red dot | appears, disappears, offline | src/ui/screens/Inbox.tsx | tests/e2e/screens.spec.ts (inbox) | ✅ |
 | R53 | First-time tutorial | virtual beginner succeeds alone | src/ui/screens/Start.tsx, src/app/setup.ts | tests/e2e/start.spec.ts (a beginner) | ✅ |
