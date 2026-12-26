@@ -54,12 +54,17 @@ export function sentences(t: Token[]): Token[] {
     if (at.length < 4 || words || t.slice(a, k).some((x) => /^(from|to|till|until|at|and|then|for|de|a|jusqu|et|puis|pour|like|around|vers|about|of|did|x)$/.test(x.w)) || !t.slice(a, k).some((x) => /^(up|wake|woke|bed|lunch|dinner|breakfast|home|class|reveil|leve|levee|dodo|couche|couchee|midi|repas)$/.test(x.w)) || (k < t.length && !/^[.;!?]$/.test(w(k)))) continue;
     for (const n of at.reverse()) { t.splice(n + 1, 0, { ...like(n, ','), kind: 'sign' }); t.splice(n, 0, like(n, 'at')); }
   }
+  // "Cours 8h-12h resto u 13h-17h tp physique 18h muscu 22h30 lit": nobody eats for four hours, so the hours come first after the meal.
+  for (let i = 1; i < t.length; i++) if (/^(resto|ru|u|dej|dejeuner|lunch|midi|repas|cantine|dinner|diner)$/.test(w(i)) && clock(i + 1) && w(clock(i + 1)) === '-' && clock(clock(i + 1) + 1) && t[i - 1]!.kind === 'word') {
+    const a = i + 1, b = clock(a) + 1, e = clock(b); let z = e; while (z < t.length && !/^[.;!?,]$/.test(w(z))) z++;
+    if (num(b) - num(a) >= 3 && t[e]?.kind === 'word' && t[z - 1]!.kind === 'word' && !/^(h|am|pm)$/.test(w(z - 1))) t.splice(a, 0, { ...like(a, '.'), kind: 'sign' });
+  }
   // "10h réveil 12h brunch 14h maths", nothing between them: every hour opens a new line.
   for (let a = 0; a < t.length; a++) {
     if (a > 0 && !/^[.;!?]$/.test(w(a - 1))) continue;
     let b = a; while (b < t.length && !/^[.;!?]$/.test(w(b))) b++;
-    if (!clock(a) || t[b - 1]?.kind !== 'word' || /^(h|am|pm)$/.test(w(b - 1)) || t.slice(a, b).some((x) => /^[,+&-]$/.test(x.w))) continue;
-    const at: number[] = []; for (let k = clock(a); k < b; k++) if (clock(k) && t[k - 1]!.kind === 'word' && !t[k - 1]!.w.match(/^(at|from|to|until|till|by|around|about|before|after|a|vers|de|jusqu|jusque|pour|for|pendant|during|avant|apres|des|et|and|h|am|pm)$/)) at.push(k);
+    if (!clock(a) || t[b - 1]?.kind !== 'word' || /^(h|am|pm)$/.test(w(b - 1)) || t.slice(a, b).some((x, n) => /^[,+&]$/.test(x.w) || (x.w === '-' && !clock(a + n + 1)))) continue;
+    const at: number[] = []; for (let k = clock(a); k < b; k++) if (clock(k) && t[k - 1]!.kind === 'word' && w(k - 1) !== '-' && !t[k - 1]!.w.match(/^(at|from|to|until|till|by|around|about|before|after|a|vers|de|jusqu|jusque|pour|for|pendant|during|avant|apres|des|et|and|h|am|pm)$/)) at.push(k);
     if (at.length > 1) for (const k of at.reverse()) t.splice(k, 0, { ...like(k, ','), kind: 'sign' });
   }
   for (let i = 0; i < t.length; i++) {
