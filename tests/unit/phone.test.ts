@@ -133,7 +133,7 @@ describe('twenty evenings, the eighth time', () => {
   it('views are not kilometres', () => { expect(long('vlog 2h, uploaded, 1.2k views already. then maths hw 1h').map((x) => x[0])).toEqual(['other', 'maths']); });
   it('a long ride is on my bike', () => { expect(long('long ride today 62km 2h20')).toEqual([['cycling', 140]]); });
   it('chem reading, and the wrong ones again', () => { expect(long('easy chem reading 30 min')).toEqual([['chemistry', 30]]); expect(long('past paper physics 1h30, redid the wrong ones 40 min')).toEqual([['physics', 90], ['physics', 40]]); });
-  it('"course" and "taf" in a French list', () => { expect(one('6h-7h course, 8h-18h taf, 21h dodo')).toEqual([['running', 360, 420], ['chores', 480, 1080]]); expect(long('online course 2h then gym')[0]).toEqual(['class', 120]); });
+  it('"course" and "taf" in a French list', () => { expect(one('6h-7h course, 8h-18h taf, 21h dodo')).toEqual([['running', 360, 420], ['chores', 480, 1080]]); expect(long('online course 2h then gym')[0]).toEqual(['class', 120]); expect(long('après les cours, course à pied 1h').filter(([n]) => n === 'transport')).toEqual([]); });
   it('2x25, beers x2, renfo', () => { expect(long('physique 2x25')).toEqual([['physics', 50]]); expect(read('lunch run 5k, beers x2').drinks).toBe(2); expect(long('renfo 30 min à la maison')).toEqual([['gym', 30]]); });
   it('a fight with my sister is not time with my family', () => { expect(long("had a fight with my sister, couldn't focus, 40 min of chem")).toEqual([['chemistry', 40]]); });
 });
