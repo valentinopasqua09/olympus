@@ -273,6 +273,10 @@ describe('notifications', () => {
     const d = student(), w = d.world(300), p = planOf(w), n = noticesOf(w, TODAY, p).find((x) => x.about)!; expect(useful(w, n)).toBe(true);
     const b = p.blocks.find((x) => x.start === n.minute + 5)!; d.told(TODAY, { bed: null }).block(TODAY, b.activity, 460, { minutes: minutesOf(b), subject: b.subject, sport: b.sport }); expect(useful(d.world(400), n)).toBe(false);
   });
+  it('on a light day after an illness, the one message never denies the plan', () => {
+    const w = student().world(300), p = planOf(w), task = { ...p.blocks.find((b) => !b.rest)! }, body = (blocks: Plan['blocks']) => noticesOf(w, TODAY, { ...p, light: true, blocks }).map((n) => n.body);
+    expect(body([])).toEqual(['All day. Nothing else is asked. You were not well.']); expect(body([task])).toEqual(['You were not well. The little that is planned can wait.']);
+  });
 });
 describe('a month with three illnesses', () => {
   /** Healthy weeks of 4 hours a day, then ill again and again. Many ill days are never told. */

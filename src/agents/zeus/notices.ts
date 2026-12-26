@@ -15,13 +15,14 @@ export interface Notice { at: number; day: Day; /** Minutes of my day. */ minute
 export function noticesOf(world: World, day: Day, plan: FieldsOf<'plan'>, busy: readonly Busy[] = busyOf(world, day)): Notice[] {
   const out: Notice[] = [], bed = plan.bed ?? world.me.bed, wake = world.me.wake, in_ = (m: number) => busy.some((b) => (b.kind === 'class' || b.kind === 'exam' || b.kind === 'event') && m > b.start - 5 && m < b.end), early = busy.find((b) => b.kind !== 'meal')?.start ?? 9999;
   const add = (minute: number, code: Notice['code'], title: string, body: string, about: Notice['about'] = null) => { if (minute >= Math.min(wake, early - 40) + 5 && minute <= bed - 10 && !in_(minute) && out.length < MOST && out.every((n) => Math.abs(n.minute - minute) >= APART)) out.push({ at: momentOf(day, minute, world.tz), day, minute, code, title, body, about }); };
-  if (plan.light) { add(Math.min(wake + 60, early - 20), 'calm', 'Rest today', 'All day. Nothing else is asked. You were not well.'); return out; }
+  const total = plan.blocks.reduce((s, b) => s + (b.rest ? 0 : minutesOf(b)), 0);
+  if (plan.light) { add(Math.min(wake + 60, early - 20), 'calm', 'Rest today', total ? 'You were not well. The little that is planned can wait.' : 'All day. Nothing else is asked. You were not well.'); return out; }
   // Bedtime first: it is the one that must always fit.
   const exam = world.exams.find((e) => e.day === addDays(day, 1)), first = plan.blocks.find((b) => !b.rest);
   add(bed - 30, 'bed', `Bed at ${clock(bed)}`, `${duration(30)} to slow down. ${exam ? say('bed/exam', { subject: SUBJECT_NAME[exam.subject], time: clock(bed) }, day) : 'A full night makes tomorrow easier.'}`);
   const main = plan.blocks.filter((b) => !b.rest && minutesOf(b) >= 15).map((b) => ({ b, advice: plan.advice.find((a) => a.title === b.title) })).filter((x) => x.advice).sort((a, b) => b.advice!.priority - a.advice!.priority || a.b.start - b.b.start);
   const top = mainOf(world, day, plan.blocks);
-  const today = world.sittings(day)[0], total = plan.blocks.reduce((s, b) => s + (b.rest ? 0 : minutesOf(b)), 0);
+  const today = world.sittings(day)[0];
   if (today) add(Math.min(wake + 15, early - 20), 'morning', `${SUBJECT_NAME[today.subject]} exam today`, `${today.sure ? say('morning/exam', { subject: SUBJECT_NAME[today.subject], time: clock(today.start) }, day) : 'Eat well, take your time.'} ${total ? `The plan of the day: ${duration(total)}.` : 'Leave 10 min early.'}`);
   else if (first && top) add(Math.min(wake + 15, early - 20, first.start - APART), 'morning', 'Your day is ready', `${say('morning', { n: plural(plan.blocks.filter((b) => !b.rest).length, 'thing'), what: top.title.split(':')[0]!, time: clock(top.start) }, day)} ${duration(plan.blocks.reduce((s, b) => s + (b.rest ? 0 : minutesOf(b)), 0))} in total.`);
   for (const { b, advice } of main) add(b.start - 5, 'task', `${b.title}, ${duration(minutesOf(b))}`, say(advice!.code, advice!.data, day), { activity: b.activity, subject: b.subject, sport: b.sport ?? null, minutes: minutesOf(b) });

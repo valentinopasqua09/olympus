@@ -207,7 +207,7 @@ function notTraining(reading: Reading, g: Group): 'body' | 'people' | null {
   return theirs && !before.some((x) => TRAINED.test(x)) ? 'people' : null;
 }
 /** "Donné un cours à un élève", "tutored a kid": a lesson that I give. */
-const TAUGHT = /^(tutored|tutoring|taught|teaching|gave (a|maths|lessons)|donne (un|des) cours|donner un cours)/;
+const TAUGHT = /^(tutored|tutoring|taught|teaching|(gave|giving) (a|maths|lessons)|(donne|donnant) (un|des) cours|donner un cours)/;
 const AROUND_LESSON = /^(taught|tutored|coached|a|an|one|two|three|un|une|deux|trois|my|the|wrote|sent|answered|messages?|emails?|to|for|with|about|parents?|students?|pupils?|kids?|eleves?|aux?|pour|avec|des|les)$/;
 /** "One lesson 1h, 25€", "cours avec un élève": I gave it. "Two hours of lessons at school" is my own class. */
 function sellsLesson(reading: Reading, g: Group): boolean {
@@ -448,6 +448,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       const open = item.times.length === 1 ? item.times[0]! : null; if (open?.from && !open.to && open.minutes === undefined && real(g) && /^(since|depuis)$/.test(reading.tokens[open.i]?.w ?? '') && ['study', 'business', 'anki', 'class', 'hobby', 'video-games'].includes(item.activity)) { const [m] = open.from.map(([x]) => (x >= 1440 ? x - 720 : x < writtenAt && x + 720 <= writtenAt - 15 && writtenAt - x > 420 ? x + 720 : x)); if (writtenAt - m! >= 20 && writtenAt - m! <= 420) item.times = [{ ...open, from: [[m!, 1]], to: [[writtenAt, 1]] }]; }
       // "Gym at 6 tonight", then in the evening "gym was great": it was at the hour I had said.
       if (real(g) && !item.times.length) { const said = announcedToday.findIndex((x) => x.activity === item.activity && x.subject === item.subject && x.sport === item.sport); if (said >= 0) item.times = announcedToday.splice(said, 1)[0]!.times; }
+      // "Series til now", "netflix until now", "maths de 20h à maintenant": it ends when I write.
+      if (real(g)) { const first = item.times[0], from = first ? Math.max(g.j, first.j) : g.j, w = reading.tokens.slice(from, from + 4).map((t) => t.w), n2 = /^(until|till|til|to|a) (now|maintenant)( |$)/.test(w.join(' ')) ? 2 : /^jusqu a maintenant( |$)/.test(w.join(' ')) ? 3 : 0; if (n2 && item.times.length <= 1 && !first?.to && (!first?.from || first.from.some(([m]) => m < writtenAt))) { item.times = [{ ...(first ?? { i: from, j: from + n2 }), to: [[writtenAt, 1]] }]; goods.push({ text: n, from: reading.tokens[from]!.from, to: reading.tokens[from + n2 - 1]!.to }); } }
       const wish = { activity: item.activity as Activity, subject: item.subject, sport: item.sport };
       // "Studied 2h", then "the 2h were physics": the same two hours.
       if (n > 0 && item.activity === 'study' && item.subject && item.times.length === 1 && item.times[0]!.minutes !== undefined && /^(the|those|these|my|les|mes|ces) .*(were|was|etait|etaient)/.test(reading.tokens.slice(0, g.i + 1).map((t) => t.w).join(' ')) && items.some((x) => x.text < n && x.activity === 'study' && !x.subject && x.times.length === 1 && x.times[0]!.minutes === item.times[0]!.minutes)) item.times = [];
