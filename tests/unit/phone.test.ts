@@ -137,3 +137,12 @@ describe('twenty evenings, the eighth time', () => {
   it('2x25, beers x2, renfo', () => { expect(long('physique 2x25')).toEqual([['physics', 50]]); expect(read('lunch run 5k, beers x2').drinks).toBe(2); expect(long('renfo 30 min à la maison')).toEqual([['gym', 30]]); });
   it('a fight with my sister is not time with my family', () => { expect(long("had a fight with my sister, couldn't focus, 40 min of chem")).toEqual([['chemistry', 40]]); });
 });
+describe('twenty evenings, the ninth time', () => {
+  const one = (t: string) => read(t).blocks.map((b) => [b.subject ?? b.sport ?? b.activity, b.start, b.end]), long = (t: string) => read(t).blocks.map((b) => [b.subject ?? b.sport ?? b.activity, b.end - b.start]);
+  it('a pain that began yesterday, or while climbing, hurts today', () => { for (const [t, part] of [['my back hurts from yesterday so i only stretched 15 min', 'back'], ['my shoulder still hurts from climbing', 'shoulder'], ['my knee hurts since monday, maths 2h', 'knee'], ['mal au dos depuis hier, physique 2h', 'back']] as const) expect([t, read(t).pains]).toEqual([t, [part]]); expect(read('my shoulder still hurts from climbing').blocks).toEqual([]); });
+  it('a total and its parts without hours', () => { expect(long('5h of studying (3 maths 2 chem). phone in another room')).toEqual([['maths', 180], ['chemistry', 120]]); });
+  it('a half marathon in 1:52', () => { expect(long('ran a half marathon this morning 1:52!!! rest of day in bed')).toEqual([['running', 110]]); });
+  it('a nap that failed is not a nap', () => { expect(long('sieste ratée, chimie 14h-16h')).toEqual([['chemistry', 120]]); });
+  it('hours in the car are the road, cards on the train are cards', () => { expect(long('was travelling, 6h in the car')).toEqual([['transport', 360]]); });
+  it('in a list of hours, "gym 4" is an hour', () => { expect(one('class 9 to 12, class 1 to 3, gym 4, dinner 7, studied 8 to 10')[2]).toEqual(['gym', 960, 1020]); });
+});

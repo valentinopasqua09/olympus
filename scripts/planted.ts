@@ -526,6 +526,8 @@ const BUGS: Bug[] = [
   ['only the first hour of my phone counts', 'src/parser/plain.ts', "if (n && when(a + n)) {", "if (n > 9 && when(a + n)) {", 'tests/unit/phone.test.ts'],
   ['I sleep when the children sleep', 'src/parser/plain.ts', "if (/^(kids?|baby|children|", "if (/^(baby|children|", 'tests/unit/phone.test.ts'],
   ['a fight with my sister is a family evening', 'src/parser/plain.ts', "if (/^(fight|argument|dispute|", "if (/^(argument|dispute|", 'tests/unit/phone.test.ts'],
+  ['a back that hurts from yesterday is a healthy back', 'src/parser/plain.ts', "/^(from|since|depuis|because|a)$/.test(w(i + 1))", "/^(because|a)$/.test(w(i + 1))", 'tests/unit/phone.test.ts'],
+  ['"5h (3 maths 2 chem)" is five hours of maths', 'src/parser/plain.ts', "if (parts.length > 1 && parts.reduce(", "if (parts.length > 9 && parts.reduce(", 'tests/unit/phone.test.ts'],
   ['"alcohol: 0" is a drink', 'src/parser/list.ts', "if (NIL.test(w(v)) && ends", "if (NIL.test('x') && ends", 'tests/unit/list.test.ts'],
   ['"sleep: 7h" is going to bed at seven', 'src/parser/list.ts', "/^(sleep|sommeil|dodo)$/.test(w(i)) && long", "/^(sleep|sommeil|dodo)$/.test('x') && long", 'tests/unit/list.test.ts'],
   ['a cross is a thing done', 'src/parser/text.ts', "/[✗✘❌✖]/u.test(c)", "/[]/u.test(c)", 'tests/unit/list.test.ts'],
