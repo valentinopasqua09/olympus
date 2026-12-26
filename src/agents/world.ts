@@ -82,6 +82,10 @@ export class World {
     return this.all('classBlock').filter((c) => c.weekday === weekday(day) && (!c.from || day >= c.from) && (!c.until || day <= c.until)).sort((a, b) => a.start - b.start);
   }
   get exams(): RowOf<'exam'>[] { return this.once('exams', () => this.all('exam').slice().sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.key < b.key ? -1 : 1))); }
+  /** The exams of a day, each with an hour. I often say only the day (the start asks nothing else): then the hour of its class that day, or 9:00. `sure`: I said it. */
+  sittings(day: Day): (RowOf<'exam'> & { start: number; sure: boolean })[] {
+    return this.exams.filter((e) => e.day === day).map((e) => ({ ...e, sure: e.start !== null, start: e.start ?? this.all('classBlock').filter((c) => c.weekday === weekday(day) && c.subject === e.subject && (!c.from || day >= c.from) && (!c.until || day <= c.until)).sort((a, b) => a.start - b.start)[0]?.start ?? 540 })).sort((a, b) => a.start - b.start);
+  }
   /** Exams I still have to sit, nearest first. */
   comingExams(subject?: Subject, within = 1000, from = this.today): RowOf<'exam'>[] { return this.exams.filter((e) => e.day > from && e.grade === null && daysBetween(from, e.day) <= within && (!subject || e.subject === subject)); }
   get concepts(): Map<string, RowOf<'concept'>> { return this.once('concepts', () => new Map(this.all('concept').map((c) => [c.key, c]))); }

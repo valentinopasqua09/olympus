@@ -5,7 +5,7 @@ import type { Line } from '../../app/views/day.ts';
 import { PARTS, type Activity, type Part, type Subject } from '../../core/model/kinds.ts';
 import { act, useView } from '../hooks.ts';
 import { toldBefore } from '../told.ts';
-import { activityName, BAD, GOOD, make, newKey, PLAIN, SPORT_LIST, SUBJECT_LIST } from '../forms.ts';
+import { activityName, BAD, GOOD, make, newKey, PLAIN, save, SPORT_LIST, SUBJECT_LIST } from '../forms.ts';
 import { toneOf } from '../../app/tone.ts';
 import { Button, Chip, Field, Icon, More, NumberField, Scale, Segmented, SelectField, Sheet, TextField, TimeField } from '../kit/index.tsx';
 import { iconOf } from './Home.tsx';
@@ -50,4 +50,9 @@ export function BlockSheet({ draft, onClose }: { draft: Draft | null; onClose: (
     <Button kind="primary" tone={tone === 'plain' || tone === 'bad' ? 'zeus' : tone} large wide disabled={!ok} onClick={() => void save()}>{isNew ? 'Add' : 'Save'}</Button>
     {!isNew && <Button kind="danger" icon="trash" wide onClick={() => { void act({ do: 'remove', key: b.key! }, 'Removed'); onClose(); }}>It did not happen</Button>}
   </div></Sheet>;
+}
+/** An exam known by its day only: Zeus must not guess its hour. */
+export function ExamHour({ id, title }: { id: string; title: string }) {
+  const [at, set] = useState<number | null>(null);
+  return <div class="line end"><div class="grow"><TimeField label={`${title}: at what time?`} value={at} onInput={set} /></div><Button kind="primary" tone="job" disabled={at === null} onClick={() => void save(make('exam', id, { start: at }), 'Noted')}>Save</Button></div>;
 }

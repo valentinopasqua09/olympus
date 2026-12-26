@@ -30,7 +30,7 @@ export function mainOf<B extends Pick<FieldsOf<'plan'>['blocks'][number], 'rest'
 /** What is already decided in a day: classes, exams, events, meals. */
 export function busyOf(world: World, day: Day, done: readonly { start: number; end: number }[] = []): Busy[] {
   const out: Busy[] = [], free = (a: number, b: number) => out.every((x) => b <= x.start || a >= x.end) && done.every((x) => b <= x.start || a >= x.end);
-  for (const e of world.exams) if (e.day === day && e.start !== null) out.push({ start: e.start, end: e.start + 120, title: e.title, kind: 'exam' });
+  for (const e of world.sittings(day)) out.push({ start: e.start, end: e.start + 120, title: e.title, kind: 'exam' });
   for (const c of world.classesOn(day)) out.push({ start: c.start, end: c.end, title: c.title, kind: 'class' });
   const school = [...out];
   for (const e of world.all('fixedEvent')) if (e.day === day) out.push({ start: e.start, end: Math.max(e.end, e.start + 15), title: e.title, kind: 'event' });
@@ -46,9 +46,9 @@ function shortlist(proposals: readonly Proposal[], weights: Record<Agent, number
   for (const p of sorted) { const kind = `${p.agent}/${p.what.activity}`, n = count.get(kind) ?? 0; if (n >= (p.what.activity === 'study' ? 5 : 2)) continue; count.set(kind, n + 1); out.push(p); if (out.length === 13) break; }
   return out;
 }
-/** An exam of today whose hour I know. `again`: the same subject has another exam within ten days, so work on it goes on after this one. */
+/** An exam of today. `again`: the same subject has another exam within ten days, so work on it goes on after this one. */
 interface Sat { subject: string; start: number; again: boolean }
-const satOn = (world: World, day: Day): Sat[] => world.exams.flatMap((e) => (e.day === day && e.start !== null ? [{ subject: e.subject, start: e.start, again: world.exams.some((x) => x.subject === e.subject && x.grade === null && x.day > day && x.day <= addDays(day, 10)) }] : []));
+const satOn = (world: World, day: Day): Sat[] => world.sittings(day).map((e) => ({ subject: e.subject, start: e.start, again: world.exams.some((x) => x.subject === e.subject && x.grade === null && x.day > day && x.day <= addDays(day, 10)) }));
 /** From this hour on, an exam leaves time in the morning for one last look at its own notes. */
 const LAST_LOOK = 780;
 /** The day of an exam: before it, nothing else exists. An afternoon exam leaves one last look at its own notes. After it, that subject rests. */

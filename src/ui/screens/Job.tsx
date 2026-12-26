@@ -10,6 +10,7 @@ import { Button, Card, Empty, Icon, NumberField, Ready, Ring, Round, Row, Scale,
 import { Bars, Expected, Figure, Versus } from '../kit/Chart.tsx';
 import { AgentTop, Behind, Facts, Stat, useKey } from './Agent.tsx';
 import { BlockSheet, fresh, type Draft } from './Block.tsx';
+import { ExamHour } from './Block.tsx';
 import { ExamForm, TaskForm } from './Plan.tsx';
 import { ImportSheet, SeenField, sinceOf, type Seen } from './Import.tsx';
 import { gradeText } from './Home.tsx';
@@ -42,7 +43,7 @@ function TaskSheet({ t, today, onClose }: { t: Task | null; today: string; onClo
 }
 function ExamSheet({ e, subject, today, onClose }: { e: Exam | null; subject: Subject; today: string; onClose: () => void }) {
   const [grade, set] = useState<number | null>(e?.grade ?? null), [edit, setEdit] = useState(false), shut = () => { setEdit(false); set(null); onClose(); };
-  return <Sheet open={e !== null} onClose={shut} title={edit ? 'Change this exam' : e?.title ?? ''}>{e && (edit ? <ExamForm subject={subject} day={today} edit={e} onDone={shut} /> : <div class="stack"><p class="line wrap"><Tag icon="clock">{e.when}</Tag><Tag>Coefficient {e.coefficient}</Tag></p>
+  return <Sheet open={e !== null} onClose={shut} title={edit ? 'Change this exam' : e?.title ?? ''}>{e && (edit ? <ExamForm subject={subject} day={today} edit={e} onDone={shut} /> : <div class="stack"><p class="line wrap"><Tag icon="clock">{e.when}</Tag><Tag>Coefficient {e.coefficient}</Tag></p>{!e.past && e.start === null && <ExamHour id={e.key} title={e.title} />}
     {e.past && e.grade !== null && e.predicted !== null && <><Versus tone="job" rows={[{ key: e.key, name: 'You', low: e.low ?? e.predicted, middle: e.predicted, high: e.high ?? e.predicted, real: e.grade }]} /><p>Expected {gradeText(e.predicted)}. You got {gradeText(e.grade)}.</p>{e.lesson && <p class="sub">{e.lesson}</p>}</>}
     {e.past && <><NumberField label={e.grade === null ? 'My real grade' : 'Correct my grade'} unit="/20" value={grade ?? e.grade} onInput={set} max={20} /><Button kind="primary" tone="job" large wide disabled={grade === null} onClick={() => void save(make('exam', e.key, { grade }), 'Grade saved').then((x) => x && shut())}>Save</Button></>}
     <Button icon="pencil" wide onClick={() => setEdit(true)}>Change</Button><Button kind="danger" icon="trash" wide onClick={() => void erase('exam', e.key).then(shut)}>Delete</Button></div>)}</Sheet>;

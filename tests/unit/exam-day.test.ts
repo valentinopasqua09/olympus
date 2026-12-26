@@ -5,7 +5,7 @@ import { planDay, problemOf } from '../../src/agents/zeus/plan.ts';
 import { Olympus, type At } from '../../src/app/olympus.ts';
 import { dayView } from '../../src/app/views/day.ts';
 import { homeView } from '../../src/app/views/home.ts';
-import { addDays, momentOf } from '../../src/core/day.ts';
+import { addDays, momentOf, weekday } from '../../src/core/day.ts';
 import { change, rows, type Change } from '../../src/core/model/read.ts';
 import { whenSaid } from '../../src/parser/when.ts';
 import { ago, Desk, TODAY, TZ } from './world.ts';
@@ -24,6 +24,17 @@ describe('the day of an exam', () => {
   it('a morning exam: nothing before it, and that subject rests afterwards', () => {
     const blocks = planOf(student(660, TODAY)).blocks.filter((b) => !b.rest); expect(blocks.length).toBeGreaterThan(0);
     for (const b of blocks) { expect(b.start, b.title).toBeGreaterThanOrEqual(660); expect(b.subject, b.title).not.toBe('maths'); }
+  });
+  it('an exam without its hour is at 9:00, or at the hour of its class: nothing is planned on it, and Zeus asks (D271)', () => {
+    for (const [app, from] of [[student(null, TODAY), 540], [new Olympus(new Desk().usual(30).put('exam', 'm', { subject: 'maths', title: 'Test', day: TODAY, start: null }).put('classBlock', 'zz', { weekday: weekday(TODAY), start: 840, end: 960, title: 'Maths', subject: 'maths' }).state, () => 'x', 'mac'), null]] as const) {
+      const w = app.world(at(470)), sat = w.sittings(TODAY)[0]!; expect(sat.sure).toBe(false); if (from) expect(sat.start).toBe(from); else expect(w.all('classBlock').some((c) => c.subject === 'maths' && c.start === sat.start)).toBe(true);
+      const blocks = planOf(app).blocks.filter((b) => !b.rest); for (const b of blocks) expect(b.end <= sat.start || b.start >= sat.start + 120, `${b.title} ${b.start}`).toBe(true);
+    }
+    const app = student(null, TODAY); app.open(at(470)); expect(homeView(app, at(471)).word).toMatchObject({ text: 'Maths exam today. At what time?', button: 'Say when' }); expect(dayView(app, at(471)).busy.find((b) => b.kind === 'exam')?.title).toBe('Maths exam, at what time?');
+    app.form([change('exam', 'm', { start: 840 }) as Change], at(475)); expect(homeView(app, at(476)).word.text).toMatch(/14:00/); expect(planOf(app, 476).blocks.filter((b) => !b.rest && b.start < 840).every((b) => b.subject === 'maths')).toBe(true);
+  });
+  it('the evening before, Zeus asks for the hour that is missing, and only then', () => {
+    const ask = (start: number | null) => { const app = student(start, addDays(TODAY, 1)); app.open(at(480)); app.tell(TODAY, 'maths 9 to 10', at(1320), true); return dayView(app, at(1325)).tomorrow!.ask; }; expect(ask(null)).toEqual([{ key: 'm', title: 'Maths exam' }]); expect(ask(600)).toEqual([]);
   });
   it('an afternoon exam: one last look at its own notes, and nothing else before it', () => {
     const plan = planOf(student(960, TODAY)), before = plan.blocks.filter((b) => !b.rest && b.start < 960), look = plan.advice.find((a) => a.code === 'job/last-look');

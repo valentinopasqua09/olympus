@@ -1,8 +1,8 @@
 // The critic: written rules that a sensible person would never see broken. It reads what Zeus says and plans, what I typed,
 // and what truly happened. It does not use the code of Zeus or of the agents (tests/sim/wall.test.ts).
-import { addDays, weekday } from '../src/core/day.ts';
+import { addDays, weekday, type Day } from '../src/core/day.ts';
 import type { LogState } from '../src/core/log/state.ts';
-import type { FieldsOf } from '../src/core/model/kinds.ts';
+import type { FieldsOf, RowOf } from '../src/core/model/kinds.ts';
 import { rows } from '../src/core/model/read.ts';
 import { SPORTS } from './body.ts';
 import type { TrueDay } from './life.ts';
@@ -35,6 +35,8 @@ const PRAISE = /\b(well done|bravo|great day|excellent|perfect|the whole plan|ev
 const WORK = new Set(['study', 'anki', 'business', 'sport']);
 const FUN = new Set(['hobby', 'social', 'family']);
 
+/** The exams of a day with an hour: the one I said, or the class of that subject, or 9:00. Written here again on purpose: the critic never asks the app. */
+const sat = (state: LogState, day: string): (RowOf<'exam'>)[] => rows(state, 'exam').filter((e) => e.day === day).map((e) => ({ ...e, start: e.start ?? Math.min(...rows(state, 'classBlock').filter((k) => k.weekday === weekday(day as Day) && k.subject === e.subject && (!k.from || day >= k.from) && (!k.until || day <= k.until)).map((k) => k.start), 9999) })).map((e) => (e.start === 9999 ? { ...e, start: 540 } : e));
 export class Critic {
   readonly faults: Fault[] = []; checks = 0;
   readonly #person: Person; readonly #plans = new Map<string, Plan>(); readonly #texts: { day: string; list: Set<string> }[] = []; #order: { day: string; text: string } | null = null; #useful: number[] = [];
@@ -45,7 +47,7 @@ export class Critic {
   morning(day: string, state: LogState, plan: Plan, said: readonly Said[], past: readonly TrueDay[]): void {
     if (this.#texts.at(-1)?.day === day) this.#texts.pop();
     const c = (rule: number, ok: boolean, detail: () => string) => this.#check(rule, day, ok, detail), at = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, blocks = [...plan.blocks].sort((a, b) => a.start - b.start), long = (l: typeof blocks) => l.reduce((s, b) => s + b.end - b.start, 0);
-    const profile = rows(state, 'profile')[0]!, away = rows(state, 'period').some((p) => day >= p.from && day <= p.until), classes = away ? [] : rows(state, 'classBlock').filter((k) => k.weekday === weekday(day)), exams = rows(state, 'exam'), today = exams.filter((e) => e.day === day && e.start !== null), eve = exams.filter((e) => e.day === addDays(day, 1) && e.grade === null), events = rows(state, 'fixedEvent').filter((e) => e.day === day);
+    const profile = rows(state, 'profile')[0]!, away = rows(state, 'period').some((p) => day >= p.from && day <= p.until), classes = away ? [] : rows(state, 'classBlock').filter((k) => k.weekday === weekday(day)), exams = rows(state, 'exam'), today = sat(state, day), eve = exams.filter((e) => e.day === addDays(day, 1) && e.grade === null), events = rows(state, 'fixedEvent').filter((e) => e.day === day);
     const work = blocks.filter((b) => WORK.has(b.activity) && !b.rest), sports = blocks.filter((b) => b.activity === 'sport'), hard = (d: string) => rows(state, 'block').filter((b) => b.day === d && b.activity === 'sport' && b.end - b.start >= 35), before = past.at(-1), clash = (a: { start: number; end: number }, from: number, to: number) => a.start < to && a.end > from, bed = plan.bed ?? profile.bed;
     const doneSport = before?.blocks.filter((b) => b.activity === 'sport' && ((b.end - b.start) * (b.effort ?? 6)) >= 300) ?? [], heavy = (sport: string | null, session: string | undefined) => { const s = SPORTS[sport ?? '']; return (s ? s.sessions?.[session ?? ''] ?? s.work : {}) as Record<string, number>; };
     const facts = (d: string) => rows(state, 'dayFacts').find((f) => f.day === d), yesterday = facts(addDays(day, -1)), told = (n: number) => rows(state, 'dayFacts').filter((f) => f.told && f.day < day && f.day >= addDays(day, -n));
@@ -78,7 +80,7 @@ export class Critic {
     if (eve.length === 1 && studied.size && !plan.light) { const due = rows(state, 'studyTask').some((t) => !t.done && t.due === addDays(day, 1)); c(22, due || (studied.get(eve[0]!.subject) ?? 0) >= Math.max(...studied.values()), () => `${eve[0]!.subject} tomorrow, plan: ${JSON.stringify([...studied])}`); }
     const near = exams.filter((e) => e.grade === null && e.day > addDays(day, 1) && e.day <= addDays(day, 3)); if (near.length && !eve.length && !today.length && studied.size && !plan.light && long(work) >= 60) c(63, near.some((e) => studied.has(e.subject)), () => `${near.map((e) => `${e.subject} ${e.day}`).join(', ')}, plan: ${JSON.stringify([...studied])}`);
     c(23, bed <= profile.bed, () => at(bed)); c(24, bed >= 1230, () => at(bed));
-    const next = addDays(day, 1), gone = rows(state, 'period').some((p) => next >= p.from && next <= p.until), first = Math.min(...(gone ? [] : rows(state, 'classBlock').filter((k) => k.weekday === weekday(next)).map((k) => k.start)), ...exams.filter((e) => e.day === next && e.start !== null).map((e) => e.start!)); if (Number.isFinite(first)) c(25, first + 1440 - bed >= 465, () => `bed ${at(bed)}, first class ${at(first)}`);
+    const next = addDays(day, 1), gone = rows(state, 'period').some((p) => next >= p.from && next <= p.until), first = Math.min(...(gone ? [] : rows(state, 'classBlock').filter((k) => k.weekday === weekday(next)).map((k) => k.start)), ...sat(state, next).map((e) => e.start!)); if (Number.isFinite(first)) c(25, first + 1440 - bed >= 465, () => `bed ${at(bed)}, first class ${at(first)}`);
     for (const b of blocks) if (b.business) c(26, rows(state, 'business').some((x) => x.key === b.business && x.status === 'active' && !x.archived), () => b.title);
     if (eve.length) c(27, long(blocks.filter((b) => b.activity === 'business')) <= 30, () => `${long(blocks.filter((b) => b.activity === 'business'))} min`);
     for (const s of [...said.map((x) => x.text), ...blocks.map((b) => b.title)]) c(28, !ASSETS.test(s), () => s);
@@ -106,7 +108,7 @@ export class Critic {
   alerts(opened: string, state: LogState, list: readonly Alert[], plan: Plan): void {
     const profile = rows(state, 'profile')[0]!, by = new Map<string, Alert[]>(); for (const a of list) by.set(a.day, [...(by.get(a.day) ?? []), a]);
     for (const [day, l] of by) {
-      this.#check(39, opened, l.length <= 4, () => `${l.length} on ${day}`); const away = rows(state, 'period').some((p) => day >= p.from && day <= p.until), classes = away ? [] : rows(state, 'classBlock').filter((k) => k.weekday === weekday(day)), exams = rows(state, 'exam').filter((e) => e.day === day && e.start !== null);
+      this.#check(39, opened, l.length <= 4, () => `${l.length} on ${day}`); const away = rows(state, 'period').some((p) => day >= p.from && day <= p.until), classes = away ? [] : rows(state, 'classBlock').filter((k) => k.weekday === weekday(day)), exams = sat(state, day);
       for (const a of l) {
         const first = Math.min(profile.wake, ...classes.map((k) => k.start - 65), ...exams.map((e) => e.start! - 65)), bed = day === opened ? plan.bed ?? profile.bed : profile.bed;
         this.#check(40, opened, a.minute >= first && a.minute < bed, () => `${day} ${Math.floor(a.minute / 60)}:${a.minute % 60} ${a.title}`); this.#check(41, opened, ![...classes.map((k) => [k.start, k.end] as const), ...exams.map((e) => [e.start!, e.start! + 60] as const)].some(([x, y]) => a.minute >= x && a.minute < y), () => `${day} ${a.title}`);

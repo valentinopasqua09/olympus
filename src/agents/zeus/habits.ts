@@ -96,7 +96,7 @@ export function focusAt(world: World, minute: number): number {
 }
 /** When to go to bed tonight: my target, or earlier for a full night before what waits for me tomorrow. Never later. */
 export function bedtime(world: World, day: Day): { bed: number; why: 'target' | 'early' | 'debt' | 'exam' } {
-  const next = addDays(day, 1), first = [...world.classesOn(next).map((c) => c.start), ...world.exams.filter((e) => e.day === next && e.start !== null).map((e) => e.start!)].sort((a, b) => a - b)[0];
+  const next = addDays(day, 1), first = [...world.classesOn(next).map((c) => c.start), ...world.sittings(next).map((e) => e.start)].sort((a, b) => a - b)[0];
   const up = Math.min(world.me.wake, first === undefined ? 9999 : first - 65), need = 8 * 60 + 15, full = up + 1440 - need, exam = world.exams.some((e) => e.day === next), nights = shortNights(world, day);
   let bed = Math.min(world.me.bed, full), why: 'target' | 'early' | 'debt' | 'exam' = bed < world.me.bed ? (exam ? 'exam' : 'early') : 'target';
   if (nights >= 2) { bed -= 30; why = 'debt'; }

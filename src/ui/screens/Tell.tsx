@@ -7,7 +7,7 @@ import { Bar, Button, Card, Chip, Dot, Empty, Field, hhmm, Icon, Medal, minutesF
 import { Falls } from '../kit/Chart.tsx';
 import { Timetable } from '../kit/Timetable.tsx';
 import { spell } from '../forms.ts';
-import { BlockSheet, draftOf, fresh, type Draft } from './Block.tsx';
+import { BlockSheet, draftOf, ExamHour, fresh, type Draft } from './Block.tsx';
 import { iconOf, ZeusGrade } from './Home.tsx';
 
 const HABIT_ICON: Record<string, IconName> = { alcohol: 'glass', scrolling: 'phone', masturbation: 'drop', 'video-games': 'pad', 'late-wake': 'sun', 'late-bed': 'moon' };
@@ -97,7 +97,7 @@ export function TellScreen({ day }: { day?: string | undefined }) {
     if (d.calm) return <>{head}<div class="stack"><Calm lines={d.calm} /><More title="My text"><Understood d={d} onDraft={setDraft} /></More></div>{sheet}</>;
     if (showGrade) return <>{head}<div class="cols rise">
       <div class="stack"><section class="reveal">{d.grade ? <ZeusGrade key={d.day} /* never the number of another day, not even while it climbs */ value={d.grade.value} label="out of 20" state={d.grade.value >= 13 ? 'proud' : d.grade.value < 7 ? 'worried' : 'calm'} size={wide ? 300 : 250} /> : <Medal who="zeus" size={150} state={d.sick ? 'worried' : 'calm'} />}{!d.grade && d.why && <div class="empty"><h2>{WHY[d.why]?.[0]}</h2><p>{WHY[d.why]?.[1]}</p></div>}</section>{d.report && <Card><Verdict d={d} /></Card>}{d.mood === null && <Card title="How do you feel?"><Moods value={null} onInput={(mood) => void act({ do: 'quick', day: d.day, tap: { mood } }, 'Noted')} /></Card>}
-        {d.tomorrow && <Card title={d.tomorrow.day === addDay(d.today, 1) ? 'Tomorrow' : 'The day after'} end={<Button kind="plain" to={`#/plan/${d.tomorrow.day}`}>Open</Button>}><ul class="mini">{d.tomorrow.exams.map((e) => <li key={e.title} class="line t-plain"><time class="num sub">{e.start === null ? '' : hhmm(e.start)}</time><i /><b class="cut grow">{e.title}</b></li>)}{d.tomorrow.lines.filter((l) => !l.rest).slice(0, 4).map((l) => <li key={l.key} class={`line t-${l.tone}`}><time class="num sub">{hhmm(l.start)}</time><i /><b class="cut grow">{l.title}</b></li>)}</ul></Card>}<MoneyToday d={d} /></div>
+        {d.tomorrow && <Card title={d.tomorrow.day === addDay(d.today, 1) ? 'Tomorrow' : 'The day after'} end={<Button kind="plain" to={`#/plan/${d.tomorrow.day}`}>Open</Button>}><ul class="mini">{d.tomorrow.exams.map((e) => <li key={e.title} class="line t-plain"><time class="num sub">{e.start === null ? '' : hhmm(e.start)}</time><i /><b class="cut grow">{e.title}</b></li>)}{d.tomorrow.lines.filter((l) => !l.rest).slice(0, 4).map((l) => <li key={l.key} class={`line t-${l.tone}`}><time class="num sub">{hhmm(l.start)}</time><i /><b class="cut grow">{l.title}</b></li>)}</ul>{d.tomorrow.ask.map((e) => <ExamHour key={e.key} id={e.key} title={e.title} />)}</Card>}<MoneyToday d={d} /></div>
       <div class="stack"><GradeCard d={d} />{!wide ? <More title="See the whole day"><Understood d={d} onDraft={setDraft} /></More> : <Understood d={d} onDraft={setDraft} />}</div>
     </div>{sheet}</>;
     // The box keeps its place in the page when the rest arrives (a task ticked just before): never rebuilt under my fingers, or the keyboard would close and the first letters be lost.

@@ -45,13 +45,13 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
       reason: exam && f ? { code: !acquainted(world, s) ? 'job/exam-new' : (study.usual[s] ?? 0) < 4 ? 'job/exam-start' : f.grade >= world.target(s).target ? 'job/exam-on' : 'job/exam', data: { subject: name, left: workHours(f.left), days: inDays(days), usual: duration(study.usual[s] ?? 0), grade: grade(f.grade), target: grade(world.target(s).target) } } : { code: (study.usual[s] ?? 0) < 4 ? (world.knowsWeek ? 'job/again' : 'job/start') : 'job/programme', data: { subject: name, usual: duration(study.usual[s] ?? 0) } },
       what: { ...nothing, activity: 'study', subject: s, concepts: focus.map((t) => t.id).filter((id) => !id.startsWith('all/')) },
     });
-    const task = tasks.find((t) => t.subject === s && t.due && t.due > world.today), dueIn = task?.due ? daysBetween(world.today, task.due) : 99;
+    const near = tasks.find((t) => t.subject === s && t.due && t.due > world.today && daysBetween(world.today, t.due) <= 6), task = near ?? /* No day: still to do, as if it were for the end of the week. */ tasks.find((t) => t.subject === s && !t.due), dueIn = near?.due ? daysBetween(world.today, near.due) : task ? 5 : 99;
     if (task && dueIn <= 6 && !(eve && days !== 1 && dueIn > 2)) {
       const minutes = Math.round(left(world, task) / 5) * 5, today = clamp(Math.ceil(minutes / Math.max(1, dueIn - 0) / 5) * 5, 25, 120), wait = eve && dueIn > 1 && days !== 1, top = (38 + 52 * Math.exp(-(dueIn - 1) / 1.6)) * (wait ? 0.4 : 1);
       out.push({
-        id: `job/task/${task.key}`, agent: 'job', title: `${name}: ${task.title}`, tags: ['study', s, 'task'], minutes: { min: Math.min(25, today), ideal: dueIn === 1 ? clamp(minutes, 25, 120) : today, max: wait ? Math.max(30, Math.min(25, today)) : clamp(minutes, 25, 150) },
-        value: concave([[Math.min(25, today), top * 0.55], [Math.max(30, clamp(minutes, 26, 150)), top]]), energy: 'medium', confidence: 0.8, deadline: task.due!,
-        reason: { code: 'job/task', data: { subject: name, task: task.title, left: duration(minutes), days: inDays(dueIn) } }, what: { ...nothing, activity: 'study', subject: s, concepts: [] },
+        id: `job/${near ? 'task' : 'someday'}/${task.key}`, agent: 'job', title: `${name}: ${task.title}`, tags: ['study', s, 'task'], minutes: { min: Math.min(25, today), ideal: dueIn === 1 ? clamp(minutes, 25, 120) : today, max: wait ? Math.max(30, Math.min(25, today)) : clamp(minutes, 25, 150) },
+        value: concave([[Math.min(25, today), top * 0.55], [Math.max(30, clamp(minutes, 26, 150)), top]]), energy: 'medium', confidence: 0.8, ...(task.due ? { deadline: task.due } : {}),
+        reason: near ? { code: 'job/task', data: { subject: name, task: task.title, left: duration(minutes), days: inDays(dueIn) } } : { code: 'job/someday', data: { subject: name, task: task.title, left: duration(minutes) } }, what: { ...nothing, activity: 'study', subject: s, concepts: [] },
       });
     }
     // Flash cards: what I learned and start to forget.

@@ -12,6 +12,7 @@ export const LINES = {
   'job/exam-new': ['{subject} exam in {days}. A session today.', '{days} before {subject}. Every session counts.', '{subject}: {days} left. Open it today.'],
   'job/exam-start': ['{subject} exam in {days}. {left} of work ahead.', '{subject}: {days} left, {left} to do. Begin today.', 'Start {subject}. {left} of work, {days} left.'],
   'job/last-look': ['{subject} at {time}. One last look at your notes, nothing new.', 'Your {subject} notes once more, then breathe. It starts at {time}.', 'Before {subject}, at {time}: your own sheets, nothing new.'],
+  'job/someday': ['{subject}, {task}: {left} left. No date, so do it now.', '{task} for {subject} waits without a date. {left}.', 'Nobody fixed a day for {task}, {subject}. I did: today, {left}.'],
   'job/task': ['{subject}, {task}: {left} left, due in {days}.', 'Finish {task} for {subject}. {left}. {days} left.', '{subject} homework in {days}: {left} of work.'],
   'job/anki': ['{subject} cards: {forgotten} is fading. 15 minutes.', '{forgotten} of {subject} is slipping away. Cards.', 'Hold what you know: {subject} cards. {forgotten} at risk.'],
   'hercules/start': ['Move today: {sport}.', '{sport} today. The body carries the rest.', 'The body first: {sport}.'],

@@ -46,7 +46,7 @@ function formsOf(life: Life, today: string, index: number, rng: Rng): Change[] {
       // The AI that read the programme also guesses the hours for an average student. It does not know this person.
       hours: Math.round(Math.max(0.5, c.hoursNeeded * person.aptitude[c.subject] * r.lognormal(1, 0.35)) * 2) / 2 }) as Change);
   }
-  for (const e of year.exams) if (e.knownFrom === today || (index === 0 && e.knownFrom < today)) add(change('exam', e.id, { subject: e.subject, title: e.title, day: e.day, start: e.start, coefficient: e.coefficient, concepts: e.concepts }) as Change);
+  for (const e of year.exams) if (e.knownFrom === today || (index === 0 && e.knownFrom < today)) add(change('exam', e.id, { subject: e.subject, title: e.title, day: e.day, start: /* the start of the app asks only the day; later, one in three is told without its hour */ index === 0 || Number(e.day.slice(8)) % 3 === 0 ? null : e.start, coefficient: e.coefficient, concepts: e.concepts }) as Change);
   for (const h of year.homework) if (h.givenOn === today) add(change('studyTask', h.id, { subject: h.subject, title: h.title, due: h.due, concepts: h.concepts }) as Change);
   // Ticks the finished homework, most of the time, with about the time it took.
   for (const f of life.finished) if (f.index === index - 1) { const r = rng.fork(`done/${f.id}`); if (r.chance(0.85)) add(change('studyTask', f.id, { done: true, doneOn: addDays(today, -1), spent: Math.max(5, Math.round((f.minutes * r.lognormal(1, 0.08)) / 5) * 5) }) as Change); }

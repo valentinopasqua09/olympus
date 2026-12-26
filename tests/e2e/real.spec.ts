@@ -69,7 +69,7 @@ class Hands {
     for (const c of list) {
       const x = fieldsOf(c); await this.keys(c.key);
       if (c.kind === 'exam' && 'day' in x) {
-        this.titles.set(c.key, x.title); this.subjects.set(c.key, x.subject); await visit(page, '#/job'); await button(main(page), 'Add an exam').first().click(); const s = sheet(page); await button(s, NAMES[x.subject as 'maths']).click(); await s.getByLabel('Name').fill(x.title); await s.getByLabel('Day').fill(x.day); await s.getByLabel('Starts at').fill(time(x.start)); await s.getByLabel('Coefficient').fill(String(x.coefficient));
+        this.titles.set(c.key, x.title); this.subjects.set(c.key, x.subject); await visit(page, '#/job'); await button(main(page), 'Add an exam').first().click(); const s = sheet(page); await button(s, NAMES[x.subject as 'maths']).click(); await s.getByLabel('Name').fill(x.title); await s.getByLabel('Day').fill(x.day); await s.getByLabel('Starts at').fill(/* an hour nobody told stays empty */ typeof x.start === 'number' ? time(x.start) : ''); await s.getByLabel('Coefficient').fill(String(x.coefficient));
         for (const k of x.concepts as string[]) { const name = this.titles.get(k), chip = name ? button(s, name) : null; if (chip && (await chip.count())) await chip.click(); }
         await button(s, 'Add').click(); await shut(page);
       } else if (c.kind === 'exam' && 'grade' in x) { const name = this.titles.get(c.key)!; await visit(page, `#/job/${this.subjects.get(c.key)}`); await main(page).getByRole('button', { name: new RegExp(name) }).first().click(); await sheet(page).getByLabel(/grade/i).fill(String(x.grade)); await button(sheet(page), 'Save').click(); await shut(page); await calm(page); }

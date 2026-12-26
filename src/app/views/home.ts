@@ -40,8 +40,9 @@ export function homeView(app: Olympus, at: At): HomeView {
     if (!world.days.some((x) => x.told) && !world.all('concept').length && !world.all('exam').length) return { text: quests.length ? 'Your first plan is ready. Add your exams and lessons: it gets much better.' : closing ? 'Your first plan will be ready when you wake up. Add your exams and lessons: it gets much better.' : 'Add your exams and lessons: your plan gets much better.', to: '#/job', button: 'Add' };
     if (d.told && !d.sealed) return { text: waiting ? `${plural(waiting, 'quick question')}, then your grade is final.` : 'I read your day. Is it right?', to: '#/tell', button: 'Look' };
     if (d.told && d.report) return { text: d.report.order, to: '#/tell', button: 'My day' };
-    const exam = d.told ? undefined : world.exams.filter((e) => e.day === day && e.start !== null && e.start > minute).sort((a, b) => a.start! - b.start!)[0];
-    if (exam) return { text: say('morning/exam', { subject: SUBJECT_NAME[exam.subject], time: clock(exam.start!) }, day), to: null, button: '' };
+    const exam = d.told ? undefined : world.sittings(day).find((e) => (e.sure ? e.start : 720) > minute);
+    if (exam && !exam.sure) return { text: `${SUBJECT_NAME[exam.subject]} exam today. At what time?`, to: '#/job', button: 'Say when' };
+    if (exam) return { text: say('morning/exam', { subject: SUBJECT_NAME[exam.subject], time: clock(exam.start) }, day), to: null, button: '' };
     if (missing) return { text: 'Yesterday is not told yet. One minute is enough.', to: `#/tell/${eve}`, button: 'Tell' };
     // Back after some days: no reproach, no list of what was missed.
     const last = world.days.findLast((x) => x.told && x.day < day)?.day;
