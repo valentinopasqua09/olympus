@@ -665,6 +665,8 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     if (g.words.length === 1 && g.words[0] === 'drink' && /^(the|my|a|favou?rite|energy|best|sports?)$/.test(w[g.i - 1] ?? '') && !g.tags.has('consume')) g.dropped = true;
     if (/^(app|appli|application)$/.test(w[g.i - 1] ?? '') && /^(on|sur)$/.test(w[g.i]!)) g.about = g.minor = true;
   }
+  // "Revised nothing", "studied almost nothing today", "rien révisé", "ate nothing": it was not done.
+  for (const g of groups) if (!g.neg && !g.times.length && ((/^( (almost|absolutely|basically|literally|quasiment|presque))? (nothing|rien)( (at all|today|tonight|du tout|aujourd|ce soir|useful|d utile|this|all)| [.,;!?]|$)/.test(` ${w.slice(g.j, g.j + 4).join(' ')}`) && g.senses.every((s) => s.k === 'act') && /^(revised|studied|worked|trained|ate|eaten|did|revise|bosse|travaille|mange|etudie|entraine|train|practiced|practised)$/.test(w[g.j - 1] ?? '')) || (w[g.i - 1] === 'rien' && /^(revise|bosse|travaille|etudie|mange)$/.test(w[g.i] ?? '') && (g.j - g.i > 1 || /^([.,;!?]|aujourd|today|ce|de|du|en)?$/.test(w[g.j] ?? ''))) || /(^| )(revised|studied|revise|etudie|bosse|travaille) (nothing|rien) (for|in|on|en|pour)( |$)/.test(w.slice(g.i, g.j + 1).join(' ')))) g.neg = true;
   // "nothing for my business", "rien en physique".
   for (const g of groups) if (/(^| )(nothing|rien|zero) (at all |done |fait |du tout |foutu |de fait )?(for|on|in|about|pour|en|sur|cote)( (my|the|mon|ma|mes|le|la|les))?$/.test(w.slice(Math.max(0, g.i - 5), g.i).join(' ')) && !g.tags.has('alcohol')) g.neg = true;
   // "On m'a proposé une bière, j'ai dit non": the answer counts, even when the verb is misspelt.
