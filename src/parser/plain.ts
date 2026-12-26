@@ -5,7 +5,30 @@ import type { Token } from './text.ts';
 
 const FIRST: ReadonlySet<string> = new Set(NAMES.trim().split(/\s+/)), SIGN = /^[.,;!?]$/, HOURS = /^(h|hr|hrs|hours?|heures?)$/, MIN = /^(min|mins|minutes?)$/, STOP = /^([.,;!?]|then|puis|ensuite|et|and|but|mais)$/;
 const DAY = /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|tomorrow)$/;
+/** "8h-12h class → 12h30 lunch → 14h-16h maths", "class: 8 to 12 + maths: 14 to 16": when the whole message is a regular list of hours and names, whatever its signs, every pair becomes a line of its own. */
+function regular(t: Token[]): void {
+  const w = (k: number) => t[k]?.w ?? '', num = (k: number) => (t[k]?.kind === 'number' && /^\d+$/.test(w(k)) ? Number(w(k)) : NaN), words = t.map((x) => x.w), BETWEEN = /^([.,;/+&-]|then|puis|et|and|ensuite)$/;
+  const one = (k: number): [end: number, signed: boolean] => !(num(k) >= 0 && num(k) <= 24) ? (/^(noon|midi|midnight|minuit)$/.test(w(k)) ? [k + 1, true] : /^\d{1,2}[.,][0-5]\d$/.test(w(k)) && Number(w(k).split(/[.,]/)[0]) <= 24 ? [k + 1, true] : [0, false]) : w(k + 1) === ':' && t[k + 2]?.glued && num(k + 2) < 60 ? [/^(am|pm)$/.test(w(k + 3)) ? k + 4 : k + 3, true] : /^(h|am|pm)$/.test(w(k + 1)) ? [num(k + 2) < 60 && (t[k + 2]!.glued || (w(k + 1) === 'h' && !t[k + 1]!.glued && w(k + 2).length === 2 && !/^(h|am|pm|min)$/.test(w(k + 3)) && !(w(k + 3) === ':' && num(k + 4) >= 0))) ? (w(k + 3) === 'min' && t[k + 3]!.glued ? k + 4 : k + 3) : k + 2, true] : [k + 1, false];
+  type Part = { time: Token[] } | { name: Token[] }; const parts: Part[] = []; let i = 0, spans = 0;
+  while (i < t.length) {
+    if (BETWEEN.test(w(i)) || /^[:=()]$/.test(w(i))) { i++; continue; }
+    if (parts.length % 2 === 0 && num(i) === parts.length / 2 + 1 && (i === 0 || w(i - 1) === '.') && !/^(h|am|pm|:|-|to|a)$/.test(w(i + 1))) { i++; continue; } // "1. 8h class"
+    const a = /^(from|de|between|entre|at)$/.test(w(i)) || (w(i) === 'a' && i > 0) ? i + 1 : i, [b, s] = one(a);
+    if (b) {
+      const link = /^(-|to|a|until|till|and|et)$/.test(w(b)) && (!/^(and|et)$/.test(w(b)) || /^(between|entre)$/.test(w(i))), [e, s2] = link ? one(b + 1) : [0, false], hour = (k: number): number => num(k) >= 0 ? num(k) : Number(w(k).split(/[.,]/)[0]);
+      if (e && (s || s2 || hour(b + 1) > hour(a) || link)) { parts.push({ time: [...t.slice(a, b), { ...t[b]!, w: '-', kind: 'sign' }, ...t.slice(b + 1, e)] }); i = e; spans++; continue; }
+      if (!s || (w(a + 1) === 'h' && num(a) < 6) /* "1h" may be a length */) return; parts.push({ time: t.slice(a, b) }); i = b; continue;
+    }
+    if (t[i]!.kind !== 'word' || /^(with|avec|in|on|for|pour|no|not|pas|sans|without)$/.test(w(i))) return;
+    const x = match(DICTIONARY, words, i); if (!x || !/^(act|subject|tag|fork|concept)$/.test(x.sense.k)) return;
+    parts.push({ name: t.slice(i, i + x.words.length) }); i += x.words.length;
+  }
+  if (parts.length < 6 || parts.length % 2 || !spans || parts.some((p, k) => 'time' in p === 'time' in parts[(k + 1) % parts.length]! && k + 1 < parts.length)) return;
+  const out: Token[] = []; for (let k = 0; k < parts.length; k += 2) { const p = parts[k]!, q = parts[k + 1]!, name = 'name' in p ? p.name : 'name' in q ? q.name : [], time = 'time' in p ? p.time : 'time' in q ? q.time : []; if (k) out.push({ w: '.', kind: 'sign', from: p === undefined ? 0 : ('time' in p ? p.time : p.name)[0]!.from, to: ('time' in p ? p.time : p.name)[0]!.from, glued: false }); out.push(...name, ...time.flatMap((x, n) => { const d = /^(\d{1,2})[.,]([0-5]\d)$/.exec(x.w), y = { ...x, glued: n > 0 }; return d ? [{ ...y, w: d[1]! }, { ...y, w: 'h', kind: 'word' as const, glued: true }, { ...y, w: d[2]!, glued: true }] : [y]; })); }
+  t.splice(0, t.length, ...out);
+}
 export function plain(t: Token[]): void {
+  regular(t);
   const w = (k: number) => t[k]?.w ?? '', num = (k: number) => (t[k]?.kind === 'number' ? Number(w(k).replace(',', '.')) : NaN), end = (k: number) => k >= t.length || STOP.test(w(k));
   const said = (k: number, ...words: string[]): Token[] => words.map((x) => ({ w: x, kind: SIGN.test(x) ? 'sign' : /^\d/.test(x) ? 'number' : 'word', from: (t[k] ?? t.at(-1))?.from ?? 0, to: (t[k] ?? t.at(-1))?.to ?? 0, glued: false }));
   /** The end of "14h30", "2:15", "5pm" or of a bare hour at `k`; 0 when it is none. */
@@ -24,7 +47,15 @@ export function plain(t: Token[]): void {
   // "Saw tom 1h", "vu léa et tom cet aprem", "saw mum 1h", "called tom 20 min": a name without its capital letter is still a person.
   const someone = (k: number): 'friend' | 'family' | '' => { if (/^(my|ma|mon|mes)$/.test(w(k))) k++; if (/^(mum|mom|dad|mother|father|parents|grandma|grandpa|sister|brother|maman|papa|mamie|papi|mere|pere|soeur|frere|grands)$/.test(w(k))) return 'family'; const x = match(DICTIONARY, t.map((p) => p.w), k); return x && x.words.length === 1 && x.sense.k === 'tag' && x.sense.t === 'person' && FIRST.has(w(k)) ? 'friend' : ''; };
   const TEST = /^(interros?|controles?|ds|exams?|examens?|partiels?|kholles?|colles?|oral|bac|tests?|quiz|midterms?|finals?)$/;
+  // "9h30min": the "min" says nothing more.
+  for (let i = 1; i + 1 < t.length; i++) if (/^h$/i.test(w(i)) && num(i - 1) >= 0 && num(i + 1) < 60 && t[i + 1]!.glued && /^(min|mins|mn)$/.test(w(i + 2)) && t[i + 2]!.glued) t.splice(i + 2, 1);
+  // "8h-12h: class, 12h30: lunch, 14h-16h: maths": every part begins with its hour, so every part is a line of its own.
+  { const span = (k: number): number => { const f = /^(from|de|between|entre)$/.test(w(k)) ? k + 1 : k, a = clock(f, true); if (!a) return 0; const b = /^(-|to|a|until|till|and|et)$/.test(w(a)) && (!/^(and|et)$/.test(w(a)) || f > k) ? clock(a + 1, true) : 0; return b || a; };
+    const signed = (k: number, e: number): boolean => { for (let n = k; n < e; n++) if (/^(h|am|pm|:|-)$/.test(w(n))) return true; return false; }, starts: number[] = [], ends: number[] = []; let ok = true, a = 0;
+    for (let k = 0; k <= t.length; k++) if (k === t.length || /^[.,;!?]$/.test(w(k))) { if (k > a) { const e = span(a), z = /^[:=]$/.test(w(e)) ? e + 1 : e; if (e && signed(a, e) && t[z]?.kind === 'word' && !/^(h|min|mins|minutes?|of|de|d|km|x|to|for|pour)$/.test(w(z)) && t[k - 1]!.kind === 'word' && !/^(h|am|pm|min|mins)$/.test(w(k - 1))) { starts.push(a); ends.push(e); } else ok = false; } a = k + 1; }
+    if (ok && starts.length > 2) for (let n = starts.length - 1; n >= 0; n--) { if (/^[:=]$/.test(w(ends[n]!))) t.splice(ends[n]!, 1); if (w(starts[n]! - 1) === ',') t[starts[n]! - 1] = said(starts[n]! - 1, '.')[0]!; } }
   const dotted = (k: number): boolean => { const m = /^(\d{1,2})[.,]([0-5]\d)$/.exec(w(k)); return m !== null && Number(m[1]) <= 24; }, unit = (k: number): boolean => /^(€|\$|%|h|km|kg|k|l|eur|euros?|min|mins|\/|x)$/.test(w(k)), undot = (k: number): void => { const [a, b] = w(k).split(/[.,]/) as [string, string]; t.splice(k, 1, { ...t[k]!, w: a }, { ...t[k]!, w: 'h', kind: 'word', glued: true }, { ...t[k]!, w: b, glued: true }); };
+  const dottedRange = (k: number): boolean => (dotted(k) && /^(-|to|a|till|until)$/.test(w(k + 1)) && (dotted(k + 2) || clock(k + 2, true) > 0)) || (/^h$/.test(w(k)) && t[k - 1]?.w !== undefined && num(k - 1) >= 0 && /^(-|to|a|till|until)$/.test(w(k + 2)));
   for (let i = 0; i < t.length; i++) {
     // "Sick of maths", "sick and tired of physics": enough of it, not ill.
     if (w(i) === 'sick' && (w(i + 1) === 'of' || (w(i + 1) === 'and' && w(i + 2) === 'tired'))) { t[i] = said(i, 'tired')[0]!; continue; }
@@ -92,6 +123,8 @@ export function plain(t: Token[]): void {
     if (/^(insta|tiktok|tel|telephone|ecrans?|sociaux)$/.test(w(i)) && w(i + 1) === 'de' && w(i + 2) === 'la' && w(i + 3) === 'journee' && before(i, 3, /^(pas|sans|zero|aucun)$/)) { t.splice(i + 1, 3); continue; }
     // "Journée exam: maths 9h-13h, anglais 14h30-16h": every line is an exam.
     if (/^(journee|exam|day|exams|examens?|partiels|matinee)$/.test(w(i)) && /^(exam|exams|examens?|partiels?|day|ds)$/.test(w(i + 1)) && w(i) !== w(i + 1) && w(i + 2) === ':') { let k = i + 3, n = 0; const at: number[] = []; while (k < t.length && !/^[.;!?]$/.test(w(k))) { const s = subject(k) || (/^(anglais|english|francais|french|philo|history|histoire|geo|spanish|espagnol|svt|bio|biology|economics|eco)$/.test(w(k)) ? 1 : 0); if (s && clock(k + s, true)) { at.push(k); n++; } k++; } if (n) { for (const x of at.reverse()) t.splice(x, 0, ...said(x, 'exam')); t.splice(i, 3); continue; } }
+    // "Class 9.30-11.30. Dinner 19.45": the message writes its hours with a dot.
+    if (dotted(i) && t.some((_, k) => k !== i && dottedRange(k)) && !unit(i + 1) && t[i - 1]?.kind === 'word' && !/^(sold|got|had|spent|earned|for|pour|paid|paye|gagne)$/.test(w(i - 1)) && !/^(-|to|a|till|until)$/.test(w(i + 1))) { undot(i); i += 2; continue; }
     // "Class 9.30-11.30": hours written with a dot.
     if (dotted(i) && ((/^(-|to|a|till|until)$/.test(w(i + 1)) && (dotted(i + 2) || clock(i + 2, true)) && !unit(i + 3)) || (/^(-|to|a|till|until)$/.test(w(i - 1)) && clock(i - 2, true) === 0 && w(i - 2).match(/^\d+$/) && !unit(i + 1)))) { undot(i); const k = i + 4; if (dotted(k) && !unit(k + 1)) undot(k); i += 2; continue; }
     // "Slept until 5" after lunch or once home: an afternoon.

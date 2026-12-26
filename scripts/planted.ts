@@ -517,6 +517,7 @@ const BUGS: Bug[] = [
   ['asleep until five after lunch wakes me at dawn', 'src/parser/plain.ts', "{ t[i] = said(i, 'napped')[0]!; continue; } }", "{} }", 'tests/unit/phone.test.ts'],
   ['a sentence cut short breaks the reader', 'src/parser/plain.ts', "from: (t[k] ?? t.at(-1))?.from ?? 0", "from: t[k]!.from", 'tests/unit/phone.test.ts'],
   ['up at half past five is five hours and a half of sport', 'src/parser/plain.ts', "num(i + 1) >= 3 && num(i + 1) <= 5 && HOURS", "num(i + 1) >= 6 && num(i + 1) <= 5 && HOURS", 'tests/unit/phone.test.ts'],
+  ['a day chained with arrows is read out of step', 'src/parser/plain.ts', "  regular(t);", '', 'tests/unit/shape.test.ts'],
   ['"alcohol: 0" is a drink', 'src/parser/list.ts', "if (NIL.test(w(v)) && ends", "if (NIL.test('x') && ends", 'tests/unit/list.test.ts'],
   ['"sleep: 7h" is going to bed at seven', 'src/parser/list.ts', "/^(sleep|sommeil|dodo)$/.test(w(i)) && long", "/^(sleep|sommeil|dodo)$/.test('x') && long", 'tests/unit/list.test.ts'],
   ['a cross is a thing done', 'src/parser/text.ts', "/[✗✘❌✖]/u.test(c)", "/[]/u.test(c)", 'tests/unit/list.test.ts'],
