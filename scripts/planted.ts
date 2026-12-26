@@ -510,6 +510,8 @@ const BUGS: Bug[] = [
   ['lunch lasts four hours in a list', 'src/parser/list.ts', "if (num(b) - num(a) >= 3 && t[e]", "if (num(b) - num(a) >= 30 && t[e]", 'tests/unit/phone.test.ts'],
   ['a price per unit is a sale', 'src/parser/plain.ts', "if (w(i) !== 'each') { t.splice(i - 2, 4); i -= 3; continue; }", "", 'tests/unit/phone.test.ts'],
   ['the client who pays me costs me', 'src/parser/plain.ts', "before(i, 18, /^(client|cliente|customer)$/)", "before(i, 0, /^(client|cliente|customer)$/)", 'tests/unit/phone.test.ts'],
+  ['I wake up when I give up', 'src/parser/plain.ts', "if (w(i) === 'gave' && w(i + 1) === 'up')", "if (w(i) === 'gave' && w(i + 1) === 'upp')", 'tests/unit/phone.test.ts'],
+  ['a movie of three hours lasts fifty minutes', 'src/parser/plain.ts', "&& /^(movie|film|documentary|documentaire)$/.test(w(long(i)))", "&& /^(documentary|documentaire)$/.test(w(long(i)))", 'tests/unit/phone.test.ts'],
   ['"alcohol: 0" is a drink', 'src/parser/list.ts', "if (NIL.test(w(v)) && ends", "if (NIL.test('x') && ends", 'tests/unit/list.test.ts'],
   ['"sleep: 7h" is going to bed at seven', 'src/parser/list.ts', "/^(sleep|sommeil|dodo)$/.test(w(i)) && long", "/^(sleep|sommeil|dodo)$/.test('x') && long", 'tests/unit/list.test.ts'],
   ['a cross is a thing done', 'src/parser/text.ts', "/[✗✘❌✖]/u.test(c)", "/[]/u.test(c)", 'tests/unit/list.test.ts'],

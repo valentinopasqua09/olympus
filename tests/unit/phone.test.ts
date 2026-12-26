@@ -81,3 +81,13 @@ describe('twenty more evenings', () => {
   it('work on my own site', () => { for (const t of ['2h fixing the checkout bug on my site', "coder le site avec hugo 14h-16h", 'updated the store 2h']) expect([t, shop(t).blocks.map((b) => [b.activity, b.end - b.start])]).toEqual([t, [['business', 120]]]); });
   it('between them; paid by the client', () => { expect(one('2 lectures (10-11, 2-3), gym between them').at(-1)).toEqual(['gym', 660, 720]); expect(shop("fini la commande d'un client 3h, livré, payé 90€").money).toMatchObject([{ type: 'revenue', cents: 9000 }]); expect(shop("fini la commande d'un client 3h, livré, payé 90€").blocks).toHaveLength(1); expect(read('payé 90€').money).toMatchObject([{ type: 'cost' }]); });
 });
+describe('twenty evenings, the fourth time', () => {
+  const one = (t: string) => read(t).blocks.map((b) => [b.subject ?? b.sport ?? b.activity, b.start, b.end]), shop = (text: string) => understand([{ text, writtenAt: 1400 }], { ...EMPTY_CONTEXT, businesses: [{ id: 'b1', title: 'Maths tutoring', type: 'service' }] } as never);
+  it('giving up is not getting up', () => { const u = read('tried to study at 2, gave up at 2:20, gamed until 6'); expect(u.wake).toBeNull(); expect(u.blocks[0]).toMatchObject({ activity: 'study', start: 840, end: 860 }); });
+  it('photos, accounts and posts for my shop', () => { for (const t of ['photoshoot for the shop 2h', '2h de compta pour la boutique', 'photos for my store 10-12']) expect([t, shop(t).blocks.map((b) => [b.activity, b.end - b.start])]).toEqual([t, [['business', 120]]]); });
+  it('the supplier names his price', () => { expect(shop('finally talked to the supplier (30 min call), new price 4€ per unit, updated the store 45 min').money).toEqual([]); });
+  it('the bank is not a doctor, and "courses" alone is the supermarket', () => { expect(read('rdv banque 10h, courses, cuisine').blocks.map((b) => b.title)).toEqual(['paperwork', 'shopping', 'cooking']); });
+  it('a 3h movie lasts three hours', () => { const b = read('then watched a 3h movie').blocks[0]!; expect(b.end - b.start).toBe(180); });
+  it('a day of exams', () => { for (const t of ['journée exam: maths 9h-13h (bof), anglais 14h30-16h', 'exam day: physics 8-11, chem 2-4']) expect([t, read(t).blocks.map((b) => b.activity)]).toEqual([t, ['exam', 'exam']]); });
+  it('no social media, no uni work', () => { expect(read('pas de réseaux de la journée').clean).toEqual(['scrolling']); expect(read('no uni work at all').notDone).toMatchObject([{ activity: 'study' }]); });
+});
