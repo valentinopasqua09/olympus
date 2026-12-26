@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import type { HerculesView } from '../../app/views/agents.ts';
 import type { Muscle } from '../../agents/hercules/sports.ts';
 import { BodyMap } from '../art/index.ts';
-import { useView } from '../hooks.ts';
+import { act, useView } from '../hooks.ts';
 import { erase, make, save, spell } from '../forms.ts';
 import { Bar, Button, Card, Chip, DayField, Empty, Icon, NumberField, Ready, Ring, Round, Row, SelectField, Sheet, Tag, TextField } from '../kit/index.tsx';
 import { Bars, Figure, Line } from '../kit/Chart.tsx';
@@ -23,6 +23,7 @@ function Body({ d }: { d: HerculesView }) {
     <div class="bodies"><BodyMap side="front" paint={paint} onPick={set} height={300} label="From the front" /><BodyMap side="back" paint={paint} onPick={set} height={300} label="From the back" /></div>
     <ul class="legend body">{(Object.keys(LOOK) as State[]).map((s) => <li key={s}><i style={{ background: LOOK[s][1] }} />{LOOK[s][0]}</li>)}{hurt.size > 0 && <li><i style={{ background: 'var(--mus-pain)' }} />Hurts</li>}</ul>
     {on && m ? <div class="say none"><p class="line"><b class="grow">{cap(on)}</b>{m.sets > 0 && <Tag tone="hercules">{m.sets} sets this week</Tag>}</p><p class="sub">{hurt.has(on) ? 'You said it hurts. Nothing for it until it is better.' : LOOK[m.state][2]}{m.since !== null && ` Last time: ${m.since === 0 ? 'today' : m.since === 1 ? 'yesterday' : `${m.since} days ago`}.`}</p></div> : next.length > 0 ? <p class="sub">Next: {next.slice(0, 4).join(', ')}.</p> : null}
+    {d.pain.words.map((p) => <div key={p} class="line wrap say none"><span class="grow">{cap(p)}: you said it hurts.</span><Button icon="check" onClick={() => void act({ do: 'quick', day: d.today, tap: { fine: p } }, `${cap(p)}: fine again. Start gently.`)}>It is fine now</Button></div>)}
     <div class="hide"><ul>{all.map((x) => <li key={x}><button type="button" onClick={() => set(x)}>{cap(x)}: {LOOK[d.body[x].state][0]}</button></li>)}</ul></div></Card>;
 }
 function MeasureForm({ d, onDone }: { d: HerculesView; onDone: () => void }) {

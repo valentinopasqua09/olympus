@@ -19,6 +19,9 @@ export function plain(t: Token[]): void {
     if (/^(until|till|til)$/.test(w(i)) && ((w(i + 1) === 'it' && w(i + 2) === 'closed') || /^(closing|closure)$/.test(w(i + 1)))) { let k = i + (w(i + 1) === 'it' ? 3 : 2); while (/^(time|at|around|,)$/.test(w(k))) k++; if (clock(k, true)) { t.splice(i + 1, k - i - 1); } }
     if (w(i) === 'fermeture' && w(i - 1) === 'la' && w(i - 2) === 'a' && w(i - 3) === 'jusqu') { let k = i + 1; while (/^(a|vers|,)$/.test(w(k))) k++; if (clock(k)) { t.splice(i - 1, k - i + 1); i--; } }
   }
+  const body = (k: number): boolean => k >= 0 && /^(body|muscle)$/.test(match(DICTIONARY, t.map((p) => p.w), k)?.sense.k ?? '');
+  /** From 0:00 to 5:59, when nothing of the day was told before it: the night that ended this morning. */
+  const atNight = (k: number, first: number): void => { const e = clock(k, true); if (!e || num(k) > 5 || /^(am|pm)$/.test(w(e - 1)) || /^(am|pm|on|for|pour|pendant)$/.test(w(e)) || t.slice(0, first).some((x) => x.kind === 'number') || t.slice(e, e + 8).some((x) => /^(woke|up|reveil|reveille|reveillee|leve|levee)$/.test(x.w))) return; if (w(e - 1) === 'h') t.splice(e - 1, 1, ...said(e - 1, 'am')); else t.splice(e, 0, ...said(k, 'am')); };
   for (let i = 0; i < t.length; i++) {
     // "2 students, 5 to 6 and 6:15 to 7:15, at 20€ each": two lessons, 40€.
     const head = /^(students|pupils|eleves)$/.test(w(i)) ? i - 1 : w(i) === 'particuliers' && w(i - 1) === 'cours' ? i - 2 : -1;
@@ -44,7 +47,40 @@ export function plain(t: Token[]): void {
     // "Pomodoro 4x25 maths": a hundred minutes.
     if (/^(pomodoros?|pomo)$/.test(w(i))) { const k = num(i + 1) > 0 ? i + 1 : num(i - 1) > 0 ? -1 : 0; if (k > 0 && w(k + 1) === 'x' && num(k + 2) > 0) { const m = num(k) * num(k + 2); if (m <= 600) { t.splice(i, k + 3 - i + (MIN.test(w(k + 3)) ? 1 : 0), ...said(i, String(m), 'min', 'of')); continue; } } }
     // "Reporté au 12 janvier": the day, not noon.
-    if (/^(au|to)$/.test(w(i)) && num(i + 1) >= 1 && num(i + 1) <= 31 && /^(january|february|march|april|may|june|july|august|september|october|november|december|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/.test(w(i + 2))) { t[i] = said(i, w(i) === 'au' ? 'le' : 'on')[0]!; continue; }
+    if (/^(au|to)$/.test(w(i)) && /* "3 to 7 july" are two days */ !before(i, 3, /^\d+$/) && num(i + 1) >= 1 && num(i + 1) <= 31 && /^(january|february|march|april|may|june|july|august|september|october|november|december|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)$/.test(w(i + 2))) { t[i] = said(i, w(i) === 'au' ? 'le' : 'on')[0]!; continue; }
+    if (w(i) === 'foot' && /^(played|play|playing)$/.test(w(i - 1))) { t[i] = said(i, 'football')[0]!; continue; }
+    // "Knee and ankle pain", "my wrist and my knee hurt", "mal au genou, au dos et à la cheville": each of them.
+    if (body(i) && /^(and|et|,)$/.test(w(i + 1))) { const k = /^(my|the)$/.test(w(i + 2)) ? i + 3 : i + 2; if (body(k) && /^(pain|pains|hurts?|aches?|hurting|aching)$/.test(w(k + 1))) { t.splice(i + 1, 1, ...said(i, 'hurts', ',')); i += 2; continue; } }
+    if (/^(et|,|and)$/.test(w(i)) && body(i - 1) && before(i, 5, /^(mal|douleurs?)$/) && /^(au|aux|a)$/.test(w(i + 1))) { const k = /^(la|l)$/.test(w(i + 2)) ? i + 3 : i + 2; if (body(k)) { t.splice(i, 1, ...said(i, ',', 'mal')); i++; continue; } }
+    // The names of an injury: "shin splints", "torticolis", "claquage à la cuisse", "entorse cheville", "mal en bas du dos".
+    if (w(i) === 'shin' && /^(splints?|pain)$/.test(w(i + 1))) { t.splice(i, 2, ...said(i, 'my', 'shin', 'hurts')); i += 2; continue; }
+    if (/^(periostite|torticolis|lumbago)$/.test(w(i))) { if (w(i - 1) === 'de' && w(i - 2) === 'plus') { t.splice(i - 1, 1); i--; } t.splice(i, 1, ...said(i, 'mal', 'au', { periostite: 'tibia', torticolis: 'cou', lumbago: 'dos' }[w(i)]!)); i += 2; continue; }
+    // "Broke my wrist", "je me suis cassé le poignet", "broken toe".
+    if (/^(broke|broken|casse|cassee|fractured)$/.test(w(i))) { const k = /^(my|le|la|un|une|l|a|the)$/.test(w(i + 1)) ? i + 2 : i + 1, b = match(DICTIONARY, t.map((p) => p.w), k); if (b?.sense.k === 'body' && !/^(tete|head|pied|feet|foot)$/.test(w(k))) { t.splice(i, k - i, ...said(i, 'mal', 'au')); i++; continue; } }
+    if (w(i) === 'stiff' && w(i + 1) === 'neck') { t.splice(i, 2, ...said(i, 'my', 'neck', 'hurts')); i += 2; continue; }
+    if (/^(claquage|dechirure|elongation|contracture|entorse|foulure|fracture)$/.test(w(i))) { let k = i + 1; while (/^(musculaire|a|au|aux|la|le|l|du|de|des|dans)$/.test(w(k))) k++; if (match(DICTIONARY, t.map((p) => p.w), k)?.sense.k === 'body') { t.splice(i, k - i, ...said(i, 'mal', 'au')); i++; continue; } }
+    if (w(i) === 'mal' && /^(en|au|dans)$/.test(w(i + 1))) { const k = w(i + 2) === 'le' ? i + 3 : i + 2; if (w(k) === 'bas' && w(k + 1) === 'du' && w(k + 2) === 'dos') { t.splice(i + 1, k + 2 - i, ...said(i, 'au', 'dos')); i += 2; continue; } }
+    if (w(i) === 'mal' && w(i + 1) === 'aux' && w(i + 2) === 'cotes') { t[i + 2] = said(i, 'ribs')[0]!; continue; }
+    if (/^(lombaires?)$/.test(w(i)) && (w(i + 1) === 'en' || w(i - 1) === 'aux')) { t[i] = said(i, 'dos')[0]!; if (w(i + 1) === 'en' && /^(feu|vrac|compote|miettes)$/.test(w(i + 2))) t.splice(i, 3, ...said(i, 'mal', 'au', 'dos')); continue; }
+    if (/^(genou|epaule|dos|cheville|poignet|coude|mollet|cuisse|hanche|tendon|ischio)$/.test(w(i)) && w(i + 1) === 'qui' && /^(tire|lance|brule)$/.test(w(i + 2))) { const b = w(i); t.splice(i, 3, ...said(i, 'mal', 'au', b)); i += 2; continue; }
+    // "Courbatures aux jambes": yesterday's work, not a session of today.
+    if (/^courbatures?$/.test(w(i)) && /^(aux|au|a|dans|des|partout)$/.test(w(i + 1))) { let k = i + 1; while (!end(k)) k++; t.splice(i + 1, k - i - 1); continue; }
+    // One arm that hurts is an injury; "my arms hurt" is yesterday's session.
+    if (/^(arm|hands)$/.test(w(i)) && /^(hurts?|aches?|hurting|aching)$/.test(w(i + 1))) { t.splice(i, 2, ...said(i, 'mal', 'au', w(i) === 'arm' ? 'bras' : 'main')); i += 2; continue; }
+    if (w(i) === 'arm' && /^(my|left|right|sore)$/.test(w(i - 1))) { t[i] = said(i, 'arms')[0]!; continue; }
+    if (/^(lats?|traps|trapezes?|dorsaux)$/.test(w(i)) && (/^(my|sore|aux|au|mes)$/.test(w(i - 1)))) { t[i] = said(i, /^(lats?|dorsaux)$/.test(w(i)) ? 'back' : 'neck')[0]!; continue; }
+    // "My foot hurts": not the football.
+    if (w(i) === 'foot' && /^(my|left|right|sore)$/.test(w(i - 1))) { t[i] = said(i, 'feet')[0]!; continue; }
+    // "New exam: cs on january 20", "nouveau contrôle: anglais le 20 janvier": the two points only introduce it.
+    if (w(i) === ':' && /^(exam|test|controle|ds|partiel|midterm|quiz|interro)$/.test(w(i - 1)) && subject(i + 1)) { const n = subject(i + 1), k = i + 1 + n, on = /^(on|le|this|next|in|mardi|lundi|mercredi|jeudi|vendredi|samedi|tomorrow|demain)$/.test(w(k)) || (/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|fev|avr|mai|juin|juil|aout)/.test(w(k)) && num(k + 1) > 0) || DAY.test(w(k)); if (on) { t.splice(i, 1); if (/^(new|nouveau|nouvelle|nouvel)$/.test(w(i - 2))) t.splice(i - 2, 1); i--; continue; } }
+    // "Cancelled: the physics test of monday".
+    if (/^(cancelled|canceled|annule|annulee)$/.test(w(i)) && w(i + 1) === ':' && (i === 0 || end(i - 1))) { let k = i + 2; while (k < t.length && !SIGN.test(w(k))) k++; t.splice(k, 0, ...said(i, 'is', 'cancelled')); t.splice(i, 2); continue; }
+    // "Endormi vers 3h", "couldn't sleep until 3": that was last night.
+    if (/^(endormie?|asleep)$/.test(w(i)) && /^(vers|a|at|around|qu)$/.test(w(i + 1)) && clock(i + (w(i + 1) === 'qu' ? 3 : 2), true) && !before(i, 3, /^(fell|falling|not)$/)) { t.splice(i, w(i + 1) === 'qu' ? 3 : 2, ...said(i, 'fell', 'asleep', 'at')); i += 2; atNight(i + 1, i - 2); continue; }
+    if (w(i) === 'sleep' && /^(until|till|before)$/.test(w(i + 1)) && clock(i + 2, true) && before(i, 3, /^(couldn|couldnt|cant|can|didn|didnt)$/)) { let k = i; while (k > 0 && !end(k - 1) && i - k < 4) k--; t.splice(k, i + 2 - k, ...said(i, 'fell', 'asleep', 'at')); i = k + 2; atNight(i + 1, 0); continue; }
+    if (w(i) === 'fell' && w(i + 1) === 'asleep' && /^(at|around)$/.test(w(i + 2))) { i += 2; atNight(i + 1, i - 2); continue; }
+    // "72 kg, up 0.5", "71,5 kg ce matin": what I weigh, when nothing before it was lifted.
+    if (num(i) >= 40 && num(i) <= 160 && /^(kg|kgs|kilos?)$/.test(w(i + 1)) && i === 0 && (SIGN.test(w(i + 2)) || i + 2 >= t.length || /^(this|ce|today|aujourd|on|sur)$/.test(w(i + 2))) && !/^\d/.test(w(i + 3)) && !t.slice(i, i + 8).some((x) => /^(reps?|sets?|series|squat|bench|deadlift|rowing|curls?|x)$/.test(x.w))) { t.splice(i, 0, ...said(i, 'weight')); i += 2; continue; }
     // "Nuit de 6h30": how long I slept.
     if (w(i) === 'nuit' && w(i + 1) === 'de' && long(i + 2) && num(i + 2) >= 2 && num(i + 2) <= 13 && !t.slice(i, i + 9).some((x) => /^(reveil|reveille|reveillee|leve|levee|debout)$/.test(x.w))) { t.splice(i, 2, ...said(i, 'dormi')); continue; }
     // "13 en physique au contrôle de lundi": a grade that came back, not an exam on monday.

@@ -1,4 +1,5 @@
 // Forty ordinary English messages written before looking at the rules: these ones were misread.
+import { PAIN } from '../../src/agents/hercules/sports.ts';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_CONTEXT } from '../../src/parser/context.ts';
 import { lexiconFor } from '../../src/parser/read.ts';
@@ -521,6 +522,11 @@ describe('found while reading the notes again (D271)', () => {
     expect(names('maths 1h then physics 45 then cs 30')).toEqual([['maths', 60], ['physics', 45], ['cs', 30]]); expect(names('pomodoro 4x25 maths')).toEqual([['maths', 100]]); expect(names('anki 15 min physics 30 cards, 5 new')).toEqual([['physics', 15]]); expect(read('nuit de 6h30').sleepMinutes).toBe(390); expect(read('13 en physique au contrôle de lundi')).toMatchObject({ grades: [{ subject: 'physics', value: 13 }], tomorrow: [] });
     expect(names('dm de maths à rendre pour mardi, bossé 1h dessus')).toEqual([['maths', 60]]); expect(names('homework for monday: exercises 3 to 7 in maths')).toEqual([['maths', 60]]); expect(read('le ds de chimie est reporté au 12 janvier').tomorrow).toMatchObject([{ exam: { start: null, date: 12, month: 1 } }]);
   });
+  it('an exam behind two points, a cancelled one, my weight, a night without sleep', () => {
+    expect(read('new exam: cs on january 20 at 10am')).toMatchObject({ blocks: [], tomorrow: [{ activity: 'exam', subject: 'cs', exam: { start: 600, date: 20, month: 1 } }] }); expect(names('exam: maths, went well')).toHaveLength(1); for (const t of ['cancelled: the physics test of monday', 'annulé: ds de physique']) expect([t, read(t).tomorrow, read(t).blocks]).toEqual([t, [], []]);
+    expect(read('72 kg, up 0.5').weightKg).toBe(72); expect(read('71,5kg ce matin').weightKg).toBe(71.5); for (const t of ['squat 72 kg', 'gym 1h. 72 kg bench x5', 'deadlift pr!! 120kg. then steak']) expect([t, read(t).weightKg]).toEqual([t, null]);
+    for (const [t, m] of [['insomnie, endormi vers 3h', 1620], ["couldn't sleep until 3", 1620], ['endormi à 1h30', 1530]] as const) expect([t, read(t).lastBed, read(t).bed]).toEqual([t, m, null]);
+  });
   it('in bed is at night, except in the morning; "no phone all day" moves nothing', () => {
     expect(read('maths 2 to 4, scrolled an hour in bed').blocks.find((b) => b.activity === 'scrolling')!.start).toBeGreaterThan(1300); expect(read('scrolled 30 min in bed this morning').blocks[0]!.start).toBeLessThan(720); expect(lines('class 8 to 3, cs 45 min after dinner, no phone all day')).toEqual([['class', 480, 900], ['cs', 1215, 1260]]);
   });
@@ -528,4 +534,16 @@ describe('found while reading the notes again (D271)', () => {
     const c = { ...EMPTY_CONTEXT, classes: [{ start: 480, end: 715, subject: null }, { start: 840, end: 1020, subject: null }] }, at = (text: string) => understand([{ text, writtenAt: 1390 }], c as unknown as typeof EMPTY_CONTEXT).blocks.map((b) => [b.activity, b.start, b.end]);
     expect(at('friends 1pm to 2pm then class')).toEqual([['social', 780, 840], ['class', 840, 1020]]); expect(at('ran at 7, then class')).toEqual([['sport', 420, 480], ['class', 480, 1020]]);
   });
+});
+describe('what hurts (D271)', () => {
+  it.each([
+    ['my foot hurts', 'foot'], ['shin splints again', 'calf'], ['mal à l\'aine', 'hip'], ['my heel is sore', 'foot'], ['mal au tendon d\'achille', 'ankle'], ['je me suis tordu le doigt', 'hand'], ['mal aux côtes', 'ribs'], ['claquage à la cuisse', 'thigh'], ['lombaires en feu', 'back'], ['mal en bas du dos', 'back'],
+    ['torticolis', 'neck'], ['stiff neck', 'neck'], ['entorse cheville', 'ankle'], ['genou qui tire', 'knee'], ['broke my wrist at football', 'wrist'], ['my arm hurts', 'arms'], ['my hands hurt', 'hand'], ['mal aux trapèzes', 'neck'],
+  ])('%s: %s', (text, part) => { expect(read(text).pains).toEqual([part]); });
+  it('two at once', () => { for (const [t, p] of [['my wrist hurts and shin splints', 'wrist calf'], ['my wrist and my knee hurt', 'wrist knee'], ['knee and ankle pain', 'knee ankle'], ['mal au genou, au dos et à la cheville', 'knee back ankle'], ['my knee hurts but my back is fine', 'knee']] as const) expect([t, read(t).pains.join(' ')]).toEqual([t, p]); });
+  it('and what does not', () => {
+    for (const t of ['courbatures aux jambes', 'my arms hurt', 'my friend has shin splints', 'my phone is broken', 'il me casse la tête', 'peur d\'un claquage', 'plus de torticolis', 'played foot 1h', 'j\'ai cassé un verre']) expect([t, read(t).pains]).toEqual([t, []]);
+    expect(read('played foot 1h').blocks[0]!.sport).toBe('football'); expect(read('my hands hurt').blocks).toEqual([]); expect(read('courbatures aux jambes').blocks).toEqual([]);
+  });
+  it('every part that can hurt lets some muscles rest', () => { for (const p of ['arms', 'ribs', 'hand', 'foot', 'neck', 'calf']) expect([p, (PAIN[p] ?? []).length > 0]).toEqual([p, true]); });
 });

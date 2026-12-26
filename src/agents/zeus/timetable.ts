@@ -3,7 +3,7 @@ import { addDays, daysBetween, weekday, type Day } from '../../core/day.ts';
 import type { LogState } from '../../core/log/state.ts';
 import type { FieldsOf } from '../../core/model/kinds.ts';
 import { change, remove, rows, type Change } from '../../core/model/read.ts';
-import type { Question, Understood } from '../../parser/types.ts';
+import type { Edge, Question, Understood } from '../../parser/types.ts';
 
 type Right = Pick<Understood['blocks'][number], 'activity' | 'subject' | 'sport'>;
 /** The log accepts hours until noon of the next day. */
@@ -125,9 +125,14 @@ export function confirm(state: LogState, day: Day, u: Understood): Change[] {
   // "On holiday until thursday". What I typed in Settings wins; when the words go, the holiday goes.
   const mine = `${day}/away`, periods = rows(state, 'period'), had = periods.find((p) => p.key === mine);
   if (u.away) {
-    const { type, days, weekday: on, date } = u.away; let until = addDays(day, days ?? (on === null ? 0 : ((on - weekday(day) + 6) % 7) + 1));
+    const { type, days, weekday: on, date, between } = u.away; let from: Day | null = null, until = addDays(day, days ?? (on === null ? 0 : ((on - weekday(day) + 6) % 7) + 1));
     if (date !== null) { until = addDays(day, 1); for (let i = 0; i < 45 && Number(until.slice(8)) !== date; i++) until = addDays(until, 1); }
-    if (!periods.some((p) => p.key !== mine && p.type !== 'sick' && p.from <= addDays(day, 1) && p.until >= addDays(day, 1))) add(change('period', mine, { type, /* today's classes took place: only a free day of travel starts at once */ from: type === 'trip' && !rows(state, 'classBlock').some((c) => c.weekday === weekday(day)) ? day : addDays(day, 1), until: until > day ? until : addDays(day, 1), title: '' }) as Change);
+    if (between) {
+      const find = (e: Edge, start: Day): Day => { let d = start; for (let i = 0; i < 400; i++) { if (e.weekday !== null ? weekday(d) === e.weekday : Number(d.slice(8)) === e.date && (e.month === null || Number(d.slice(5, 7)) === e.month)) return addDays(d, e.plus); d = addDays(d, 1); } return start; };
+      from = find(between[0], addDays(day, 1)); until = find(between[1], between[1].plus ? addDays(day, 1) : from);
+    }
+    const first = from ?? addDays(day, 1);
+    if (!periods.some((p) => p.key !== mine && p.type !== 'sick' && p.from <= first && p.until >= first)) add(change('period', mine, { type, /* today's classes took place: only a free day of travel starts at once */ from: from ?? (type === 'trip' && !rows(state, 'classBlock').some((c) => c.weekday === weekday(day)) ? day : addDays(day, 1)), until: until > day ? until : addDays(day, 1), title: '' }) as Change);
   } else if (had) add(remove('period', mine));
   // "The doctor said no sport for 2 weeks".
   const halt = `${day}/nosport`;

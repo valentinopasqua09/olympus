@@ -1,6 +1,8 @@
 // "On holiday until thursday", "en vacances pour une semaine": days that are not like the others. The words arrive without accents and apostrophes.
-import { DICTIONARY, match } from './lexicon.ts';
-import type { Away, Stop } from './types.ts';
+import { DICTIONARY, DICTIONARY_WORDS, match } from './lexicon.ts';
+import type { Away, Edge, Stop } from './types.ts';
+import { EVERYDAY, PLAIN } from './words.ts';
+import { month } from './when.ts';
 import { table } from './text.ts';
 
 const DAYS: Record<string, number> = table({ monday: 1, mon: 1, lundi: 1, tuesday: 2, tue: 2, tues: 2, mardi: 2, wednesday: 3, wed: 3, mercredi: 3, thursday: 4, thu: 4, thurs: 4, jeudi: 4, friday: 5, fri: 5, vendredi: 5, saturday: 6, sat: 6, samedi: 6, sunday: 7, sun: 7, dimanche: 7 });
@@ -12,15 +14,39 @@ const GONE = /\b(?:away|abroad|travell?ing|trip|train to|flight|flew|plane|airpo
 /** Somebody else's holiday, one that has not started, or one that is over. */
 const NOT_NOW = /\b(?:is|s|are|was|were|est|sont|etait|he|she|they|il|elle|ils|elles)(?: \w+)? $/, MINE = /\b(?:i|we|je|on|nous)(?: \w+){0,2} (?:am|are|m|re|is|suis|sommes|est) $/, BUT_NO = /\b(?:no|not|pas|before|avant|after|apres|booked|book|reserve|reservee?|planned?|planning|prevu|countdown|days until|jours avant|want|wish|need|dream\w*|reve|envie|besoin)(?: \w+){0,3} $/;
 
-export function leaveOf(words: string): Away | null {
+const PLACES = /\b(?:london|londres|paris|rome|roma|madrid|barcelona|barcelone|lisbon|lisbonne|berlin|amsterdam|brussels|bruxelles|new york|dublin|edinburgh|manchester|geneva|geneve|milan|milano|venice|venise|florence|naples|athens|athenes|prague|vienna|vienne|budapest|lyon|marseille|bordeaux|nice|lille|nantes|toulouse|strasbourg|montpellier|rennes|grenoble|spain|italy|france|england|scotland|ireland|greece|portugal|germany|switzerland|belgium|morocco|croatia|turkey|canada|usa|states|espagne|italie|angleterre|ecosse|irlande|grece|allemagne|suisse|belgique|maroc|croatie|montagne|mountains?|mer|seaside|countryside|campagne|coast|cote|alpes|alps|pyrenees|bretagne|normandie|corse|sardinia|sicily|ski|grandparents|grands parents)\b/;
+const COMMON = new Set(`${EVERYDAY} ${PLAIN}`.split(/\s+/).map((x) => x.replace(/[^a-z]/g, '')));
+const PLACE = '(?:the |a |an |au |aux |a la |a l |en |chez |my |our |mes |mon |ma |un |une )*(\\w+)(?: \\w+){0,3}?', GO = [`leaving(?: for ${PLACE})?`, `visiting (?:my |the |some )?(?:family|grandparents|parents|cousins?|friends?|aunt|uncle)`, `(?:going|flying|travell?ing|driving|off|heading|trip|visit) to ${PLACE}`, `(?:i m |we re |i ll be |we ll be |i will be )?away`, 'abroad', '(?:on |my |our )?(?:holidays?|vacations?|break)', 'no (?:classes|class|school|lessons|uni|college|lectures)', `(?:pars|partons|part|partir)(?: ${PLACE})?`, '(?:en |mes |les )?vacances(?: (?:de |d |du |de la )(?:noel|paques|hiver|ete|toussaint|fevrier|printemps|ski))?', 'pas (?:de |d )?(?:cours|ecole|classes?|fac|lycee)', `(?:voyage|sejour|week ?end)(?: ${PLACE})?`].join('|');
+const EDGE = `(?:(?:next |the |le |this |ce |on )?(${DAY})(?: prochain)?|(?:the |le )?(\\d{1,2})(?: ?(?:st|nd|rd|th|er))?(?: (?:of )?([a-z]{3,9}))?|([a-z]{3,9}) (?:the )?(\\d{1,2})(?: ?(?:st|nd|rd|th))?)`;
+const SPAN = new RegExp(`(?:^| )(${GO})(?: (?:off|again|encore|and|,))* (?:from |du |de |on |the |entre |between |(?:avec|with) (?:my |mes |des |some |ma |mon |the )?\\w+ |, )*${EDGE} (?:to|till|til|until|through|and|et|au|a|jusqu au|jusqu a|-|jusque) (?:the )?${EDGE}(?= |$)(?! (?:am|pm|h|min|minutes|heures|euros|€|:))`), WEEK = new RegExp(`(?:^| )(${GO})(?: (?:off|again|all|for|the|toute|pendant|,))* (?:next week|la semaine prochaine|semaine prochaine)(?= |$)`);
+const edge = (m: RegExpExecArray, k: number): Edge | null => { const d = m[k], n = Number(m[k + 1] ?? m[k + 4]), name = m[k + 2] ?? m[k + 3], at = name ? month(name) : 0; return d ? { weekday: DAYS[d]!, plus: 0, date: null, month: null } : n >= 1 && n <= 31 && (!m[k + 3] || at) ? { weekday: null, plus: 0, date: n, month: at || null } : null; };
+/** "Leaving for London friday till sunday", "no classes next week", "je pars à la montagne du 14 au 21 février". */
+export function later(words: string): { away: Away; from: number; to: number } | null {
   for (const part of words.split(/ ?[.;!?\n] ?/)) {
-    const off = new RegExp(`\\b${OFF}\\b`).exec(part); if (!off) continue;
+    const m = SPAN.exec(part), week = m ? null : WEEK.exec(part), hit = m ?? week; if (!hit) continue;
+    const said = hit[1]!, before = `${part.slice(0, hit.index)} `, to = /^(?:going|driving|heading|off|pars|partons|part|partir|leaving)/.test(said) ? /(?:to|for|a|au|aux|en|chez) (?:the |a |an |au |aux |la |l |my |our |mes |mon |ma )*(\w+)/.exec(said)?.[1] : null;
+    if (to && !PLACES.test(said) && (COMMON.has(to) || DICTIONARY_WORDS.has(to))) continue; // "going to study from monday to friday"
+    if (/\b(?:he|she|they|il|elle|ils|elles|sister|brother|mum|mom|dad|parents|friend|friends|pote|copain|copine|soeur|frere|mere|pere|maman|papa|prof|teacher|if|si|want|wish|envie|dream\w*|back from|reviens|revenue?|was|were|etait|etais)(?: \w+){0,3} $/.test(before)) continue;
+    const at = words.indexOf(hit[0].trim()), start = words.slice(0, at).trim().split(' ').filter(Boolean).length, place = { from: start, to: start + hit[0].trim().split(' ').length + (/^ (?:avec|with) (?:my |mes |des |some |ma |mon |the |les )?\w+/.exec(words.slice(at + hit[0].trim().length))?.[0].trim().split(' ').length ?? 0) };
+    const type = GONE.test(` ${said} `) || /^(?:leaving|going|flying|travel|driving|off|heading|trip|visit|pars|partons|part|partir|voyage|sejour|week)/.test(said) ? 'trip' : 'holiday';
+    if (week) return { away: { type, days: null, weekday: null, date: null, between: [{ weekday: 1, plus: 0, date: null, month: null }, { weekday: 1, plus: 6, date: null, month: null }] }, ...place };
+    const a = edge(m!, m!.length - 10), b = edge(m!, m!.length - 5); if (!a || !b || (a.weekday === null) !== (b.weekday === null)) continue;
+    if (a.date !== null) { a.month ??= b.month; if (!a.month && !/ du \d/.test(hit[0])) continue; } // "away 9 to 5" is hours
+    return { away: { type, days: null, weekday: null, date: null, between: [a, b] }, ...place };
+  }
+  return null;
+}
+
+export function leaveOf(words: string): Away | null {
+  const next = later(words); if (next) return next.away;
+  for (const part of words.split(/ ?[.;!?\n] ?/)) {
+    const off = new RegExp(`\\b${OFF}\\b(?! (?:homework|work|sheets?|project|reading))`).exec(part); if (!off) continue;
     const before = `${part.slice(0, off.index)}`; if ((NOT_NOW.test(before) && !MINE.test(before)) || BUT_NO.test(before)) continue;
     const rest = part.slice(off.index), until = new RegExp(`\\b${UNTIL}`).exec(rest), lasting = until ? null : new RegExp(`\\b${LASTING}`).exec(rest) ?? new RegExp(`\\b${ONE}`).exec(part), type = GONE.test(words) ? 'trip' : 'holiday';
     if (until) {
       const w = until[1]!; if (w === 'tomorrow' || w === 'demain') return { type, days: 1, weekday: null, date: null };
       if (DAYS[w]) return { type, days: null, weekday: DAYS[w]!, date: null };
-      const n = Number(w); if (n >= 1 && n <= 31) return { type, days: null, weekday: null, date: n };
+      const n = Number(w); if (n >= 1 && n <= 31 && !/\d (?:to|till|til|a|-) \d/.test(until[0] ? rest.slice(Math.max(0, until.index - 3), until.index + until[0].length) : '')) return { type, days: null, weekday: null, date: n };
     }
     if (lasting) { const n = lasting[2] ? COUNT[lasting[1]!] ?? Number(lasting[1]) : 1, unit = lasting[2] ?? lasting[1]!; if (n >= 1 && n <= 60) return { type, days: /week|semaine/.test(unit) ? Math.min(60, n * 7) : n, weekday: null, date: null }; }
   }

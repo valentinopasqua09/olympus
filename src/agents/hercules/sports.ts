@@ -88,5 +88,5 @@ export const EXERCISES: Record<string, Partial<Map12>> = {
 /** Pain words to muscles that should rest. */
 export const PAIN: Record<string, Muscle[]> = {
   knee: ['thighs', 'hamstrings', 'calves'], ankle: ['calves'], foot: ['calves'], leg: ['thighs', 'hamstrings', 'calves', 'glutes'], thigh: ['thighs', 'hamstrings'], calf: ['calves'], hip: ['glutes', 'thighs', 'hamstrings'], shoulder: ['shoulders', 'chest', 'triceps'],
-  back: ['back', 'lower back'], wrist: ['forearms'], elbow: ['forearms', 'biceps', 'triceps'], hand: ['forearms'], neck: ['shoulders', 'back'], head: [],
+  back: ['back', 'lower back'], wrist: ['forearms'], elbow: ['forearms', 'biceps', 'triceps'], hand: ['forearms'], arms: ['biceps', 'triceps', 'forearms'], ribs: ['chest', 'back', 'abs'], neck: ['shoulders', 'back'], head: [],
 };

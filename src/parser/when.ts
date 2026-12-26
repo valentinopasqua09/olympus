@@ -2,7 +2,7 @@
 import { table } from './text.ts';
 const MONTHS: readonly RegExp[] = [/^jan(v|uary|vier)?$/, /^(feb(ruary)?|fev(rier)?)$/, /^(mar(ch|s)?)$/, /^(apr(il)?|avr(il)?)$/, /^(may|mai)$/, /^(june?|juin)$/, /^(jul(y)?|juil(let)?)$/, /^(aug(ust)?|aout)$/, /^sept?(ember|embre)?$/, /^oct(ober|obre)?$/, /^nov(ember|embre)?$/, /^dec(ember|embre)?$/];
 const COUNT: Record<string, number> = table({ a: 1, an: 1, one: 1, un: 1, une: 1, two: 2, deux: 2, three: 3, trois: 3, four: 4, quatre: 4, five: 5, cinq: 5, six: 6, seven: 7, sept: 7, eight: 8, huit: 8, nine: 9, neuf: 9, ten: 10, dix: 10, couple: 2, few: 3 });
-const month = (word: string): number => MONTHS.findIndex((r) => r.test(word)) + 1;
+export const month = (word: string): number => MONTHS.findIndex((r) => r.test(word)) + 1;
 /** `days`: from today. `date`: day of the month, with its month or not. `far`: later, no exact day. */
 export type When = { days: number } | { date: number; month: number | null } | 'far';
 /** Reads one sentence. null: it says no date. */

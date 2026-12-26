@@ -69,7 +69,7 @@ export function dayView(app: Olympus, at: At, args: { day?: Day } = {}): DayView
     for (const w of u.tomorrow) chips.push(`${w.later ? 'Later' : 'Tomorrow'}: ${wishName(w)}`); for (const n of u.notDone) if (n.why !== 'denied') chips.push(`Not done: ${wishName(n)}`);
     for (const s of rows(app.state, 'planStep')) if (s.done && s.doneOn === day) chips.push(`Step done: ${s.title}`); for (const x of rows(app.state, 'dream')) for (const s of x.did) if (s.day === day) chips.push(`Step done: ${s.step}`);
     const halt = row(app.state, 'period', `${day}/nosport`); if (halt) chips.push(`No ${SPORTS[halt.title]?.name.toLowerCase() ?? 'sport'} until ${sayDay(halt.until, now.today)}`);
-    const off = row(app.state, 'period', `${day}/away`); if (off) chips.push(`${off.type === 'trip' ? 'Away' : 'Holidays'} until ${sayDay(off.until, now.today)}`);
+    const off = row(app.state, 'period', `${day}/away`); if (off) chips.push(`${off.type === 'trip' ? 'Away' : 'Holidays'} ${off.from > addDays(day, 1) ? `from ${sayDay(off.from, now.today)} ` : ''}until ${sayDay(off.until, now.today)}`);
   }
   return {
     day, name: sayDay(day, now.today), date: longDate(day), today: now.today, future, minute: day === now.today ? now.minute : null, me: { wake: now.me.wake, bed: now.me.bed },

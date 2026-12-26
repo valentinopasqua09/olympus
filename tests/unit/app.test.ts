@@ -3,6 +3,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { doneOf, gradeDay } from '../../src/agents/zeus/grade.ts';
 import { whyChange } from '../../src/agents/zeus/plan.ts';
+import { painful } from '../../src/agents/hercules/hercules.ts';
 import { World } from '../../src/agents/world.ts';
 import { earned, levelOf, points, rankOf, streak, threshold } from '../../src/app/game.ts';
 import { Olympus, type At } from '../../src/app/olympus.ts';
@@ -54,6 +55,12 @@ describe('telling my day', () => {
     app.tell(TODAY, 'gym 18 to 19', at(1292)); expect(lines(app)).toEqual(['840-900 study maths', '1080-1140 sport gym']);
     app.rewrite(TODAY, app.raw(TODAY, at(1293)).texts[0]!.key, 'maths 14 to 15', at(1293)); expect(day(app).wake).toBeNull(); expect(day(app).slips).toEqual({}); expect(lines(app)).toHaveLength(2);
     app.rewrite(TODAY, app.raw(TODAY, at(1294)).texts[0]!.key, '', at(1294)); expect(lines(app)).toEqual(['1080-1140 sport gym']);
+  });
+  it('"it is fine now": one tap ends a pain, until I say again that it hurts', () => {
+    const app = student(), pain = (minute: number, d = TODAY) => painful(app.world(at(minute, d))), stop = (minute: number, d = TODAY) => app.world(at(minute, d)); app.tell(TODAY, 'maths 9 to 10, my wrist hurts', at(700)); expect(pain(701)).toEqual({ words: ['wrist'], muscles: ['forearms'] });
+    app.quick(TODAY, { fine: 'wrist' }, at(702)); expect(pain(703).words).toEqual([]); expect(day(app).told).toBe(false); app.tell(TODAY, 'gym 14 to 15', at(910)); expect(pain(911).words).toEqual([]);
+    app.tell(TODAY, 'wrist pain again', at(1000)); expect(pain(1001).words).toEqual(['wrist']); app.tell(TODAY, 'bed soon', at(1300)); app.open(at(480, NEXT)); expect(pain(481, NEXT).words).toEqual(['wrist']);
+    app.quick(NEXT, { fine: 'wrist' }, at(482, NEXT)); expect(pain(483, NEXT).words).toEqual([]); expect(stop(483, NEXT).day(NEXT)?.told ?? false).toBe(false); expect(day(app).pains).toEqual(['wrist']); app.tell(NEXT, 'physics 9 to 10', at(610, NEXT)); expect(pain(611, NEXT).words).toEqual([]);
   });
   it('"not me" clears a habit for good, unless I say it again', () => {
     const app = student(); app.tell(TODAY, 'maths 14 to 15 then scrolled 16 to 17 and got up at 11', at(1290)); const before = gradeDay(app.world(at(1290)), TODAY).grade!.value;

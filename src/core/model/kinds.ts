@@ -89,7 +89,7 @@ export const KINDS = {
   /** One line of the timetable that I corrected. It stays corrected when the texts of the day are read again. */
   dayEdit: { day: day(), anchor: text(250), removed: flag(false), relabel: flag(false), activity: maybe(oneOf(ACTIVITIES)), subject: maybe(subject), sport: maybe(text(40)), start: maybe(clockMinutes()), end: maybe(clockMinutes()) },
   /** What I tapped about a day. A tap wins over the text, until a later text says something else. `counts`: how many times, per bad habit. */
-  dayFix: { day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), mood: maybe(scale5), drinks: maybe(integer(0, 60)), sick: maybe(flag(false)), counts: record(integer(0, 100)) },
+  dayFix: { day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), mood: maybe(scale5), drinks: maybe(integer(0, 60)), sick: maybe(flag(false)), counts: record(integer(0, 100)), /** Parts of the body that are fine again. */ fine: list(text(60), 20) },
   /** A quick question about a day, and my answer (both as JSON). Empty answer: still waiting. */
   question: { day: day(), order: integer(0, 100, 0), anchor: text(250, ''), question: text(4000), answer: text(200, '') },
   /** What the timetable alone can't hold: when I got up, went to bed, bad habits (one count per habit). Confirmed by me. */

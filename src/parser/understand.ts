@@ -1,6 +1,6 @@
 // The door of the parser: my texts of one day in, a timetable with its doubts out.
 import { healedIn, wellAgain } from './healed.ts';
-import { leaveOf, sportAgain, stopOf } from './leave.ts';
+import { later, leaveOf, sportAgain, stopOf } from './leave.ts';
 import type { Activity, FieldsOf, Part, Subject } from '../core/model/kinds.ts';
 import { joinLifts, writeLifts } from '../core/model/lifts.ts';
 import { DICTIONARY, match, type Sense, type Tag } from './lexicon.ts';
@@ -250,7 +250,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
     const reading = read(text, context, late), quote = (a: number, b: number) => text.slice(a, b).trim();
     // "No tiktok", "Alcohol: 0", said in the evening about the whole day. Not "no tiktok until noon", nor "no more beer", nor somebody else.
     const none = (g: Group) => texts[n]!.writtenAt >= 1200 && g.day === 'today' && !g.other && !g.about && !g.intent && !g.future && !g.times.length && !reading.tokens.slice(Math.max(0, g.i - 3), g.j + 3).some((x) => /^(until|till|before|after|during|while|in|at|since|jusqu|jusque|avant|apres|pendant|depuis|en|more|plus|again|except|sauf|only|but|mais|much|beaucoup|trop|too|enough|assez)$/.test(x.w));
-    out.distress ||= reading.distress; heavy += reading.heavy; const healed = healedIn(reading.tokens.map((t) => t.w)), hurts: { name: string; at: number }[] = []; out.away = leaveOf(` ${reading.tokens.map((t) => t.w).join(' ')} `) ?? out.away;
+    out.distress ||= reading.distress; heavy += reading.heavy; const healed = healedIn(reading.tokens.map((t) => t.w)), hurts: { name: string; at: number }[] = []; out.away = leaveOf(` ${reading.tokens.map((t) => t.w).join(' ')} `) ?? out.away; const trip = later(` ${reading.tokens.map((t) => t.w).join(' ')} `); if (trip) for (const g of reading.groups) if (g.i < trip.to && g.j > trip.from) g.dropped = true;
     const doubt = (habit: string, g: Group) => { doubts.push({ habit, quote: context_(text, g) }); };
     // "Better now", "the flu is gone": the clause that says it is not about being ill any more.
     const fine: [number, number][] = []; for (let a = 0, b = 0; b <= reading.tokens.length; b++) if (b === reading.tokens.length || /^([.,;!?]|but|mais)$/.test(reading.tokens[b]!.w)) { if (b > a && wellAgain(` ${reading.tokens.slice(a, b).map((t) => t.w).join(' ')} `)) { fine.push([a, b]); goods.push({ text: n, from: reading.tokens[a]!.from, to: reading.tokens[b - 1]!.to }); } a = b + 1; }
@@ -300,7 +300,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
       if (has('neutral') && g.senses.length === 0) return;
       // "No sport because of my knee", "no climbing bc shoulder": the knee hurts.
       if ((g.neg || g.skip) && real({ ...g, neg: false, skip: false })) { const at = g.j, why = reading.tokens.slice(at, at + 7).map((x) => x.w).join(' ').match(/^(?:today )?(?:because of|because|bc|cause|due to|a cause de|a cause du) (?:(?:my|the|mon|ma|mes|l|la|le) )?/); if (why) { const k = at + why[0].trim().split(' ').length, body = match(DICTIONARY, reading.tokens.map((x) => x.w), k); if (body && (body.sense.k === 'body' || body.sense.k === 'muscle') && g.senses.some((s) => (s.k === 'act' && s.a === 'sport') || s.k === 'muscle')) { if (!out.pains.includes(body.sense.name) && !reading.groups.some((x) => x.tags.has('hurt') && x.i <= k && x.j >= k)) out.pains.push(body.sense.name); hurts.push({ name: body.sense.name, at: k }); } } }
-      if (has('hurt')) { if (real(g)) { const b = g.senses.find((x) => x.k === 'body' || x.k === 'muscle'); if (b?.k === 'body' || b?.k === 'muscle') { out.pains.push(b.name); hurts.push({ name: b.name, at: g.i }); } } return; }
+      if (has('hurt')) { if (real(g)) { for (const b of g.senses) if (b.k === 'body' || b.k === 'muscle') { out.pains.push(b.name); hurts.push({ name: b.name, at: g.i }); } } return; }
       const kilos = g.facts.find((f) => f.f === 'kg');
       if (has('weigh') && kilos) { if (real(g)) out.weightKg = kilos.kg; return; }
       const mood = moodOf(g, reading);
@@ -544,7 +544,7 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
     for (const { name, at } of healed) if (!hurts.some((x) => x.name === name && x.at > at + 3)) { out.healed = [...new Set([...out.healed, name])]; out.pains = out.pains.filter((x) => x !== name); }
     /** "Taught 2h", "one lesson", "messages to parents for lessons": the words around a lesson I sold are understood with it. */
     const ofLesson = (a: number, b: number): boolean => items.some((x) => x.text === n && x.activity === 'business' && x.action === 'delivery' && a < x.group.j && b >= x.group.i - 1 && reading.tokens.slice(a, b).every((t) => AROUND_LESSON.test(t.w)));
-    for (const [a, b] of reading.leftovers) { if (ofLesson(a, b) || /^(super|crazy|really|way|so|trop|tres) (late|tard)( like| genre)?$/.test(reading.tokens.slice(a, b).map((t) => t.w).join(' '))) continue; const from = reading.tokens[a]!.from, to = reading.tokens[b - 1]!.to; if (/^(for|on|with|pour|sur|avec|my|the|mon|ma)? ?\S+$/.test(reading.tokens.slice(a, b).map((t) => t.w).join(' ')) && reading.tokens[b - 1]!.w.length >= 4 && context.businesses.some((y) => y.title.toLowerCase().split(/\W+/).includes(reading.tokens[b - 1]!.w))) continue; if (out.away && leaveOf(` ${reading.tokens.slice(a, b).map((t) => t.w).join(' ')} `)) continue; if (!items.some((x) => x.what && x.text === n && x.group.from <= from && x.group.to >= to) && !goods.some((x) => x.text === n && x.from <= from && x.to >= to)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
+    for (const [a, b] of reading.leftovers) { if (ofLesson(a, b) || /^(super|crazy|really|way|so|trop|tres) (late|tard)( like| genre)?$/.test(reading.tokens.slice(a, b).map((t) => t.w).join(' '))) continue; const from = reading.tokens[a]!.from, to = reading.tokens[b - 1]!.to; if (/^(for|on|with|pour|sur|avec|my|the|mon|ma)? ?\S+$/.test(reading.tokens.slice(a, b).map((t) => t.w).join(' ')) && reading.tokens[b - 1]!.w.length >= 4 && context.businesses.some((y) => y.title.toLowerCase().split(/\W+/).includes(reading.tokens[b - 1]!.w))) continue; if (trip && a < trip.to && b > trip.from) continue; if (out.away && leaveOf(` ${reading.tokens.slice(a, b).map((t) => t.w).join(' ')} `)) continue; if (!items.some((x) => x.what && x.text === n && x.group.from <= from && x.group.to >= to) && !goods.some((x) => x.text === n && x.from <= from && x.to >= to)) out.unknown.push({ quote: quote(from, to), span: { text: n, from, to } }); }
   });
 
   // "No gym today", then "I went to the gym after all".

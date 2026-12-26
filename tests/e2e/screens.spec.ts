@@ -88,6 +88,10 @@ test.describe('the agents: verdict and one advice first', () => {
     await open(page, 'founder', '22:40', '#/tell'); await page.getByLabel('My day').fill('maths 14 to 15, got 33€'); await button(main(page), 'Send').click(); await expect(main(page)).toContainText('€33'); await visit(page, '#/money');
     const card = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Money without a business' }) }), row = card.locator('.row').filter({ hasText: '€33' }); await expect(row).toHaveCount(1); await row.click(); const s = sheet(page); await s.getByLabel('Which business').selectOption({ index: 1 }); await button(s, 'Save').click(); await expect(row).toHaveCount(0);
   });
+  test('a pain I told is on the page of Hercules, and one tap ends it', async ({ page }) => {
+    await open(page, 'student', '22:40', '#/tell'); await page.getByLabel('My day').fill('maths 14 to 15, my wrist hurts'); await button(main(page), 'Send').click(); await expect(main(page)).toContainText('Pain: wrist'); await visit(page, '#/hercules');
+    const said = main(page).getByText('Wrist: you said it hurts.'); await expect(said).toBeVisible(); await button(main(page), 'It is fine now').click(); await expect(said).toHaveCount(0);
+  });
   for (const [tap, more] of [['Two sales', 25], ['A double', 0]] as const) test(`Zeus asks "two sales, or a double?": I answer "${tap}" and the question goes away`, async ({ page }) => {
     await open(page, 'founder', '16:40', '#/money'); const total = page.locator('.huge').first(), euros = async () => Number((await total.innerText()).replace(/[^0-9.-]/g, ''));
     const first = await euros(); for (const n of [1, 2]) { await button(main(page), 'Add').click(); const s = sheet(page); await s.getByLabel('How much').fill('25'); await s.getByLabel('Note').fill('A twin'); await button(s, 'Save').click(); await expect.poll(euros).toBe(first + 25 * n); }

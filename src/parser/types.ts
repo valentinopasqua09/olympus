@@ -40,7 +40,9 @@ export interface Wish { activity: Activity; subject: Subject | null; sport: stri
 /** In so many days, or the next day with this number (Monday 1 … Sunday 7). */
 export interface Announced { start: number | null; days: number | null; weekday: number | null; /** "On 24 november", "the 24th". */ date?: number; month?: number | null; /** "Moved to friday": the exam I already have changes its day. */ moved?: true }
 /** Away, or no classes, from this day until a day I said: one of the three is known. */
-export interface Away { type: 'holiday' | 'trip'; days: number | null; weekday: number | null; /** "Until the 28th". */ date: number | null }
+/** A day said in words: a weekday, or a date with or without its month. `plus`: in that many days from the weekday that comes. */
+export interface Edge { weekday: number | null; plus: number; date: number | null; month: number | null }
+export interface Away { type: 'holiday' | 'trip'; days: number | null; weekday: number | null; /** "Until the 28th". */ date: number | null; /** "From friday to sunday": it has not started yet. */ between?: [Edge, Edge] }
 /** "Doctor said no sport for 2 weeks": every sport (null), or one of them. */
 export interface Stop { sport: string | null; days: number | null; weekday: number | null; date: number | null }
 export interface Money { type: 'investment' | 'cost' | 'revenue'; cents: number; business: string | null }

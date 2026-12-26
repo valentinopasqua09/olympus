@@ -142,7 +142,7 @@ export class Olympus {
     const place = new Map<number, number>(); let n = 0; u.blocks.forEach((_, i) => { if (!gone.has(i)) place.set(i, n++); });
     const settled = (q: Question): boolean => { if (q.ask === 'wake' || q.ask === 'bed') return Boolean(fixed && fixed[q.ask] !== null); if (!('block' in q) || q.block === null) return false; const e = edits.get(raw.anchors[q.block]!); return Boolean(e && (e.relabel || (q.ask === 'minutes' && (e.start !== null || e.end !== null)))); };
     const questions = u.questions.filter((q) => !settled(q)).flatMap((q): Question[] => (!('block' in q) || q.block === null ? [q] : place.has(q.block) ? [{ ...q, block: place.get(q.block)! } as Question] : []));
-    u = { ...u, slips, questions, blocks: keep(u.blocks), wake: fixed?.wake ?? u.wake, bed: fixed?.bed ?? u.bed, mood: fixed?.mood ?? u.mood, drinks: fixed?.drinks ?? u.drinks, sick: fixed?.sick ?? u.sick };
+    u = { ...u, slips, questions, blocks: keep(u.blocks), wake: fixed?.wake ?? u.wake, bed: fixed?.bed ?? u.bed, mood: fixed?.mood ?? u.mood, drinks: fixed?.drinks ?? u.drinks, sick: fixed?.sick ?? u.sick, ...(fixed?.fine.length ? { pains: u.pains.filter((p) => !fixed.fine.includes(p)), healed: [...new Set([...u.healed, ...fixed.fine])] } : {}) };
     if (fixed?.drinks === 0) delete u.slips.alcohol; else if (fixed?.drinks) u.slips.alcohol = Math.max(1, u.slips.alcohol ?? 0);
     // Last, once my answers and corrections are in: an answer can make a line longer too.
     return { u: untangle(u, (n) => Math.round((raw.texts[n]!.order - dayStart(day, at.tz)) / 60_000) + 240, u.wake ?? world.me.wake), anchors: keep(raw.anchors), texts: raw.texts };
@@ -197,6 +197,7 @@ export class Olympus {
       const counts = { ...f.counts }; let more = false;
       for (const h of Object.keys(counts)) { const plus = (after.u.slips[h] ?? 0) - (before.u.slips[h] ?? 0); if (plus > 0) { counts[h]! += plus; more = true; } }
       if (more) again.counts = counts;
+      const times = (r: Reading, p: string) => r.u.pains.filter((x) => x === p).length, fine = f.fine.filter((p) => times(after, p) <= times(before, p)); if (fine.length < f.fine.length) again.fine = fine;
       if (Object.keys(again).length) out.push({ kind: 'dayFix', key: day, fields: again } as Change);
     }
     const was = new Map(before.anchors.map((a, i) => [a, before.u.blocks[i]!])), news = after.u.blocks.filter((_, i) => !was.has(after.anchors[i]!));
@@ -292,10 +293,11 @@ export class Olympus {
     this.save(out, at); this.#again(day, at);
   }
   /** The quick log: one tap each. */
-  quick(day: Day, tap: { wake?: number | null; bed?: number | null; mood?: number; drinks?: number | null; food?: number | null; protein?: 'low' | 'ok' | 'high' | null; sick?: boolean; habit?: { key: string; times: number } }, at: At): void {
+  quick(day: Day, tap: { fine?: string; wake?: number | null; bed?: number | null; mood?: number; drinks?: number | null; food?: number | null; protein?: 'low' | 'ok' | 'high' | null; sick?: boolean; habit?: { key: string; times: number } }, at: At): void {
     const out: Change[] = [], facts: Record<string, Json> = {}, fixed: Record<string, Json> = {}, health: Record<string, Json> = {};
     if (tap.wake !== undefined) { facts.wake = tap.wake; fixed.wake = tap.wake; } if (tap.bed !== undefined) { facts.bed = tap.bed; fixed.bed = tap.bed; }
     if (tap.sick !== undefined) { facts.sick = tap.sick; fixed.sick = tap.sick; }
+    if (tap.fine) { const f = row(this.state, 'dayFacts', day), p = tap.fine; facts.pains = (f?.pains ?? []).filter((x) => x !== p); facts.healed = [...new Set([...(f?.healed ?? []), p])].slice(-20); fixed.fine = [...new Set([...(row(this.state, 'dayFix', day)?.fine ?? []), p])].slice(-20); }
     if (tap.mood !== undefined) { out.push(change('mood', day, { day, value: tap.mood }) as Change); fixed.mood = tap.mood; }
     if (tap.drinks !== undefined) { health.drinks = tap.drinks; fixed.drinks = tap.drinks; } if (tap.food !== undefined) health.food = tap.food; if (tap.protein !== undefined) health.protein = tap.protein;
     if (tap.habit) facts.tapped = { ...row(this.state, 'dayFacts', day)?.tapped, [tap.habit.key]: tap.habit.times };
