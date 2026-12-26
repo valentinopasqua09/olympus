@@ -94,13 +94,13 @@ export const KINDS = {
   question: { day: day(), order: integer(0, 100, 0), anchor: text(250, ''), question: text(4000), answer: text(200, '') },
   /** What the timetable alone can't hold: when I got up, went to bed, bad habits (one count per habit). Confirmed by me. */
   dayFacts: {
-    day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), slips: record(integer(0, 100)), confirmed: flag(false),
+    day: day(), wake: maybe(clockMinutes()), bed: maybe(clockMinutes()), slips: record(integer(0, 100)), confirmed: flag(false), /** Minutes slept the night before this day, when I say the length: "slept 3h last night". */ slept: maybe(integer(0, 960)),
     /** I told this day myself. False: only the bedtime is known, from the next day. */
     told: flag(false), sick: flag(false), distress: flag(false), pains: list(text(60), 20), /** "My wrist is fine now". */ healed: list(text(60), 20),
     /** Bad habits tapped in the quick log. The larger of the two counts is kept: text or taps. */
     tapped: record(integer(0, 100)),
     /** What I said I want to do the next day. */
-    wishes: list(object({ activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)) }), 20),
+    wishes: list(object({ activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), /** "3h of CS tomorrow". */ minutes: maybe(integer(1, 960)) }), 20),
   },
   /** `times`: how often I made the same correction. */
   learnedWord: { word: text(100), activity: oneOf(ACTIVITIES), subject: maybe(subject), sport: maybe(text(40)), times: integer(1, 1e6, 1) },

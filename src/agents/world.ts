@@ -8,8 +8,8 @@ export type Block = RowOf<'block'>;
 export type Plan = RowOf<'plan'>;
 export interface DayRecord {
   day: Day; /** Did I tell this day? */ told: boolean;
-  wake: number | null; bed: number | null; slips: Record<string, number>; sick: boolean; distress: boolean; pains: string[]; /** Said that day: it does not hurt any more. */ healed: string[];
-  wishes: { activity: Activity; subject: Subject | null; sport: string | null }[]; blocks: Block[];
+  wake: number | null; bed: number | null; /** Minutes slept the night before, told as a length. */ slept: number | null; slips: Record<string, number>; sick: boolean; distress: boolean; pains: string[]; /** Said that day: it does not hurt any more. */ healed: string[];
+  wishes: { activity: Activity; subject: Subject | null; sport: string | null; minutes: number | null }[]; blocks: Block[];
 }
 /** Severity of a bad habit until I choose it myself in the tutorial. */
 export const FIRST_SEVERITY: Record<string, Severity> = { alcohol: 'major', scrolling: 'major', 'video-games': 'major', masturbation: 'minor', 'late-wake': 'minor', 'late-bed': 'minor' };
@@ -46,8 +46,8 @@ export class World {
   get days(): DayRecord[] {
     return this.once('days', () => {
       const map = new Map<Day, DayRecord>();
-      const of = (day: Day) => { let d = map.get(day); if (!d) map.set(day, d = { day, told: false, wake: null, bed: null, slips: {}, sick: false, distress: false, pains: [], healed: [], wishes: [], blocks: [] }); return d; };
-      for (const f of this.all('dayFacts')) Object.assign(of(f.day), { told: f.told, wake: f.wake, bed: f.bed, slips: both(f.slips, f.tapped), sick: f.sick, distress: f.distress, pains: f.pains, healed: f.healed, wishes: f.wishes });
+      const of = (day: Day) => { let d = map.get(day); if (!d) map.set(day, d = { day, told: false, wake: null, bed: null, slept: null, slips: {}, sick: false, distress: false, pains: [], healed: [], wishes: [], blocks: [] }); return d; };
+      for (const f of this.all('dayFacts')) Object.assign(of(f.day), { told: f.told, wake: f.wake, bed: f.bed, slept: f.slept, slips: both(f.slips, f.tapped), sick: f.sick, distress: f.distress, pains: f.pains, healed: f.healed, wishes: f.wishes });
       // Glasses typed in the quick log are the same fact as glasses told in the text.
       for (const h of this.all('healthDay')) if (h.drinks !== null) { const d = map.get(h.day); if (d?.told) { const { alcohol: _told, ...others } = d.slips; d.slips = h.drinks > 0 ? { ...others, alcohol: Math.max(1, d.slips.alcohol ?? 0) } : others; } }
       for (const b of this.all('block')) of(b.day).blocks.push(b);
@@ -56,8 +56,9 @@ export class World {
     });
   }
   day(day: Day): DayRecord | undefined { return this.once('dayMap', () => new Map(this.days.map((d) => [d.day, d]))).get(day); }
-  /** Hours in bed before this day, if I told both ends. */
+  /** Hours of sleep before this day: the length I told, or the time in bed if I told both ends. */
   sleep(day: Day): number | null {
+    const said = this.day(day)?.slept; if (said !== null && said !== undefined) return said / 60;
     const up = this.day(day)?.wake, down = this.day(addDays(day, -1))?.bed;
     if (up === null || up === undefined || down === null || down === undefined) return null;
     const h = (up + 1440 - down) / 60;

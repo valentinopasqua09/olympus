@@ -79,7 +79,7 @@ export function monthReport(world: World, until: Day, seed: string): MonthReport
   const next = world.exams.filter((e) => e.grade === null && e.day > world.today).sort((a, b) => (a.day < b.day ? -1 : 1))[0];
   const progressOf: Record<Agent, string> = {
     job: rated.length ? `${on} of ${plural(rated.length, 'subject')} on target.` : next ? `${SUBJECT_NAME[next.subject]} exam in ${plural(daysBetween(world.today, next.day), 'day')}.` : 'No exam in sight.', hercules: strength.length ? `Performance: ${mean(strength) >= 0 ? '+' : ''}${mean(strength).toFixed(1)}% a month.` : 'Not enough sessions with numbers yet.',
-    money: `${euros(gain)} this month, ${euros(o.profit)} in all.`, life: dream ? `Next dream: ${dream.dream.title}.` : `${duration(f.week)} of fun a week.`,
+    money: `${euros(gain)} this month, ${euros(o.profit)} in all.`, life: dream ? `Next dream: ${dream.dream.title}.` : `${duration(f.real)} of fun in the last 7 days.`,
   };
   // --- one strategic decision, the most important first ---
   const average = grades.length ? mean(grades.map((g) => g[1])) : null, low = average !== null && (average < 10 || trend.grade === 'down'), counts = new Map<string, number>();

@@ -91,7 +91,7 @@ export function confirm(state: LogState, day: Day, u: Understood): Change[] {
     add(change('block', `${day}/${i}`, fields) as Change);
   });
   for (const b of rows(state, 'block')) if (b.day === day && b.key.startsWith(`${day}/`) && Number(b.key.slice(day.length + 1)) >= u.blocks.length) add(remove('block', b.key));
-  add(change('dayFacts', day, { day, told: true, confirmed: true, slips: Object.fromEntries(Object.entries(u.slips).filter(([h]) => !h.startsWith('late-'))), sick: u.sick, distress: u.distress, pains: [...new Set(u.pains)].slice(0, 20), healed: u.healed.slice(0, 20), wishes: u.tomorrow.slice(0, 20).map(({ activity, subject, sport }) => ({ activity, subject, sport })), ...(u.wake === null ? {} : { wake: u.wake }), ...(u.bed === null ? {} : { bed: u.bed }) }) as Change);
+  add(change('dayFacts', day, { day, told: true, confirmed: true, slips: Object.fromEntries(Object.entries(u.slips).filter(([h]) => !h.startsWith('late-'))), sick: u.sick, distress: u.distress, pains: [...new Set(u.pains)].slice(0, 20), healed: u.healed.slice(0, 20), wishes: u.tomorrow.filter((x) => !x.later && !x.exam).slice(0, 20).map(({ activity, subject, sport, minutes }) => ({ activity, subject, sport, minutes: minutes ?? null })), slept: u.sleepMinutes, ...(u.wake === null ? {} : { wake: u.wake }), ...(u.bed === null ? {} : { bed: u.bed }) }) as Change);
   // "I went to bed at 2" told the next day belongs to the night before.
   if (u.lastBed !== null) { const before = addDays(day, -1), known = state.get('dayFacts', before)?.fields.get('bed')?.value; if (known === undefined || known === null) add(change('dayFacts', before, { day: before, bed: u.lastBed }) as Change); }
   if (u.mood !== null) add(change('mood', day, { day, value: u.mood }) as Change);

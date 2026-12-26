@@ -113,7 +113,7 @@ export class Olympus {
   }
   /** I change or erase a text. What only this text said is forgotten first. */
   rewrite(day: Day, key: string, text: string, at: At): void {
-    this.save([text.trim() ? change('dayText', key, { text: text.slice(0, 20_000) }) as Change : remove('dayText', key), change('dayFacts', day, { day, wake: null, bed: null, slips: {}, sick: false, distress: false, pains: [], healed: [], wishes: [] }) as Change], at);
+    this.save([text.trim() ? change('dayText', key, { text: text.slice(0, 20_000) }) as Change : remove('dayText', key), change('dayFacts', day, { day, wake: null, bed: null, slept: null, slips: {}, sick: false, distress: false, pains: [], healed: [], wishes: [] }) as Change], at);
     const told = this.#told(day);
     this.#ask(day, told, at); this.reread(day, at, told); if (told) this.#next(day, at);
   }

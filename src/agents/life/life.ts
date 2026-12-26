@@ -54,11 +54,11 @@ export function nextStep(world: World, r: Ranked): string {
 }
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/** Fun of the last days, only on days I told. */
-export function fun(world: World): { week: number; days: number; /** Told days since the last real fun. */ since: number; needed: number } {
+/** Fun of the last days, only on days I told. `week`: at this pace, for the engines. `real`: the minutes I really had, the only number I am shown. */
+export function fun(world: World): { week: number; real: number; days: number; /** Told days since the last real fun. */ since: number; needed: number } {
   const last = world.last(7), minutes = last.reduce((s, d) => s + d.blocks.filter((b) => FUN.includes(b.activity)).reduce((a, b) => a + minutesOf(b), 0), 0);
   let since = 0; for (const d of [...world.days].reverse()) { if (!d.told || d.day >= world.today) continue; if (d.blocks.some((b) => FUN.includes(b.activity) && minutesOf(b) >= 20)) break; since++; }
-  return { week: last.length ? Math.round((7 * minutes) / last.length) : 0, days: last.length, since, needed: world.me.minFunMinutesWeek };
+  return { real: minutes, week: last.length ? Math.round((7 * minutes) / last.length) : 0, days: last.length, since, needed: world.me.minFunMinutesWeek };
 }
 /** My mood of the last days, compared with my usual. */
 export function mood(world: World): { last: number | null; usual: number | null; low: number } {
@@ -108,7 +108,7 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
     const top = 100 * (1 - Math.exp(-LIFE.scale * want * (x.activity === 'social' ? (friends === 0 ? 1.1 : 0.75) : 1))), ideal = Math.round(x.minutes / 5) * 5;
     out.push({
       id: `life/${x.activity}`, agent: 'life', title: x.title, tags: ['fun', x.activity], minutes: { min: 25, ideal, max: Math.max(120, ideal) }, value: concave([[25, top * 0.5], [45, top * 0.78], [Math.max(60, ideal), top], [Math.max(120, ideal + 30), top * 1.18]]), energy: 'low', confidence: known / 3,
-      reason: f.since >= 5 ? { code: 'life/none', data: { days: f.since } } : m.last !== null && m.last <= 2.4 ? { code: 'life/mood', data: { mood: Math.round(m.last * 10) / 10 } } : { code: f.days < 2 ? 'life/start' : f.week >= Math.max(f.needed, 60) ? 'life/keep' : 'life/week', data: { done: duration(f.week), wanted: duration(Math.max(f.needed, 60)) } }, what: { ...nothing, activity: x.activity },
+      reason: f.since >= 5 ? { code: 'life/none', data: { days: f.since } } : m.last !== null && m.last <= 2.4 ? { code: 'life/mood', data: { mood: Math.round(m.last * 10) / 10 } } : { code: f.days < 2 ? 'life/start' : f.week >= Math.max(f.needed, 60) ? 'life/keep' : 'life/week', data: { done: duration(f.real), wanted: duration(Math.max(f.needed, 60)) } }, what: { ...nothing, activity: x.activity },
     });
   }
   const best = dreams(world).find((d) => d.blockedBy !== 'season' || d.dream.step) ?? dreams(world)[0];
@@ -134,6 +134,6 @@ function assess(world: World, period: Period, _seed: string): AgentReport {
 }
 function learn(world: World): Learned[] {
   const n = world.last(60).length, level = (x: number): Knowledge => (x >= 40 ? 3 : x >= 21 ? 2 : 1), f = fun(world);
-  return [{ label: 'Your usual fun a week', value: f.week, unit: 'min', knowledge: level(n) }, ...links(world).map((l): Learned => ({ label: `Mood on days with ${l.what}. ${LINK}`, value: l.change, unit: 'points', knowledge: level(l.days * 2) }))];
+  return [...(f.days >= 5 ? [{ label: 'Your usual fun a week', value: f.week, unit: 'min', knowledge: level(n) }] : []), ...links(world).map((l): Learned => ({ label: `Mood on days with ${l.what}. ${LINK}`, value: l.change, unit: 'points', knowledge: level(l.days * 2) }))];
 }
 export const life: AgentMind = { propose, assess, learn };

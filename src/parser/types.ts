@@ -70,7 +70,7 @@ export interface Understood {
   money: Money[];
   /** Habit key -> how many times. Only what is certain: a doubt becomes a question. */
   slips: Record<string, number>; /** Bad habits I said, in the evening, that I did not have today: nothing left to ask. */ clean?: string[];
-  notDone: NotDone[]; /** What I say about the days to come. `later`: not tomorrow ("next friday"). */ tomorrow: (Wish & { later?: true; /** An exam I announce: its hour, and its day when I said one. */ exam?: Announced })[];
+  notDone: NotDone[]; /** What I say about the days to come. `later`: not tomorrow ("next friday"). */ tomorrow: (Wish & { /** "3h of CS tomorrow". */ minutes?: number; later?: true; /** An exam I announce: its hour, and its day when I said one. */ exam?: Announced })[];
   questions: Question[];
   /** Words that meant nothing to Zeus. Shown, never hidden. */
   unknown: { quote: string; span: Span }[];

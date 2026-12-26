@@ -17,6 +17,8 @@ import { solve, piecesOf, type Problem, type Task } from './solve.ts';
 export const MINDS: Record<Agent, AgentMind> = { money, job, hercules, life };
 /** What it is worth to keep my word, for the first thing announced. */
 const PROMISE = 60;
+/** What it is worth to do all of what I said I want to do. */
+const WISH = 240;
 export const STEP = 15, TRAVEL = 25, MEAL = 45;
 export interface Busy { start: number; end: number; title: string; kind: 'class' | 'exam' | 'event' | 'meal' | 'travel' }
 export type PlannedBlock = FieldsOf<'plan'>['blocks'][number];
@@ -64,7 +66,7 @@ const barred = (sat: readonly Sat[], p: Proposal, t: number): boolean => {
   if (sat.some((e) => t < e.start)) return !mine.some((e) => e.start >= LAST_LOOK && t < e.start);
   return mine.some((e) => !e.again);
 };
-const groupOf = (p: Proposal): string | null => (p.what.rest || p.tags.includes('sport') ? 'body' : p.tags.includes('fun') ? 'fun' : p.what.activity === 'anki' ? p.id : p.tags.includes('dream') ? p.id : null);
+const groupOf = (p: Proposal): string | null => (p.tags.includes('fun') ? 'fun' : p.what.rest || p.tags.includes('sport') ? 'body' : p.what.activity === 'anki' ? p.id : p.tags.includes('dream') ? p.id : null);
 
 export function problemOf(world: World, day: Day, busy: readonly Busy[], proposals: readonly Proposal[], conditions: readonly Condition[], from: number, bed: number, room: number): Problem {
   const slots: number[] = [], until = bed - 30;
@@ -121,7 +123,7 @@ const hash = (s: string): string => { let a = 7, b = 11; for (let i = 0; i < s.l
 const FIRST = { things: 2, minutes: 60 };
 const firstEvening = (world: World, day: Day, from: number | undefined): boolean => from !== undefined && from >= 900 && !world.days.some((d) => d.told && d.day < day);
 /** I went to bed late: nothing is planned before I have slept as long as my own target gives me (8 hours at most), and never later than noon. */
-function rested(world: World, day: Day): number {
+export function rested(world: World, day: Day): number {
   // No hour of bed told: still, I was not in bed while I was out, nor while I was writing at 1:30.
   const night = world.day(addDays(day, -1)), up = Math.max(night?.bed ?? 0, ...(night?.bed == null ? (night?.blocks ?? []).map((b) => b.end) : []), night?.bed == null && world.today === addDays(day, -1) ? world.minute : 0); if (!up) return 0;
   const bed = up;
@@ -152,6 +154,8 @@ export function planDay(world: World, day: Day, seed: string, options: { from?: 
   if (options.promised) { const dreams = world.all('dream'), ofDream = (title: string): boolean => dreams.some((d) => title.startsWith(`${d.title}: `)), said = options.promised.blocks, first = said.find((b) => !b.rest && b.agent !== 'life') ?? said.find((b) => !b.rest); proposals = proposals.map((p) => { const b = said.find((x) => x.agent === p.agent && x.activity === p.what.activity && x.subject === p.what.subject && x.business === p.what.business && (x.sport ?? null) === p.what.sport && x.action === p.what.action && /* the step of a dream is not my free evening */ p.id.startsWith('life/dream') === ofDream(x.title) && p.id.startsWith('job/task') === (x.concepts.length === 0 && x.activity === 'study' && x.title === p.title)); return !b ? p : { ...p, title: b.title, what: { ...p.what, concepts: b.concepts }, }; }); if (first) for (const p of proposals) if (p.title === first.title && p.agent === first.agent) promise.set(p.id, PROMISE); }
   // The eve of an exam: that subject first, before anything announced.
   const eve = world.exams.filter((e) => e.day === addDays(day, 1) && e.grade === null).map((e) => `job/${e.subject}`);
+  // Free time on such an evening is really free: offered, never owed, and missing it can never cost a point. A dream can wait one day.
+  if (eve.length || light) proposals = proposals.filter((p) => !p.tags.includes('dream')).map((p) => (p.tags.includes('fun') ? { ...p, what: { ...p.what, rest: true } } : p));
   if (eve.length && !light) { promise.clear(); for (const id of eve) promise.set(id, 2 * PROMISE); }
   // Three days or less before an exam: a session on it, unless I did one already today. The subject that brings a little more elsewhere can wait.
   else if (!light && !world.exams.some((e) => e.day === day)) for (const e of world.exams) if (e.grade === null && e.day > day && e.day <= addDays(day, 3) && !before.some((b) => b.activity === 'study' && b.subject === e.subject && minutesOf(b) >= 25)) { promise.set(`job/${e.subject}`, 1.5 * PROMISE); break; } // more than what was announced yesterday: a moved exam wins
@@ -159,8 +163,11 @@ export function planDay(world: World, day: Day, seed: string, options: { from?: 
   if (!light && !trip && !eve.length) { const left = forgotten(world, day, before); if (left) promise.set(left, PROMISE); }
   // The day of an exam. After "What was announced", so an old promise never comes back before it.
   const sat = satOn(world, day); if (sat.length) { proposals = onExamDay(sat, proposals); for (const e of sat) if (e.start >= LAST_LOOK) promise.set(`job/${e.subject}`, PROMISE); }
+  // "Tomorrow I want to do 3h of CS": my own word, up to 4 hours. Health and exams still decide first.
+  const wished = new Map<string, number>(); if (!light && !trip) for (const x of world.day(addDays(day, -1))?.wishes ?? []) for (const p of proposals) if (!p.what.rest && p.what.activity === x.activity && p.what.subject === x.subject && (x.sport === null || p.what.sport === x.sport) && (x.subject !== null || x.sport !== null || x.activity === 'business') && (!eve.length || eve.includes(p.id) || p.agent !== 'job') && !wished.has(p.id)) { wished.set(p.id, Math.min(p.what.activity === 'sport' ? p.minutes.max : 240, x.minutes ?? p.minutes.ideal)); break; }
+  proposals = proposals.map((p) => { const goal = wished.get(p.id); if (!goal) return p; const max = Math.max(p.minutes.max, goal), points = [...new Set([...p.value.map(([m]) => m), goal, max])].sort((a, b) => a - b); return { ...p, minutes: { ...p.minutes, max }, value: points.map((m): [number, number] => [m, valueAt(p, m) + WISH * Math.min(1, m / goal)]) }; });
   // A travel day or an exam day asks for less.
-  const today = (very1st ? Math.min(room.minutes, FIRST.minutes) : room.minutes) * (trip ? 0.35 : light ? 0.2 : busy.some((b) => b.kind === 'exam') ? 0.7 : 1), valued = proposals.map((p) => (promise.has(p.id) ? { ...p, value: p.value.map(([m, v]) => [m, v + promise.get(p.id)!] as [number, number]) } : p)), problem: Problem = { things: very1st ? FIRST.things : thingsFor(room.done), ...problemOf(world, day, busy, shortlist(valued, world.weights), conditions, start, bed, clamp(today - did, 0, 900)) }, best = solve(problem);
+  const today = (very1st ? Math.min(room.minutes, FIRST.minutes) : room.minutes) * (trip ? 0.35 : light ? 0.2 : busy.some((b) => b.kind === 'exam') ? 0.7 : 1), valued = proposals.map((p) => (promise.has(p.id) ? { ...p, value: p.value.map(([m, v]) => [m, v + promise.get(p.id)!] as [number, number]) } : p)), problem: Problem = { things: very1st ? FIRST.things : thingsFor(room.done), ...problemOf(world, day, busy, shortlist(valued, world.weights), conditions, start, bed, clamp(Math.max(today, ...wished.values()) - did, 0, 900)) }, best = solve(problem);
   const byId = new Map(proposals.map((p) => [p.id, p])), totals = new Map<string, number>(), pieces = piecesOf(problem, best.day);
   for (const x of pieces) totals.set(problem.tasks[x.task]!.id, (totals.get(problem.tasks[x.task]!.id) ?? 0) + (x.to - x.from) * STEP);
   const blocks = pieces.map((x): PlannedBlock => {

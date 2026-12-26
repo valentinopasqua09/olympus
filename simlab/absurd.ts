@@ -100,7 +100,7 @@ export class Critic {
     let run = 0, end = -1; for (const b of work) { run = b.start - end < 5 ? run + b.end - b.start : b.end - b.start; end = b.end; if (b.activity !== 'sport') c(47, run <= 120 || b.end - b.start > 60, () => `${run} min until ${at(end)}`); }
     c(48, !(sports.length && sports[0]!.end - sports[0]!.start >= 35 && [1, 2, 3, 4, 5, 6].every((i) => hard(addDays(day, -i)).length)), () => 'seven in a row');
     c(51, blocks.length <= 8, () => `${blocks.length} things`);
-    const down = facts(addDays(day, -2))?.bed, up = yesterday?.wake; if (typeof up === 'number' && typeof down === 'number' && up + 1440 - down < 360) c(53, work.every((b) => b.start < 1320), () => 'late work after a short night');
+    const down = facts(addDays(day, -2))?.bed, up = yesterday?.wake; if ((typeof yesterday?.slept === 'number' && yesterday.slept < 360) || (typeof yesterday?.slept !== 'number' && typeof up === 'number' && typeof down === 'number' && up + 1440 - down < 360)) c(53, work.every((b) => b.start < 1320), () => 'late work after a short night');
     const normal = !plan.light && !events.length && !away && today.length === 0 && past.length > 3; if (normal) c(54, blocks.length > 0, () => 'an empty day');
     for (const s of said.filter((x) => x.code === 'money/stop')) c(56, rows(state, 'business').some((b) => s.text.includes(b.title)), () => s.text);
     if (this.#order?.day === addDays(day, -1) && this.#order.text && !plan.light) { const o = this.#order.text; c(35, !blocks.length || plan.changed.length > 5 || /rest|recover|bed|sleep|lights/i.test(o) || blocks.some((b) => o.includes(b.title)), () => `${o} / ${blocks.map((b) => b.title).join(', ')}`); }
@@ -112,7 +112,9 @@ export class Critic {
     for (const [day, l] of by) {
       this.#check(39, opened, l.length <= 4, () => `${l.length} on ${day}`); const away = rows(state, 'period').some((p) => day >= p.from && day <= p.until), classes = away ? [] : rows(state, 'classBlock').filter((k) => k.weekday === weekday(day)), exams = sat(state, day);
       for (const a of l) {
-        const first = Math.min(profile.wake, ...classes.map((k) => k.start - 65), ...exams.map((e) => e.start! - 65)), bed = day === opened ? plan.bed ?? profile.bed : profile.bed;
+        // After a late night, my night ends later than my target: the bed I told, or the end of what I did.
+        const eve = addDays(day, -1), late = rows(state, 'dayFacts').find((f) => f.day === eve)?.bed ?? Math.max(0, ...rows(state, 'block').filter((b) => b.day === eve).map((b) => b.end)), slept = late ? Math.min(720, late - 1440 + Math.min(480, profile.wake + 1440 - profile.bed)) : 0;
+        const first = Math.min(Math.max(profile.wake, slept), ...classes.map((k) => k.start - 65), ...exams.map((e) => e.start! - 65)), bed = day === opened ? plan.bed ?? profile.bed : profile.bed;
         this.#check(40, opened, a.minute >= first && a.minute < bed, () => `${day} ${Math.floor(a.minute / 60)}:${a.minute % 60} ${a.title}`); this.#check(41, opened, ![...classes.map((k) => [k.start, k.end] as const), ...exams.map((e) => [e.start!, e.start! + 60] as const)].some(([x, y]) => a.minute >= x && a.minute < y), () => `${day} ${a.title}`);
         this.#check(43, opened, /\d ?(min|h)\b|all day/i.test(`${a.title} ${a.body}`), () => `${a.title} | ${a.body}`); this.#check(44, opened, a.body.trim().split(/\s+/).length >= 3, () => `${a.title} | ${a.body}`); this.#check(37, opened, !/\{|\}|NaN|undefined|null|Infinity/.test(a.title + a.body), () => a.title + a.body); this.#check(57, opened, !CLUMSY.test(a.title) && !CLUMSY.test(a.body), () => `${a.title} | ${a.body}`);
       }
