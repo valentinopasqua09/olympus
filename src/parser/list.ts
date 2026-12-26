@@ -1,5 +1,6 @@
 // A day written as a list: "Sleep: 7h", "Alcohol: 0", "Mood: 7/10", "Phone: 2h". Said again with the words of a sentence, before anything is read.
 import { DICTIONARY, match } from './lexicon.ts';
+import { plain } from './plain.ts';
 import { story } from './story.ts';
 import type { Token } from './text.ts';
 
@@ -32,7 +33,7 @@ export function sentences(t: Token[]): Token[] {
   const clock = (i: number) => (!(num(i) >= 0 && num(i) <= 24) ? 0 : w(i + 1) === ':' && t[i + 1]!.glued && num(i + 2) < 60 ? i + 3 : /^(h|am|pm)$/.test(w(i + 1)) ? (t[i + 2]?.glued && num(i + 2) < 60 ? i + 3 : i + 2) : 0);
   // "Physics 9-11... wait no 2 to 4": three points are one stop.
   for (let i = t.length - 1; i > 0; i--) if (w(i) === '.' && w(i - 1) === '.') t.splice(i, 1);
-  story(t);
+  plain(t); story(t);
   // "Sleep: 23:45-7:15": both ends of my night.
   for (let i = 0; i < t.length - 4; i++) if (/^(sleep|slept|sommeil|dormi|nuit)$/.test(w(i)) && w(i + 1) === ':' && clock(i + 2) && /^(-|to|a)$/.test(w(clock(i + 2)))) { put(i, 2, 'slept', 'from'); }
   // "Tried to nap but couldn't": it did not happen.

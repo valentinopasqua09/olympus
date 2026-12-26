@@ -481,3 +481,22 @@ describe('whole evenings, as they are typed (26 December)', () => {
   it('the canteen with friends is at lunch time', () => { for (const t of ['cours 8h-midi, cantine avec les potes, maths 17h30-18h15', 'class 8 to 12, canteen with friends']) expect([t, lines(t)[1]![1]]).toEqual([t, 750]); });
   it('an oral has a grade, a parcel is work', () => { expect(read('maths oral at 5 went badly, 6/20')).toMatchObject({ blocks: [{ activity: 'exam', subject: 'maths' }], grades: [{ value: 6 }] }); for (const t of ['etsy shop: 3 orders, 20 min packing', "boutique etsy: 3 commandes, 20 min d'emballage"]) expect([t, names(t)]).toEqual([t, [['business', 20]]]); });
 });
+describe('120 evenings read by hand after the reader was frozen: every cause found', () => {
+  const same = (cases: [string, unknown[]][]) => { for (const [t, want] of cases) expect([t, lines(t)]).toEqual([t, want]); };
+  it('hours said in a hurry', () => same([
+    ['cours 14h 16h salle 17h 18h maths 20h 21h', [['class', 840, 960], ['gym', 1020, 1080], ['maths', 1200, 1260]]], ['cours 9h midi', [['class', 540, 720]]], ['cours 8-10, trou 10-12 (anki 20 min), cours 12-13', [['class', 480, 600], ['anki', 600, 620], ['class', 720, 780]]],
+    ['2h of physics between 2 and 5 with breaks', [['physics', 840, 1020]]], ['doctor at 3:30 then library until it closed at 7', [['chores', 930, 965], ['study', 990, 1140]]], ['studied with Hugo at the library until 6, mostly chemistry', [['chemistry', 930, 1080]]],
+  ] as [string, unknown[]][]));
+  it('lengths said after, or in two parts', () => {
+    for (const [t, want] of [["j'ai fini les 3 chapitres d'info que je devais relire, ça m'a pris 1h45", [['cs', 105]]], ['reread the physics lesson twice, 40 min + 20 min', [['physics', 60]]], ["le matin 2 annales de maths (3h), l'aprem j'ai corrigé (1h)", [['maths', 180], ['maths', 60]]], ["dimanche en famille jusqu'à 16h, puis 2h de taf pour lundi", [['family', 275], ['study', 120]]], ['train was 1h late so i did my chemistry flashcards 20 min', [['chemistry', 20]]]] as const) expect([t, names(t)]).toEqual([t, want]);
+    expect(names('fini le chapitre sur les intégrales, 2h15 de taf')).toEqual([['maths', 135]]); expect(names('taf de 18h à 22h').map(([n]) => n)).not.toContain('study');
+  });
+  it('with people, at work, in bed', () => {
+    expect(names('football with my cousins 2 to 5')).toEqual([['football', 180]]); expect(names("1h de vélo pour aller chez un pote, resté là-bas jusqu'à 19h").map(([n]) => n)).toEqual(['cycling', 'social']); expect(names('boulot de 18h à 22h30 au mcdo').map(([, m]) => m)).toEqual([270]);
+    expect(read("insomnie jusqu'à 4h, réveillé à 9h, tête dans le cul toute la journée")).toMatchObject({ blocks: [], wake: 540, bed: 1680 }); expect(read('maths de 21h à 22h, extinction 22h45').bed).toBe(1365); expect(read('up late around 10').wake).toBe(600);
+  });
+  it('my shop, and an algorithm that walks', () => {
+    for (const t of ["un client m'a commandé 4 coques, 60€, préparé le colis 30 min", 'a customer ordered 4 cases, 60€, packed them 30 min']) { expect([t, names(t)]).toEqual([t, [['business', 30]]]); expect(read(t).money).toMatchObject([{ cents: 6000 }]); }
+    expect(read('rdv client à 17h30 45 min, il a signé pour 200€').money).toMatchObject([{ type: 'revenue', cents: 20000 }]); expect(names("j'ai galéré sur un algo pendant 2h mais ça marche enfin")).toEqual([['cs', 120]]);
+  });
+});

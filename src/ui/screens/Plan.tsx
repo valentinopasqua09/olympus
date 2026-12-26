@@ -10,6 +10,7 @@ import { BlockSheet, draftOf, fresh, type Draft } from './Block.tsx';
 import { gradeText, QuestSheet } from './Home.tsx';
 import { GradeCard, Verdict } from './Tell.tsx';
 import type { Quest } from '../../app/views/home.ts';
+import { once } from '../say.ts';
 
 const LETTER = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const weekdayOf = (day: string): string => LETTER[new Date(`${day}T12:00:00Z`).getUTCDay()]!;
@@ -41,7 +42,7 @@ export function PlanScreen({ day }: { day?: string | undefined }) {
     return <div class="plan"><header class="top"><div><p class="small">{d.date}</p><h1>{d.name}</h1></div>{d.day === d.today && !d.told && <Button icon="refresh" onClick={() => void act({ do: 'replan' }, 'New plan')}>Replan</Button>}<Round icon="plus" tone="zeus" label="Add" onClick={() => setMenu(true)} /></header>
       <div class="stack"><Strip day={d.day} today={d.today} />
         {d.plan?.changed && <Say from="none"><p class="line"><Icon name="spark" />New plan: {d.plan.changed}.</p></Say>}
-        {d.plan && d.plan.orders.length > 0 && <Say from="none"><p class="small">Zeus decided</p>{d.plan.orders.slice(0, 3).map((o) => <p key={o.why}>{o.why}</p>)}</Say>}
+        {d.plan && d.plan.orders.length > 0 && <Say from="none"><p class="small">Zeus decided</p>{once(d.plan.orders.slice(0, 3).map((o) => o.why)).map((x) => <p key={x}>{x}</p>)}</Say>}
         <div class="cols wide-left"><Card>
           {d.planned.length || d.real.length || d.busy.length ? <>{both ? <div class="heads"><span>Planned</span><span>Real {d.real.length === 0 && <small>tap to add</small>}</span></div> : <div class="line"><b class="grow">Planned</b><Tag icon="moon">Lights out {d.bed !== null ? hhmm(d.bed) : hhmm(d.me.bed)}</Tag></div>}<Timetable d={d} onOpen={open} {...(both ? { onAdd: (start: number) => setDraft(fresh(d.day, start)) } : { only: 'plan' as const })} /></> : <Empty icon="plan" title={d.future ? 'Not planned yet' : 'Nothing here'} text={d.future ? 'Zeus plans a day the evening before.' : 'No plan, and nothing told.'}>{!d.future && <Button kind="primary" tone="zeus" to={`#/tell/${d.day}`}>Tell this day</Button>}</Empty>}
         </Card>

@@ -600,6 +600,8 @@ export function understand(texts: readonly DayText[], context: ReadingContext): 
   }
   // "Worked all afternoon, mostly maths, 2 to 6": these hours are the afternoon, not something on top of it.
   for (let k = 0; k + 1 < items.length; k++) { const x = items[k]!, y = items[k + 1]!; if (x.activity === 'study' && !x.subject && x.times.length === 1 && x.times[0]!.part && x.times[0]!.full && x.times[0]!.minutes === undefined && y.activity === 'study' && y.subject && y.text === x.text && y.times.some((t) => t.from?.some(([m]) => ({ morning: m >= 360 && m < 780, afternoon: m >= 720 && m < 1140, evening: m >= 1020, day: true })[x.times[0]!.part!]) && t.to) && !/[.!?;\n]\s|\b(then|puis|ensuite|also|aussi)\b/i.test(texts[x.text]!.text.slice(x.group.to, y.group.from))) items.splice(k, 1); }
+  // "Studied at the library until 6, mostly chemistry": one line, of chemistry.
+  for (let k = 0; k + 1 < items.length; k++) { const x = items[k]!, y = items[k + 1]!; if (x.activity === 'study' && !x.subject && x.times.length && y.activity === 'study' && y.subject && !y.times.length && y.text === x.text && /^[^.!?;\n]*\b(mostly|mainly|surtout|principalement)\b[^.!?;\n]*$/i.test(texts[x.text]!.text.slice(x.group.to, y.group.from))) { y.times = x.times; items.splice(k, 1); } }
   // "Worked 9 to 12, maths and physics", "bossé de 14h à 19h, maths puis chimie": the subjects share these hours, none of them comes on top.
   const shares = new Map<Item, Item[]>();
   for (let k = 0; k < items.length; k++) {
