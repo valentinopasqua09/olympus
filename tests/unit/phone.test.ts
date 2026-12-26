@@ -106,3 +106,13 @@ describe('twenty evenings, the fifth time', () => {
     for (const t of texts) { const w = t.split(/(?=[\s,.(])/); for (let k = 1; k <= w.length; k++) for (const s of [w.slice(0, k).join(''), w.slice(k).join('')]) expect(() => read(s)).not.toThrow(); }
   });
 });
+describe('twenty evenings, the sixth time', () => {
+  const long = (t: string) => read(t).blocks.map((b) => [b.subject ?? b.sport ?? b.activity, b.end - b.start]), shop = (text: string) => understand([{ text, writtenAt: 1400 }], { ...EMPTY_CONTEXT, businesses: [{ id: 'b1', title: 'Shop', type: 'product' }] } as never);
+  it('in the library for a test: I revise for it', () => { const u = read("cours 9h-11h, puis bibliothèque avec léa jusqu'à 13h pour le ds de chimie"); expect(u.blocks.map((b) => [b.activity, b.subject])).toEqual([['class', null], ['study', 'chemistry']]); expect(long('library 2h for my physics test')).toEqual([['physics', 120]]); });
+  it('five classes back to back', () => { expect(long('5 classes back to back 8-3. tiktok 2h')).toEqual([['class', 420], ['scrolling', 120]]); });
+  it('the console', () => { expect(long('sieste 20 min, switch 2h')).toEqual([['nap', 20], ['video-games', 120]]); expect(long('switch to maths at 3')[0]![0]).toBe('maths'); });
+  it('orders packed and posted, and the advert I paid', () => { const u = shop('commandes: 6 emballées, 6 postées (45 min). pub insta lancée 15€'); expect(u.blocks.map((b) => [b.activity, b.end - b.start])).toEqual([['business', 45]]); expect(u.money).toMatchObject([{ type: 'cost', cents: 1500 }]); expect(shop("spent 3 hours on the shop's new collection").blocks.map((b) => [b.activity, b.end - b.start])).toEqual([['business', 180]]); });
+  it('a project due tonight is told once', () => { expect(long('cs project due tonight so coded from 1pm to 6pm, submitted at 11:50 lol')).toEqual([['cs', 300]]); });
+  it('every doctor is a doctor', () => { for (const t of ['dermato 15h', 'ecg de contrôle chez le cardiologue 15h']) expect([t, read(t).blocks.map((b) => [b.title, b.start])]).toEqual([t, [['doctor', 900]]]); });
+  it('90m is ninety minutes, 800m is a race', () => { expect(long('maths 90m')).toEqual([['maths', 90]]); expect(long('ran 100m')).toEqual([['running', 60]]); });
+});

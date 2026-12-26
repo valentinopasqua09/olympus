@@ -519,6 +519,8 @@ const BUGS: Bug[] = [
   ['up at half past five is five hours and a half of sport', 'src/parser/plain.ts', "num(i + 1) >= 3 && num(i + 1) <= 5 && HOURS", "num(i + 1) >= 6 && num(i + 1) <= 5 && HOURS", 'tests/unit/phone.test.ts'],
   ['a day chained with arrows is read out of step', 'src/parser/plain.ts', "regular(t); regularLengths(t);", "regularLengths(t);", 'tests/unit/shape.test.ts'],
   ['"90m" is not a length', 'src/parser/plain.ts', "regular(t); regularLengths(t);", "regular(t);", 'tests/unit/shape.test.ts'],
+  ['revising in the library for a test is sitting it', 'src/parser/plain.ts', "if (n) { const name = t.slice(e, e + n); t.splice(i, e + n - i, ...said(i, 'revising'), ...name);", "if (n > 9) { const name = t.slice(e, e + n); t.splice(i, e + n - i, ...said(i, 'revising'), ...name);", 'tests/unit/phone.test.ts'],
+  ['five classes back to back last two hours', 'src/parser/plain.ts', "if (w(i) === 'back' && w(i + 1) === 'to' && w(i + 2) === 'back')", "if (w(i) === 'back' && w(i + 1) === 'to' && w(i + 2) === 'bac')", 'tests/unit/phone.test.ts'],
   ['"alcohol: 0" is a drink', 'src/parser/list.ts', "if (NIL.test(w(v)) && ends", "if (NIL.test('x') && ends", 'tests/unit/list.test.ts'],
   ['"sleep: 7h" is going to bed at seven', 'src/parser/list.ts', "/^(sleep|sommeil|dodo)$/.test(w(i)) && long", "/^(sleep|sommeil|dodo)$/.test('x') && long", 'tests/unit/list.test.ts'],
   ['a cross is a thing done', 'src/parser/text.ts', "/[✗✘❌✖]/u.test(c)", "/[]/u.test(c)", 'tests/unit/list.test.ts'],
