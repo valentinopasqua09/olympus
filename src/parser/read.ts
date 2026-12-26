@@ -263,7 +263,7 @@ export function read(text: string, context: ReadingContext, late = false): Readi
     // "Bed early last night (10pm)".
     if (w[i] === 'bed' && /^[.,;]?$/.test(w[i - 1] ?? '') && /^(early|late)$/.test(w[i + 1] ?? '') && w[i + 2] === 'last' && w[i + 3] === 'night' && times.some((x) => x.i >= i + 4 && x.i <= i + 6 && x.from && !x.to)) { add(i, { words: [w[i]!], sense: { k: 'tag', t: 'bed' } }); continue; }
     // "Library 2-6": work, even without the subject.
-    if (/^(library|bibliotheque|bibli)$/.test(w[i]!) && /^[.,;]?$/.test(w[i - 1] ?? '') && inTime[i + 1] && times.some((x) => x.i === i + 1 && x.from && x.to)) { add(i, { words: [w[i]!], sense: { k: 'tag', t: 'work' } }); continue; }
+    if (/^(library|bibliotheque|bibli)$/.test(w[i]!) && /^([.,;]|then|puis|ensuite)?$/.test(w[i - 1] ?? '') && inTime[i + 1] && times.some((x) => x.i === i + 1 && ((x.from && x.to) || x.minutes !== undefined))) { add(i, { words: [w[i]!], sense: { k: 'tag', t: 'work' } }); continue; }
     // "Up 7:15, bus 25 min".
     if (w[i] === 'up' && inTime[i + 1] && (i === 0 || t[i - 1]!.kind === 'sign') && times.some((x) => x.i === i + 1 && x.from && x.minutes === undefined)) { add(i, { words: ['up'], sense: { k: 'tag', t: 'wake' } }); continue; }
     // "2h de lol": the game, not a laugh.

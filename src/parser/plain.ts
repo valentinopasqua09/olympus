@@ -37,6 +37,9 @@ export function plain(t: Token[]): void {
     if (/^(que|only|just|seulement|maybe|genre)$/.test(w(i)) && long(i + 1)) { let e = long(i + 1); while (/^(de|d|was|were|of|it|vraiment|really|actually)$/.test(w(e))) e++; if (/^(utiles?|useful|efficaces?|productive|productif|concentree?|focused|concentration)$/.test(w(e)) && end(e + 1)) { let b = i; while (b > 0 && /^(mais|but|franchement|honestly|,|vraiment|et|and|i|j|ai|bosse|worked|with|avec)$/.test(w(b - 1))) b--; if (b > 0) { t.splice(b, e + 1 - b); i = b - 1; continue; } } }
     // "Travaillé au café 9h-12h sur le dossier client": the café is only the place.
     if (/^(travaille|bosse|worked|working)$/.test(w(i)) && ((w(i + 1) === 'au' && w(i + 2) === 'cafe') || (/^(at|in|from)$/.test(w(i + 1)) && /^(the|a)$/.test(w(i + 2)) && w(i + 3) === 'cafe'))) { const e = i + (w(i + 1) === 'au' ? 3 : 4); let k = e; while (k < t.length && !SIGN.test(w(k)) && !/^(on|sur|then|puis)$/.test(w(k)) && k - e < 7) k++; if (/^(on|sur)$/.test(w(k)) && !/^(my|mes)$/.test(w(k + 1) + (/^(feet|pieds)$/.test(w(k + 2)) ? '' : '!'))) { t.splice(i + 1, e - i - 1); continue; } }
+    // "Lib 2-6", "at the library 2h", "à la bibli 2h": hours of work there.
+    if (w(i) === 'lib' && (i === 0 || STOP.test(w(i - 1)) || /^(the|at|to|in|la)$/.test(w(i - 1)))) t[i] = said(i, 'library')[0]!;
+    if (/^(library|bibliotheque|bibli)$/.test(w(i)) && /^(the|la)$/.test(w(i - 1)) && /^(at|in|a)$/.test(w(i - 2)) && (i === 2 || STOP.test(w(i - 3))) && long(i + 1)) { t.splice(i - 2, 2); i -= 2; continue; }
     // "Late for physics": the class of physics.
     if (/^(late|retard)$/.test(w(i)) && /^(for|to|en|au)$/.test(w(i + 1)) && subject(i + 2)) { const e = i + 2 + subject(i + 2); if (!/^(class|lesson|lecture|homework|exam|test|cours|dm|devoir|lab)$/.test(w(e))) { t.splice(e, 0, ...said(e - 1, 'class')); i = e; continue; } }
     // "Spent my morning on tiktok", "matinée perdue sur insta": the morning is gone.
