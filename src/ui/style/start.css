@@ -36,5 +36,5 @@
   .scene.hello { display: block; max-width: 40rem; margin: 0 auto; width: 100%; } .hello .olympians { height: min(27rem, 46vh); } .olympians .mid-zeus { width: min(19rem, 34vh); } .hello .ask-card { padding-top: 1.4rem; }
 }
 @container page (max-width: 18.5rem) { .stage { flex-wrap: wrap; } .podium, .ritual, .exam-row:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr); } .lines.targets > li { grid-template-columns: minmax(0, 1fr); } .wgrid { grid-template-columns: 2.1rem repeat(var(--n), minmax(0, 1fr)); } .wgrid button { font-size: .5rem; } .wgrid > b, .wgrid time { font-size: .55rem; } .cost { position: static; } .side-quest { flex-wrap: wrap; } .olympians { height: 15rem; } }
-/* On a wide window the mountains end softly on both sides. */
-@media (min-width: 620px) { .olympians .mountain { left: 50%; translate: -50%; width: min(150%, 100vw - 1rem); mask: linear-gradient(90deg, transparent 2%, #000 34% 66%, transparent 98%); -webkit-mask: linear-gradient(90deg, transparent 2%, #000 34% 66%, transparent 98%); } }
+/* On a wide window the mountains end softly on both sides, and at their feet. */
+@media (min-width: 620px) { .olympians .mountain { left: 50%; translate: -50%; width: min(150%, 100vw - 1rem); height: 80%; mask: linear-gradient(90deg, transparent 2%, #000 34% 66%, transparent 98%) intersect, linear-gradient(#000 55%, transparent 88%); -webkit-mask: linear-gradient(90deg, transparent 2%, #000 34% 66%, transparent 98%), linear-gradient(#000 55%, transparent 88%); -webkit-mask-composite: source-in; mask-composite: intersect; } }
