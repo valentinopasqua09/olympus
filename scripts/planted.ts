@@ -530,7 +530,7 @@ const BUGS: Bug[] = [
   ['"5h (3 maths 2 chem)" is five hours of maths', 'src/parser/plain.ts', "if (parts.length > 1 && parts.reduce(", "if (parts.length > 9 && parts.reduce(", 'tests/unit/phone.test.ts'],
   ["beer pong is a drink", 'src/parser/plain.ts', "if (/^(beer|biere)$/.test(w(i)) && w(i + 1) === 'pong')", "if (/^(biere)$/.test(w(i)) && w(i + 1) === 'pong')", 'tests/unit/review.test.ts'],
   ["the game of my roommate is mine", 'src/parser/plain.ts', "if (/^(so|donc)$/.test(w(i)) && /^(i|je|j)$/.test(w(i + 1)) && i > 2)", "if (/^(donc)$/.test(w(i)) && /^(i|je|j)$/.test(w(i + 1)) && i > 2)", 'tests/unit/review.test.ts'],
-  ["two subjects in one stay: only the first counts", 'src/parser/plain.ts', "if (b && w(b) === '(') { let e = b + 1; const names: Token[][]", "if (b && w(b) === '%') { let e = b + 1; const names: Token[][]", 'tests/unit/review.test.ts'],
+  ["two subjects in one stay: only the first counts", 'src/parser/plain.ts', "clock(/^(from|de|between|entre)$/.test(w(i + 1)) ? i + 2 : i + 1, true), b", "clock(i + 1, true), b", 'tests/unit/review.test.ts'],
   ["called my gran: nobody", 'src/parser/plain.ts', "if (/^(gran|nan|", "if (/^(nan|", 'tests/unit/review.test.ts'],
   ["today only 1: lost", 'src/parser/plain.ts', "if (/^(today|aujourd)$/.test(w(i))) { let k = w(i) === 'aujourd' ? i + 2", "if (/^(aujourd)$/.test(w(i))) { let k = w(i) === 'aujourd' ? i + 2", 'tests/unit/review.test.ts'],
   ["an exam in two weeks takes longer than one in three days", 'src/agents/job/job.ts', "obey(nearFirst(out, world), conditions", "obey(out, conditions", 'tests/unit/review.test.ts'],
