@@ -13,8 +13,17 @@ const FUN = new Set(['hobby', 'social', 'family']);
 /** Below this many points of 20, a question is not worth a tap. */
 const WORTH = 0.15;
 type Answers = [value: number | string | boolean, chance: number][];
-/** What I could answer, and how likely each answer is. */
-function possible(world: World, q: Question, tapped: boolean): Answers {
+/** What I answered to this same question on other days, newest last. "None" is an answer too: a silent day is not. */
+export function before(world: World, day: Day, q: Question): (number | string | boolean)[] {
+  if (q.ask !== 'habit' && q.ask !== 'done') return [];
+  const since = addDays(day, -60), rows = world.once('zeus/answers', () => world.all('question').filter((r) => r.answer !== '').sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.key < b.key ? -1 : 1)).map((r) => ({ day: r.day, q: JSON.parse(r.question) as Question, answer: JSON.parse(r.answer) as number | string | boolean })));
+  return rows.filter((r) => r.day < day && r.day >= since && (q.ask === 'habit' ? r.q.ask === 'habit' && r.q.habit === q.habit && r.q.options[0] === q.options[0] : r.q.ask === 'done')).map((r) => r.answer).slice(-40);
+}
+/** What I could answer, and how likely each answer is: a first guess, corrected by what I answered before (the guess weighs as much as 4 answers). */
+function possible(world: World, day: Day, q: Question, tapped: boolean): Answers {
+  const mine = before(world, day, q); return guess(world, q, tapped).map(([v, p]) => [v, (mine.filter((x) => x === v).length + 4 * p) / (mine.length + 4)]);
+}
+function guess(world: World, q: Question, tapped: boolean): Answers {
   const even = (l: readonly (number | string)[]): Answers => l.map((x) => [x, 1 / l.length]), told = world.last(28);
   switch (q.ask) {
     case 'slip': return [[true, 0.5], [false, 0.5]];
@@ -50,8 +59,9 @@ export function questionsFor(world: World, day: Day, u: Understood): Question[] 
   const taps = world.day(day)?.slips ?? {}, tapped = Object.keys(taps).length > 0, heard = { ...u, slips: Object.fromEntries([...new Set([...Object.keys(u.slips), ...Object.keys(taps)])].map((h) => [h, Math.max(u.slips[h] ?? 0, taps[h] ?? 0)])) };
   for (const habit of Object.keys(world.severities).sort()) if (!habit.startsWith('late-') && !world.habitOff(habit) && !taps[habit] && !all.some((q) => q.ask === 'slip' && q.habit === habit) && !u.notDone.some((x) => x.activity === habit) && !u.clean?.includes(habit) && !told(habit)) { const from = heard.slips[habit] ?? 0; if (from < 3 && (from === 0 || habit !== 'alcohol')) all.push({ ask: 'habit', habit, options: habit === 'alcohol' ? [0, 1] : Array.from({ length: 4 - from }, (_, i) => from + i) }); }
   const value = (x: Understood) => gradeWith(world, plan, x).value;
-  const sorted = all.map((q, i) => {
-    const list = possible(world, q, tapped).map(([v, p]) => [value(answer(heard, q, v)), p] as const), middle = list.reduce((s, [g, p]) => s + g * p, 0), moves = Math.sqrt(list.reduce((s, [g, p]) => s + p * (g - middle) ** 2, 0));
+  // How wrong would the grade be if Zeus did not ask? Silence counts as "no bad habit" and "not done", so the likely slip that I did not tell comes first.
+  const silent = value(heard), sorted = all.map((q, i) => {
+    const moves = Math.sqrt(possible(world, day, q, tapped).reduce((s, [v, p]) => s + p * (value(answer(heard, q, v)) - silent) ** 2, 0));
     // A word I may have misread comes a bit first: the answer also teaches it for good.
     return { q, i, moves: moves * (q.ask === 'slip' || q.ask === 'activity' ? 1.5 : 1) };
   }).filter((x) => x.moves >= WORTH || x.q.ask === 'slip').sort((a, b) => b.moves - a.moves || a.i - b.i).map((x) => x.q);

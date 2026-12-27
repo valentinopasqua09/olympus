@@ -272,6 +272,8 @@ const BUGS: Bug[] = [
   ['"not done: gym" is done', 'src/parser/list.ts', "forgot|failed)$/.test(names.join(' ')) && colon", "forgot|failed)$/.test(names.join(' ')) && false", 'tests/unit/list.test.ts'],
   ['"-8€ lunch" is money won', 'src/parser/list.ts', "w(i) === '+' ? 'earned' : 'spent'", "w(i) === '+' ? 'earned' : 'earned'", 'tests/unit/list.test.ts'],
   ['"10h up 12h lunch 14h maths" shifts the whole day', 'src/parser/list.ts', "if (at.length > 1) for", "if (at.length > 99) for", 'tests/unit/list.test.ts'],
+  ['what I answered the other evenings teaches nothing', 'src/agents/zeus/ask.ts', 'const mine = before(world, day, q);', 'const mine: (number | string | boolean)[] = [];', 'tests/unit/ask.test.ts'],
+  ['answers of all days to come count too', 'src/agents/zeus/ask.ts', 'r.day < day && r.day >= since && ', '', 'tests/unit/ask.test.ts'],
   ['Zeus asks again about a habit I denied', 'src/agents/zeus/ask.ts', "&& !u.clean?.includes(habit)", "", 'tests/unit/zeus.test.ts'],
   ['Hercules forgets what the doctor said', 'src/agents/zeus/conditions.ts', "for (const p of world.stops(day)) {", "for (const p of world.stops(day).slice(9)) {", 'tests/unit/doctor.test.ts'],
   ['the stop of a doctor never ends', 'src/agents/world.ts', "d.healed.includes('sport')", "d.healed.includes('sports')", 'tests/unit/doctor.test.ts'],
