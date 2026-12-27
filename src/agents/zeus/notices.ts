@@ -16,7 +16,7 @@ export function noticesOf(world: World, day: Day, plan: FieldsOf<'plan'>, busy: 
   const out: Notice[] = [], bed = plan.bed ?? world.me.bed, wake = Math.max(world.me.wake, up), in_ = (m: number) => busy.some((b) => (b.kind === 'class' || b.kind === 'exam' || b.kind === 'event') && m > b.start - 5 && m < b.end), early = busy.find((b) => b.kind !== 'meal')?.start ?? 9999;
   const add = (minute: number, code: Notice['code'], title: string, body: string, about: Notice['about'] = null) => { if (minute >= Math.min(wake, early - 40) + 5 && minute <= bed - 10 && !in_(minute) && out.length < MOST && out.every((n) => Math.abs(n.minute - minute) >= APART)) out.push({ at: momentOf(day, minute, world.tz), day, minute, code, title, body, about }); };
   const total = plan.blocks.reduce((s, b) => s + (b.rest ? 0 : minutesOf(b)), 0);
-  if (plan.light) { add(Math.min(wake + 60, early - 20), 'calm', 'Rest today', total ? 'You were not well. The little that is planned can wait.' : 'All day. Nothing else is asked. You were not well.'); return out; }
+  if (plan.light) { add(Math.min(wake + 60, early - 20), 'calm', 'Rest today', total ? `You were not well. Only ${duration(total)} is planned, and it can wait.` : 'All day. Nothing else is asked. You were not well.'); return out; }
   // Bedtime first: it is the one that must always fit.
   const exam = world.exams.find((e) => e.day === addDays(day, 1)), first = plan.blocks.find((b) => !b.rest);
   add(bed - 30, 'bed', `Bed at ${clock(bed)}`, `${duration(30)} to slow down. ${exam ? say('bed/exam', { subject: SUBJECT_NAME[exam.subject], time: clock(bed) }, day) : 'A full night makes tomorrow easier.'}`);

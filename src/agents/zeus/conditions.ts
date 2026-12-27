@@ -55,7 +55,9 @@ export function conditionsFor(world: World, day: Day = world.today): Condition[]
   }
   // --- 4. the rest ---
   const f = fun(world), last = world.last(7), study = last.length ? last.reduce((s, d) => s + d.blocks.filter((b) => b.activity === 'study').reduce((a, b) => a + minutesOf(b), 0), 0) / last.length : 0;
-  if (f.since >= 10) out.push(make('life', 'minMinutes', { minutes: 60 }, day, addDays(day, 2), 4, 'no-fun', { days: f.since }, `${f.since} days without fun. At least 1 h for you.`));
+  /** The eve of an exam, or a light day: free time is offered, so no order asks for it. */ const calm = Boolean(light) || world.exams.some((e) => e.grade === null && e.day === addDays(day, 1));
+  if (calm) { /* nothing to order */ }
+  else if (f.since >= 10) out.push(make('life', 'minMinutes', { minutes: 60 }, day, addDays(day, 2), 4, 'no-fun', { days: f.since }, `${f.since} days without fun. At least 1 h for you.`));
   else if (f.days >= 4 && f.needed > 0 && f.week < f.needed) out.push(make('life', 'minMinutes', { minutes: Math.min(90, Math.max(30, Math.round((f.needed - f.week) / 2 / 5) * 5)) }, day, addDays(day, 1), 4, 'week-fun', { done: duration(f.real), wanted: duration(f.needed) }, `${duration(f.real)} of fun in ${f.days} days told, you want ${duration(f.needed)} a week.`));
   const m = mood(world);
   if (last.length >= 5 && study > 300 && (m.low >= 2 || (m.last !== null && m.last < 2.6))) out.push(make('job', 'maxMinutes', { minutes: 240 }, day, addDays(day, 2), 1, 'overwork', { hours: Math.round(study / 60) }, `${Math.round(study / 60)} h of study a day and a low mood. 4 h at most.`));

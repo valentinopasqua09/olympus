@@ -33,6 +33,10 @@ describe('Zeus never rings while I sleep', () => {
     expect(list.length).toBeGreaterThan(1); expect(Math.min(...list.map((x) => x.minute))).toBeGreaterThanOrEqual(660); expect(noticesOf(w, '2026-11-14', planned(app, '2026-11-14', at('2026-11-14', 3, 20)))[0]!.code).toBe('morning');
   });
 });
+it('an ill morning says how little is planned, and the eve of an exam gives no order to have fun', () => {
+  const app = person('2026-11-10', [change('exam', 'e', { subject: 'cs', day: '2026-11-13', start: 600, grade: null, title: 'CS' })]); app.tell('2026-11-11', 'fever all day', at('2026-11-11', 22)); const w = app.world(at('2026-11-11', 22, 5));
+  for (const x of prepare(w, 'olympus').filter((n) => n.code === 'calm')) expect(x.body).toMatch(/\d ?(min|h)\b|All day/); expect(conditionsFor(w, '2026-11-12').filter((c) => c.kind === 'minMinutes' && c.agent === 'life')).toEqual([]);
+});
 describe('what I say I want to do tomorrow', () => {
   const eve = (text: string, exam: string) => { const app = person('2026-11-12', [change('exam', 'e', { subject: 'cs', day: exam, start: 600, grade: null, title: 'CS' })]); app.tell('2026-11-13', 'cs class 9 to 11, cs 1h30', at('2026-11-13', 23)); app.tell('2026-11-14', text, at('2026-11-14', 23)); return app; };
   const minutes = (app: Olympus, subject: string) => planned(app, '2026-11-15', at('2026-11-14', 23, 5)).blocks.filter((b) => b.subject === subject).reduce((s, b) => s + b.end - b.start, 0);
