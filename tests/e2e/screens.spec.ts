@@ -82,7 +82,7 @@ test.describe('the agents: verdict and one advice first', () => {
   });
   test('the evening ends with the advice of Money, brought by Zeus: what came in today, and what to do', async ({ page }) => {
     await open(page, 'founder', '22:40', '#/tell'); await page.getByLabel('My day').fill('maths 14 to 15, tutoring 17 to 18 paid 31€'); await button(main(page), 'Send').click(); await expect(main(page)).toContainText('€31'); const close = button(main(page), /That was all|Skip the questions|Grade me/); await close.first().click();
-    const card = page.locator('.card').filter({ has: page.getByRole('heading', { name: "Money's advice" }) }); await expect(card).toContainText('+€31 today'); expect((await card.locator('.sub').innerText()).length).toBeGreaterThan(10); await card.getByRole('link').click(); await expect(main(page).getByRole('heading', { level: 1 })).toHaveText('Money');
+    const card = page.locator('.card').filter({ has: page.getByRole('heading', { name: "Money's advice" }) }); await expect(card).toContainText('+€31 today'); expect((await card.locator('.sub').innerText()).length).toBeGreaterThan(10); await calm(page); await card.getByRole('link').click(); await expect(main(page).getByRole('heading', { level: 1 })).toHaveText('Money');
   });
   test('money tied to no business is on the page, and I can say whose it is', async ({ page }) => {
     await open(page, 'founder', '22:40', '#/tell'); await page.getByLabel('My day').fill('maths 14 to 15, got 33€'); await button(main(page), 'Send').click(); await expect(main(page)).toContainText('€33'); await visit(page, '#/money');
