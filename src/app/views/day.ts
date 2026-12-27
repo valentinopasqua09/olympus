@@ -50,6 +50,8 @@ export function fallsOf(world: World, steps: readonly Step[]): Falls[] {
   const all = together(steps).map((s): Falls => ({ label: s.kind === 'habit' ? habitName(world, s.label) : s.label, points: s.points, tone: s.kind === 'habit' ? 'bad' : s.agent ?? 'plain', kind: s.kind })).filter((f) => Math.abs(f.points) >= 0.05), tasks = all.filter((f) => f.kind !== 'habit').sort((a, b) => a.points - b.points);
   return [...tasks, ...all.filter((f) => f.kind === 'habit')];
 }
+/** Words that got their kind sentence: never "I did not understand" beside it. */
+const HEARD = /kill|suicid|\bdie\b|hurt(s|ing)? (him|her|them)sel|mourir|en finir|se tuer/i;
 /** The words around, up to the nearest comma: enough to recognise my own sentence. */
 function around(text: string, from: number, to: number): string { const a = Math.max(text.lastIndexOf(',', from - 1), text.lastIndexOf('.', from - 1), text.lastIndexOf('\n', from - 1)) + 1, ends = [',', '. ', '\n'].map((c) => text.indexOf(c, to)).filter((i) => i >= 0), b = Math.min(text.length, ...ends), cut = (i: number, step: 1 | -1, stop: number): number => { let k = i; while (k !== stop && !/\s/.test(text[k] ?? ' ')) k += step; return k; },
   // Never half a word.
@@ -80,7 +82,7 @@ export function dayView(app: Olympus, at: At, args: { day?: Day } = {}): DayView
     plan: plan ? { changed: plan.changed, light: plan.light, orders: plan.conditions.map((c) => ({ agent: c.agent, why: String(c.data.why ?? '') })).filter((c, i, l) => c.why && l.findIndex((x) => x.why === c.why) === i) } : null,
     wake: d?.wake ?? null, slept: world.sleep(day), wentToBed: d?.bed ?? null, mood: row(app.state, 'mood', day)?.value ?? null, food: health?.food ?? null, protein: health?.protein ?? null, drinks: health?.drinks ?? null, sick: Boolean(d?.sick || now.period(day, 'sick')),
     texts: (reading?.texts ?? []).map((t) => ({ key: t.key, text: t.text, at: t.order })), told: d?.told ?? false, sealed: facts?.confirmed ?? false,
-    slips: slips.map(([habit, times]) => ({ habit, name: habitName(now, habit), times, severity: now.severities[habit] ?? 'minor', quote: quote(habit) })), unknown: [...new Set((u?.unknown ?? []).map((x) => x.quote))].slice(0, 6), facts: chips,
+    slips: slips.map(([habit, times]) => ({ habit, name: habitName(now, habit), times, severity: now.severities[habit] ?? 'minor', quote: quote(habit) })), unknown: [...new Set((u?.unknown ?? []).map((x) => x.quote))].filter((q) => !/* heard, and answered with care */ HEARD.test(q)).slice(0, 6), facts: chips,
     questions: future ? [] : app.questions(day, at).map((q) => ({ key: q.key, q: q.q, about: aboutOf(q.q), answered: (q.answered ?? null) as number | string | boolean | null })),
     grade: grade ? { value: grade.shown, soFar: !d?.told, objectives: grade.objectives, advice: grade.advice, falls: fallsOf(now, grade.steps) } : null, why: result?.why ?? null, ungraded: Boolean(d?.sick || now.period(day, 'sick') || now.day(addDays(day, -1))?.distress),
     report: report && !report.calm ? { win: report.win, problem: report.problem, order: report.order } : null, calm: d?.distress ? CALM : null, care: reading && !d?.distress ? careFor(reading.texts.map((x) => x.text)) : null, tapped: facts?.tapped ?? {},

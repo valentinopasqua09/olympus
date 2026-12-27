@@ -105,8 +105,8 @@ export function TellScreen({ day }: { day?: string | undefined }) {
     // The box keeps its place in the page when the rest arrives (a task ticked just before): never rebuilt under my fingers, or the keyboard would close and the first letters be lost.
     const box = <div key="box" class="stack">{!wrote && <Say from="none"><div class="line"><Medal who="zeus" size={56} state="speaking" /><p>How was {d.name === 'Today' ? 'your day' : d.name.toLowerCase()}?</p></div></Say>}<Card><Composer day={d.day} again={wrote} /></Card></div>, quick = <Quick key="quick" d={d} />;
     return <>{head}<div class="cols">
-      {wide && said && <div key="story" class="stack"><Slips d={d} /><Asked d={d} /><Understood d={d} onDraft={setDraft} /></div>}
-      {wide ? <div key="mine" class="stack">{box}{said && quick}</div> : <div key="mine" class="stack">{!wrote && box}{said && <Slips key="slips" d={d} />}{said && <Asked key="asked" d={d} />}{!wrote && quick}{said && <Understood key="story" d={d} onDraft={setDraft} />}{wrote && box}{wrote && quick}</div>}
+      {wide && said && <div key="story" class="stack"><Cared d={d} /><Slips d={d} /><Asked d={d} /><Understood d={d} onDraft={setDraft} /></div>}
+      {wide ? <div key="mine" class="stack">{box}{said && quick}</div> : <div key="mine" class="stack">{!wrote && box}{said && <Cared key="cared" d={d} />}{said && <Slips key="slips" d={d} />}{said && <Asked key="asked" d={d} />}{!wrote && quick}{said && <Understood key="story" d={d} onDraft={setDraft} />}{wrote && box}{wrote && quick}</div>}
       {wide && !said && quick}
       {said && <div class="sticky full"><Button kind="primary" tone="zeus" large wide icon="check" onClick={() => void seal()}>{d.ungraded ? 'That was all' : !d.told ? 'That was all. Grade me' : waiting ? 'Skip the questions. Grade me' : 'It is right. Grade me'}</Button></div>}
     </div>{sheet}</>;

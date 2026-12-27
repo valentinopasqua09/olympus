@@ -480,7 +480,7 @@ const BUGS: Bug[] = [
   ['tiktok in bed 1h goes on until one o\'clock', 'src/parser/plain.ts', 't.splice(i - 1, 0, ...n); i += n.length; continue;', 't.splice(i + 1, 0, ...n);', 'tests/unit/phone.test.ts'],
   ['series til now are in the afternoon', 'src/parser/understand.ts', 'to: [[writtenAt, 1]] }]; goods.push', '}]; goods.push', 'tests/unit/phone.test.ts'],
   ['the lessons I give are a class I sat in', 'src/parser/plain.ts', "...said(i, 'gave', 'lessons'), n, ...said(i, 'h')); i += 3; continue;", "...said(i, 'lessons'), n, ...said(i, 'h')); i += 2; continue;", 'tests/unit/phone.test.ts'],
-  ['an ill day says that nothing is planned, above a plan', 'src/agents/zeus/notices.ts', "total ? 'You were not well. The little that is planned can wait.' : ", '', ZEUS],
+  ['an ill day says that nothing is planned, above a plan', 'src/agents/zeus/notices.ts', "total ? `You were not well. Only ${duration(total)} is planned, and it can wait.` : ", '', ZEUS],
   ['a morning lost on tiktok is not told', 'src/parser/plain.ts', "t[i + 1] = said(i + 1, 'the')[0]!; continue;", '{}', 'tests/unit/phone.test.ts'],
   ['out of class at 6 is a class that begins at 6', 'src/parser/plain.ts', "t.splice(c, i + 2 - c, ...said(c, 'until')); i = c + 1; continue;", '{}', 'tests/unit/phone.test.ts'],
   ['one lesson lasts since the morning', 'src/parser/place.ts', "d.activity === 'class' && d.subject ? /* One lesson, not a day of school. */ Math.max(from, end - 120) : ", '', 'tests/unit/phone.test.ts'],

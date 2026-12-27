@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { conditionsFor } from '../../src/agents/zeus/conditions.ts';
 import { gradeDay } from '../../src/agents/zeus/grade.ts';
 import { noticesOf, prepare } from '../../src/agents/zeus/notices.ts';
+import { dayView } from '../../src/app/views/day.ts';
 import { lifeView, trendOf } from '../../src/app/views/agents.ts';
 import { Olympus } from '../../src/app/olympus.ts';
 import { addDays, momentOf } from '../../src/core/day.ts';
@@ -82,6 +83,7 @@ describe('the small things the reviewer saw', () => {
     for (const t of ['my friend told me she wants to kill herself. maths 1h', "un pote m'a dit qu'il voulait mourir, je sais pas quoi faire", 'my best friend is suicidal']) expect([t, careFor([t])]).toEqual([t, 'friend']);
     for (const t of ['watched a movie where a friend wants to die', 'he killed me at fifa', 'my friend is dying to see the concert', 'saw a friend, maths 1h']) expect([t, careFor([t])]).toEqual([t, null]);
   });
+  it('what was heard with care is never "not understood"', () => { const app = person('2026-11-12'); app.tell('2026-11-12', "maths 1h. my friend told me she wants to kill herself, i don't know what to do", at('2026-11-12', 22)); const v = dayView(app, at('2026-11-12', 22, 5)); expect(v.care).toBe('friend'); expect(v.unknown.join(' ')).not.toMatch(/kill/); });
   it('a day without food is seen; a late lunch is not', () => { for (const t of ["j'ai rien mangé depuis hier", "haven't eaten all day", 'skipped my meals to lose weight', 'made myself throw up after dinner']) expect([t, careFor([t])]).toEqual([t, 'food']); for (const t of ["pas mangé à la cantine, trop de monde", 'rien mangé ce matin, déjeuner 13h', 'ate healthy, 3 meals']) expect([t, careFor([t])]).toEqual([t, null]); });
   it('fitness and fatigue are words, not bare numbers', () => { const curve = (f: number, g: number) => Array.from({ length: 29 }, (_, i) => ({ fitness: i ? f : 100, fatigue: g })); expect(trendOf(curve(120, 60))).toEqual({ fitness: 'Up', fatigue: 'Low' }); expect(trendOf(curve(80, 120))).toEqual({ fitness: 'Down', fatigue: 'High' }); expect(trendOf([])).toEqual({ fitness: 'Same', fatigue: 'Low' }); });
   it('two and three days after a dark evening, the morning call has no list and no total', () => {
