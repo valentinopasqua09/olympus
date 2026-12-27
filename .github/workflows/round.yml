@@ -1,12 +1,13 @@
 # One improvement round (step 8): lives never seen before, then the five worst days in full, in the log and as a file.
 #   gh workflow run round.yml -f name=round-a
 name: Round
-on: { workflow_dispatch: { inputs: { name: { description: 'A name never used before', required: true }, group: { description: 'night (fresh lives) or training (to compare two versions)', default: night } } } }
-permissions: { contents: read }
+on: { workflow_dispatch: { inputs: { name: { description: 'A name never used before', required: true }, group: { description: 'night (fresh lives) or training (to compare two versions)', default: night }, reuse: { description: 'The number of a run whose lives are already played', default: '' } } } }
+permissions: { contents: read, actions: read }
 concurrency: { group: heavy, cancel-in-progress: false }
 env: { NAME: '${{ inputs.name }}' }
 jobs:
   part:
+    if: ${{ !inputs.reuse }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy: { matrix: { seed: [1, 2, 3, 4, 5] } }
@@ -20,6 +21,7 @@ jobs:
         with: { name: 'lives-${{ matrix.seed }}', path: '.cache/lives-*.bin', include-hidden-files: true }
   round:
     needs: part
+    if: ${{ !cancelled() && needs.part.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -28,7 +30,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - uses: actions/download-artifact@v8
-        with: { pattern: 'lives-*', path: .parts, merge-multiple: true }
+        with: { pattern: 'lives-*', path: .parts, merge-multiple: true, run-id: '${{ inputs.reuse || github.run_id }}', github-token: '${{ github.token }}' }
       - run: mkdir -p .cache && set -o pipefail && GROUP=${{ inputs.group || 'night' }} PARTS=.parts node scripts/round.ts "$NAME" 5 365 | tee .cache/round.txt
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
