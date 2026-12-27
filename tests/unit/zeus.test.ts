@@ -275,7 +275,7 @@ describe('notifications', () => {
   });
   it('on a light day after an illness, the one message never denies the plan', () => {
     const w = student().world(300), p = planOf(w), task = { ...p.blocks.find((b) => !b.rest)! }, body = (blocks: Plan['blocks']) => noticesOf(w, TODAY, { ...p, light: true, blocks }).map((n) => n.body);
-    expect(body([])).toEqual(['All day. Nothing else is asked. You were not well.']); expect(body([task])).toEqual(['You were not well. The little that is planned can wait.']);
+    expect(body([])).toEqual(['All day. Nothing else is asked. You were not well.']); expect(body([task])).toHaveLength(1); expect(body([task])[0]).toMatch(/^You were not well\. Only (\d+ min|\d+ h( \d+)?) is planned, and it can wait\.$/);
   });
 });
 describe('a month with three illnesses', () => {
