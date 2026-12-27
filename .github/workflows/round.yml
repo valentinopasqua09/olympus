@@ -29,7 +29,7 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v8
         with: { pattern: 'lives-*', path: .parts, merge-multiple: true }
-      - run: mkdir -p .cache && set -o pipefail && PARTS=.parts node scripts/round.ts "$NAME" 5 365 | tee .cache/round.txt
+      - run: mkdir -p .cache && set -o pipefail && GROUP=${{ inputs.group || 'night' }} PARTS=.parts node scripts/round.ts "$NAME" 5 365 | tee .cache/round.txt
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: round, path: '.cache/round*', include-hidden-files: true }

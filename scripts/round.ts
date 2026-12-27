@@ -9,13 +9,13 @@ import { everyone, joinLives, jobsFor, score, type Score, type WorstDay } from '
 import { trueQuality } from '../simlab/judge.ts';
 import { Olympus } from '../simlab/olympus.ts';
 import { PEOPLE } from '../simlab/people.ts';
-import { seeds } from '../simlab/seeds.ts';
+import { seeds, type Group } from '../simlab/seeds.ts';
 import { simulate } from '../simlab/window.ts';
 
 const [name = 'try', count = '5', days = '365'] = process.argv.slice(2), file = `.cache/round-${name}.json`, START = '2026-09-07', TZ = 'Europe/Paris', hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m) % 60).padStart(2, '0')}`;
 const LONG = Number(days); let s: Score;
 if (process.env.LOOK && existsSync(file)) s = JSON.parse(readFileSync(file, 'utf8')) as Score;
-else { const jobs = jobsFor(PEOPLE.map((p) => p.id).filter((id) => !process.env.WHO || process.env.WHO.split(',').includes(id)), seeds('night', Number(count), false, name), ['zeus'], Number(days), true), parts = process.env.PARTS; s = score(parts ? joinLives(readdirSync(parts).filter((f) => /^lives-.*\.bin$/.test(f)).map((f) => `${parts}/${f}`), jobs) : await everyone(jobs)); mkdirSync('.cache', { recursive: true }); writeFileSync(file, JSON.stringify(s)); }
+else { const jobs = jobsFor(PEOPLE.map((p) => p.id).filter((id) => !process.env.WHO || process.env.WHO.split(',').includes(id)), seeds((process.env.GROUP ?? 'night') as Group, Number(count), false, name), ['zeus'], Number(days), true), parts = process.env.PARTS; s = score(parts ? joinLives(readdirSync(parts).filter((f) => /^lives-.*\.bin$/.test(f)).map((f) => `${parts}/${f}`), jobs) : await everyone(jobs)); mkdirSync('.cache', { recursive: true }); writeFileSync(file, JSON.stringify(s)); }
 const pc = (x: number) => `${(100 * x).toFixed(1)}%`;
 console.log(`round ${name}: fair ${s.fair.toFixed(3)} (per life ${s.fairPerLife.toFixed(3)}) over ${s.days} days | exams inside ${pc(s.exams.inside)} of ${s.exams.count}, error ${s.exams.error.toFixed(2)} | work time ${pc(s.work.error)} | right subject ${pc(s.right.same)} ± ${pc(s.right.wide)} | absurd ${s.faults.length} of ${s.checks} | orders not followed ${s.broken.length} of ${s.orders} | plan ${s.plan.ms.toFixed(0)} ms, most ${s.plan.most.toFixed(0)}`);
 for (const r of RULES) { const l = s.faults.filter((f) => f.rule === r.id); if (l.length) console.log(`  ${l.length}x rule ${r.id}, ${r.text}: ${l.slice(0, 3).map((f) => `${f.person} ${f.day} ${f.detail}`).join(' // ')}`); }
