@@ -1,4 +1,5 @@
 // One day on the screen: what was planned, what I really did, what Zeus understood, the grade and where each point went.
+import { careFor, type Care } from '../../parser/care.ts';
 import { SPORTS } from '../../agents/hercules/sports.ts';
 import { sayLifts } from '../../core/model/lifts.ts';
 import { minutesOf, type Block, type Plan, type World } from '../../agents/world.ts';
@@ -42,7 +43,7 @@ export interface DayView {
   wake: number | null; slept: number | null; wentToBed: number | null; mood: number | null; food: number | null; protein: string | null; drinks: number | null; sick: boolean;
   texts: { key: string; text: string; at: number }[]; told: boolean; sealed: boolean; slips: Slip[]; unknown: string[]; facts: string[]; questions: { key: string; q: Question; /** The line it is about, in words. */ about: { start: number; end: number; title: string; words: string } | null; /** Null: still open. */ answered: number | string | boolean | null }[];
   grade: { value: number; soFar: boolean; objectives: number; advice: number | null; falls: Falls[] } | null; why: string | null; /** Ill, or the day after a dark evening: no grade will come. */ ungraded: boolean;
-  report: { win: string; problem: string; order: string } | null; calm: readonly string[] | null; tapped: Record<string, number>; habits: { key: string; name: string; severity: Severity }[];
+  report: { win: string; problem: string; order: string } | null; calm: readonly string[] | null; /** One kind sentence: a friend in danger, or a day without food. */ care: Care | null; tapped: Record<string, number>; habits: { key: string; name: string; severity: Severity }[];
   tomorrow: { day: Day; lines: Line[]; bed: number | null; /** The exams of that day come first in the list. */ exams: { start: number | null; title: string }[]; /** The exams whose hour I never said. */ ask: { key: string; title: string }[] } | null; closes: boolean;
 }
 export function fallsOf(world: World, steps: readonly Step[]): Falls[] {
@@ -82,7 +83,7 @@ export function dayView(app: Olympus, at: At, args: { day?: Day } = {}): DayView
     slips: slips.map(([habit, times]) => ({ habit, name: habitName(now, habit), times, severity: now.severities[habit] ?? 'minor', quote: quote(habit) })), unknown: [...new Set((u?.unknown ?? []).map((x) => x.quote))].slice(0, 6), facts: chips,
     questions: future ? [] : app.questions(day, at).map((q) => ({ key: q.key, q: q.q, about: aboutOf(q.q), answered: (q.answered ?? null) as number | string | boolean | null })),
     grade: grade ? { value: grade.shown, soFar: !d?.told, objectives: grade.objectives, advice: grade.advice, falls: fallsOf(now, grade.steps) } : null, why: result?.why ?? null, ungraded: Boolean(d?.sick || now.period(day, 'sick') || now.day(addDays(day, -1))?.distress),
-    report: report && !report.calm ? { win: report.win, problem: report.problem, order: report.order } : null, calm: d?.distress ? CALM : null, tapped: facts?.tapped ?? {},
+    report: report && !report.calm ? { win: report.win, problem: report.problem, order: report.order } : null, calm: d?.distress ? CALM : null, care: reading && !d?.distress ? careFor(reading.texts.map((x) => x.text)) : null, tapped: facts?.tapped ?? {},
     habits: Object.entries(now.severities).filter(([h]) => !h.startsWith('late-') && !now.habitOff(h)).map(([key, severity]) => ({ key, name: habitName(now, key), severity })),
     tomorrow: next && daysBetween(now.today, addDays(day, 1)) >= 0 ? { day: addDays(day, 1), lines: plannedLines(now, next), bed: next.bed, exams: now.exams.filter((e) => e.day === addDays(day, 1)).map((e) => ({ start: e.start, title: `${SUBJECT_NAME[e.subject]} exam` })), ask: now.sittings(addDays(day, 1)).filter((e) => !e.sure).map((e) => ({ key: e.key, title: `${SUBJECT_NAME[e.subject]} exam` })) } : null, closes: app.over(day, at),
   };

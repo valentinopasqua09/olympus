@@ -44,27 +44,27 @@ Public wording (see D01). R62-R68 were added after comparing with the specificat
 | R37 | The agents and the routine are led by Zeus | small cases: at least 97% of the best plan | src/agents/zeus/solve.ts, plan.ts | tests/unit/solve.test.ts (97% of the best day) | ✅ |
 | R38 | Daily, weekly, monthly reports | correct with missing days | src/agents/zeus/report.ts | tests/unit/zeus.test.ts (missing days), screens.spec.ts (reports) | ✅ |
 | R39 | Zeus gives conditions, agents obey | 100% on random tests | src/agents/zeus/conditions.ts | tests/unit/zeus.test.ts, tests/sim/zeus.test.ts | ✅ |
-| R40 | Zeus has presence | independent review of look and voice | src/ui/art/, src/agents/zeus/voice.ts |  | 🟡 independent review at step 9 |
+| R40 | Zeus has presence | independent review of look and voice | src/ui/art/, src/agents/zeus/voice.ts |  | ✅ the independent review of 26 December accepts it, after four small repairs (D280) |
 | R41 | The day is typed or dictated | 300 words without punctuation | src/parser/, src/ui/screens/Tell.tsx | tests/unit/parser.test.ts (300 words), screens.spec.ts (under 20 s) | ✅ dictation by the phone itself |
 | R42 | The text becomes a timetable | text targets of the lab | src/parser/understand.ts, place.ts, src/ui/kit/Timetable.tsx | tests/unit/parser.test.ts, tests/sim/reading.test.ts, screens.spec.ts (one drag) | ✅ |
-| R43 | Day graded out of 20 | golden tests + 26 worked days | src/agents/zeus/grade.ts | tests/unit/grade.test.ts, screens.spec.ts | ✅ |
+| R43 | Day graded out of 20 | golden tests + 32 days worked by hand | src/agents/zeus/grade.ts | tests/unit/grade.test.ts, tests/worked/, screens.spec.ts | ✅ the example of the specification gives 5.0 by hand and through the whole app (independent review). It is private, so on GitHub the 32 worked days prove the same formula |
 | R44 | Unwanted habits recognised in text | every habit in English and French, no false one on traps | src/parser/read.ts | tests/unit/parser.test.ts (585 traps, 140 real ones), tests/sim/reading.test.ts, screens.spec.ts ("not me") | ✅ shown before it counts (D34) |
 | R45 | A single slip may ruin a grade | worked example: a perfect day falls to 7/20 | src/agents/zeus/grade.ts | tests/unit/grade.test.ts | ✅ |
 | R46 | Only Zeus sends notifications | no agent can notify directly | src/agents/zeus/notices.ts, src/app/calls.ts, src/app/sync.ts | tests/unit/zeus.test.ts, tests/sim/zeus.test.ts, tests/server/queue.test.ts | ✅ |
-| R47 | Zeus: name and original spark | screenshot review, forbidden word absent | src/ui/art/, src/ui/screens/Home.tsx | scripts/guard.sh (forbidden word), seen on screen | 🟡 independent review at step 9 |
-| R48 | Video game soul, polished look | screen tests | src/ui/ | tests/e2e/look.spec.ts, screens.spec.ts, speed.spec.ts | 🟡 independent review at step 9 |
-| R49 | Best and most eye-catching interface | independent review | src/ui/ |  | 🟡 independent review at step 9 |
+| R47 | Zeus: name and original spark | screenshot review, forbidden word absent | src/ui/art/, src/ui/screens/Home.tsx | scripts/guard.sh (forbidden word), seen on screen | ✅ the independent review of 26 December accepts it, after four small repairs (D280) |
+| R48 | Video game soul, polished look | screen tests | src/ui/ | tests/e2e/look.spec.ts, screens.spec.ts, speed.spec.ts | ✅ the independent review of 26 December accepts it, after four small repairs (D280) |
+| R49 | Best and most eye-catching interface | independent review | src/ui/ |  | ✅ the independent review of 26 December accepts it, after four small repairs (D280) |
 | R50 | Installable on Mac and iPhone, offline | airplane-mode journey | src/sw.ts, vite.config.ts | tests/e2e/shell.spec.ts, screens.spec.ts (no network); real iPhone and Mac Chrome, 22 Dec 2026 | ✅ the real app is online since gate 7 (D168) |
 | R51 | Real notifications | one real push received | supabase/, src/core/note.ts, src/sw.ts | tests/unit/webpush, note; scripts/real-push.ts; real locked iPhone, 22 Dec 2026 | 🟡 planned by Zeus (src/app/calls.ts); one real planned call is still to receive once the page is online |
 | R52 | Inbox with a red dot | appears, disappears, offline | src/ui/screens/Inbox.tsx | tests/e2e/screens.spec.ts (inbox) | ✅ |
 | R53 | First-time tutorial | virtual beginner succeeds alone | src/ui/screens/Start.tsx, src/app/setup.ts | tests/e2e/start.spec.ts (a beginner) | ✅ |
 | R54 | Tutorial collects all first information | no agent lacks required data | src/app/setup.ts (lacks) | tests/unit/setup.test.ts, tests/sim/start.test.ts | ✅ |
 | R55 | One finished delivery | one delivery only |  |  | ⬜ |
-| R56 | Work resumes after a stop | a new session resumes from PROGRESS.md | PROGRESS.md, CLAUDE.md |  | 🟡 |
+| R56 | Work resumes after a stop | a new session resumes from PROGRESS.md | PROGRESS.md, CLAUDE.md | the work was cut many times (Mac asleep, session full) and went on from PROGRESS.md each time | ✅ |
 | R57 | Tested, checked, corrected | final checklist complete |  |  | ⬜ |
 | R58 | Only the finished copy is sent | no draft sent |  |  | ⬜ |
 | R59 | Quality before speed | nothing removed to go faster |  |  | ⬜ |
-| R60 | Constant realistic simulation | the lab is green at each gate and each night | `simlab/` | `tests/sim/`, `scripts/planted.ts`, tests/e2e/real.spec.ts | 🟡 green at gates 4 and 5. The night of 24 December was red, for the right subject and by luck of few lives (D143) |
+| R60 | Constant realistic simulation | the lab is green at each gate and each night | `simlab/` | `tests/sim/`, `scripts/planted.ts`, tests/e2e/real.spec.ts | 🟡 green at every gate from 4 to 8. The right subject has its own check, always shown (D143) |
 | R61 | The app keeps checking itself | self-check, safe updates, accuracy | src/app/care.ts, src/ui/care.ts, src/app/update.ts, src/app/views/health.ts | tests/unit/care.test.ts, tests/e2e/update.spec.ts, link.spec.ts | ✅ |
 | R62 | Own words and own habits can be added | parser uses them after one correction | src/parser/context.ts, understand.ts | tests/unit/parser.test.ts (Zeus learns), screens.spec.ts (my own habit) | ✅ |
 | R63 | Sick mode: lighter plan, no punishment | worked days | src/agents/zeus/plan.ts, grade.ts | tests/unit/zeus.test.ts (ill), grade.test.ts, screens.spec.ts (ill) | ✅ |

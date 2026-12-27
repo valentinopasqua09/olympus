@@ -57,7 +57,10 @@ export function questionsFor(world: World, day: Day, u: Understood): Question[] 
   }).filter((x) => x.moves >= WORTH || x.q.ask === 'slip').sort((a, b) => b.moves - a.moves || a.i - b.i).map((x) => x.q);
   // A bad habit that is drawn on my day but not counted yet: the day contradicts itself until I answer. It always has one of the three places.
   const first = sorted.slice(0, 3), drawn = (q: Question) => q.ask === 'slip' && q.block !== null && u.blocks[q.block]?.activity === q.habit;
-  const open = first.some(drawn) ? undefined : sorted.slice(3).find(drawn), three = open ? [...first.slice(0, 2), open] : first;
+  const open = first.some(drawn) ? undefined : sorted.slice(3).find(drawn), three = open ? [...first.slice(0, 2), open] : [...first];
+  // Nobody knows how I slept these last nights: that counts more than one more habit, above all before an exam.
+  const up = all.find((q) => q.ask === 'wake'), blind = up && u.sleepMinutes === null && !three.includes(up) && [0, 1, 2].every((i) => world.sleep(addDays(day, -i)) === null), last = three.findLastIndex((q) => q.ask === 'habit');
+  if (blind) { if (three.length < 3) three.push(up); else if (last >= 0) three.splice(last, 1, up); }
   // "Sold my old bike, 120€", and my step of the day was to sell it: I may have done it, so Zeus asks before he takes points.
   const gains = u.money.some((m) => m.type === 'revenue' && !m.business), sale = (q: Question) => q.ask === 'done' && q.activity === 'business' && world.all('planStep').some((s) => s.business === null && !s.done && s.title === q.title);
   const sold = gains && !three.some(sale) ? all.find(sale) : undefined;

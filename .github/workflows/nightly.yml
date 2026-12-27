@@ -41,7 +41,7 @@ jobs:
       - run: npm run test:real
         if: ${{ !cancelled() }}
   report:
-    # The page of the night, on its own branch: https://github.com/valentinopasqua09/olympus/blob/night-report/SIM_REPORT.md
+    # The page of the night, on its own branch: SIM_REPORT.md of the branch night-report
     needs: [date, night, lives]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest

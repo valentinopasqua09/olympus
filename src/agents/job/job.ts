@@ -62,8 +62,16 @@ function propose(world: World, conditions: readonly Condition[], _seed: string):
       reason: { code: 'job/anki', data: { subject: name, forgotten: `${Math.round(100 * clamp(fading))}%` } }, what: { ...nothing, activity: 'anki', subject: s },
     });
   }
-  return obey(out, conditions, 'job', world.today);
+  return obey(nearFirst(out, world), conditions, 'job', world.today);
 }
+/** An exam in two or three days: no other subject takes longer than this one. (Its first minutes bring so much that its best length came out short.) */
+function nearFirst(all: Proposal[], world: World): Proposal[] {
+  const far = (p: Proposal): number => (p.tags.includes('exam') && p.deadline ? daysBetween(world.today, p.deadline) : 99), close = all.filter((p) => far(p) === 2 || far(p) === 3).sort((a, b) => far(a) - far(b))[0]; if (!close || all.some((p) => far(p) === 1)) return all;
+  const others = all.filter((p) => p !== close && (p.tags.includes('exam') || p.tags.includes('programme')) && far(p) > 3), ideal = Math.max(close.minutes.ideal, 60, ...others.map((p) => p.minutes.ideal));
+  return all.map((p) => (p === close ? { ...p, minutes: { ...p.minutes, min: Math.max(p.minutes.min, 45), ideal }, value: concave(lasting(p.value)) } : others.includes(p) ? { ...p, minutes: { ...p.minutes, ideal: Math.min(p.minutes.ideal, 45), max: 45 } } : p));
+}
+/** Up to 75 minutes, a quarter more still brings half of what the first ones brought. */
+const lasting = (value: Proposal['value']): [number, number][] => { const at45 = value.find(([m]) => m >= 45), rate = at45 ? 0.5 * at45[1] / at45[0] : 0; return value.map(([m, v]) => [m, at45 && m > at45[0] ? Math.max(v, at45[1] + rate * (Math.min(m, 75) - at45[0])) : v]); };
 /** Even when everything is known, the last evening is worth a calm review. */
 const eveValue = (days: number, minutes: number, value: number): number => (days === 1 ? Math.max(value, 62 * (1 - Math.exp(-minutes / 55))) : value);
 /** Makes a list of points concave and never decreasing. */

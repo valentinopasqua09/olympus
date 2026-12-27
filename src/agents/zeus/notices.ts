@@ -24,6 +24,7 @@ export function noticesOf(world: World, day: Day, plan: FieldsOf<'plan'>, busy: 
   const top = mainOf(world, day, plan.blocks);
   const today = world.sittings(day)[0];
   if (today) add(Math.min(wake + 15, early - 20), 'morning', `${SUBJECT_NAME[today.subject]} exam today`, `${today.sure ? say('morning/exam', { subject: SUBJECT_NAME[today.subject], time: clock(today.start) }, day) : 'Eat well, take your time.'} ${total ? `The plan of the day: ${duration(total)}.` : 'Leave 10 min early.'}`);
+  else if (first && top && [2, 3].some((i) => world.day(addDays(day, -i))?.distress)) add(Math.min(wake + 60, early - 20), 'morning', 'Good morning', `One thing is enough today: ${top.title.split(':')[0]!}, ${duration(minutesOf(top))}. The rest can wait.`); // the days after a dark evening: no list, no total
   else if (first && top) add(Math.max(Math.min(wake, early - 40) + 5, Math.min(wake + 15, early - 20, first.start - APART)), 'morning', 'Your day is ready', `${say('morning', { n: plural(plan.blocks.filter((b) => !b.rest).length, 'thing'), what: top.title.split(':')[0]!, time: clock(top.start) }, day)} ${duration(plan.blocks.reduce((s, b) => s + (b.rest ? 0 : minutesOf(b)), 0))} in total.`);
   for (const { b, advice } of main) add(b.start - 5, 'task', `${b.title}, ${duration(minutesOf(b))}`, say(advice!.code, advice!.data, day), { activity: b.activity, subject: b.subject, sport: b.sport ?? null, minutes: minutesOf(b) });
   return out.sort((a, b) => a.minute - b.minute);

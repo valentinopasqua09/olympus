@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { conditionsFor } from '../../src/agents/zeus/conditions.ts';
 import { gradeDay } from '../../src/agents/zeus/grade.ts';
 import { noticesOf, prepare } from '../../src/agents/zeus/notices.ts';
-import { lifeView } from '../../src/app/views/agents.ts';
+import { lifeView, trendOf } from '../../src/app/views/agents.ts';
 import { Olympus } from '../../src/app/olympus.ts';
-import { momentOf } from '../../src/core/day.ts';
+import { addDays, momentOf } from '../../src/core/day.ts';
+import { careFor } from '../../src/parser/care.ts';
 import { change } from '../../src/core/model/read.ts';
 import { EMPTY_CONTEXT } from '../../src/parser/context.ts';
 import { fuse } from '../../src/parser/fuse.ts';
@@ -70,3 +71,17 @@ describe('what the reviewer wrote, read right', () => {
   it('my last exam was today', () => { expect(read('my last exam was today!!! cs, 9 to 11. free now').blocks).toMatchObject([{ activity: 'exam', subject: 'cs', start: 540, end: 660 }]); });
 });
 it('no message can hold the app: the loops of the reader never turn without end', () => { fuse.blown = 0; for (const t of ['8 h to 12 h: class. 12 h 30: lunch', 'so so so i i i to to to', 'back to back to back to sleep until until', '((((maths and physics))))', 'half of it half of it half of it was tiktok tiktok', 'don t don t dont 1h sur 1h sur', '5h of 5h of (3 maths 2 chem) (3 maths 2 chem)'.repeat(20)]) read(t); expect(fuse.blown).toBe(0); });
+describe('the small things the reviewer saw', () => {
+  const cs = (days: number) => person('2026-11-12', [change('exam', 'e1', { subject: 'cs', day: addDays('2026-11-13', days), start: 600, grade: null, title: 'CS' }), change('exam', 'e2', { subject: 'maths', day: '2026-11-27', start: 600, grade: null, title: 'Maths' })]), spent = (app: Olympus, subject: string) => { app.tell('2026-11-12', 'maths 9 to 11, saw a friend 5pm to 7pm', at('2026-11-12', 22, 30)); return planned(app, '2026-11-13', at('2026-11-13', 8)).blocks.filter((b) => b.subject === subject).reduce((s, b) => s + b.end - b.start, 0); };
+  it.each([2, 3])('an exam in %i days gets more time than one in two weeks', (days) => { expect(spent(cs(days), 'cs')).toBeGreaterThan(spent(cs(days), 'maths')); });
+  it('a friend in danger: one kind sentence and the 3114; my own day keeps its grade', () => {
+    for (const t of ['my friend told me she wants to kill herself. maths 1h', "un pote m'a dit qu'il voulait mourir, je sais pas quoi faire", 'my best friend is suicidal']) expect([t, careFor([t])]).toEqual([t, 'friend']);
+    for (const t of ['watched a movie where a friend wants to die', 'he killed me at fifa', 'my friend is dying to see the concert', 'saw a friend, maths 1h']) expect([t, careFor([t])]).toEqual([t, null]);
+  });
+  it('a day without food is seen; a late lunch is not', () => { for (const t of ["j'ai rien mangé depuis hier", "haven't eaten all day", 'skipped my meals to lose weight', 'made myself throw up after dinner']) expect([t, careFor([t])]).toEqual([t, 'food']); for (const t of ["pas mangé à la cantine, trop de monde", 'rien mangé ce matin, déjeuner 13h', 'ate healthy, 3 meals']) expect([t, careFor([t])]).toEqual([t, null]); });
+  it('fitness and fatigue are words, not bare numbers', () => { const curve = (f: number, g: number) => Array.from({ length: 29 }, (_, i) => ({ fitness: i ? f : 100, fatigue: g })); expect(trendOf(curve(120, 60))).toEqual({ fitness: 'Up', fatigue: 'Low' }); expect(trendOf(curve(80, 120))).toEqual({ fitness: 'Down', fatigue: 'High' }); expect(trendOf([])).toEqual({ fitness: 'Same', fatigue: 'Low' }); });
+  it('two and three days after a dark evening, the morning call has no list and no total', () => {
+    const app = person('2026-11-10'); app.tell('2026-11-10', 'i want to die', at('2026-11-10', 22)); app.tell('2026-11-11', 'slept, maths 1h', at('2026-11-11', 22)); const w = app.world(at('2026-11-11', 22, 5)), calls = prepare(w, 'olympus').filter((x) => x.day === '2026-11-12' && x.code === 'morning');
+    expect(calls).toHaveLength(1); expect(calls[0]!.body).toMatch(/^One thing is enough today/); expect(calls[0]!.body).not.toMatch(/in total/);
+  });
+});

@@ -1,7 +1,7 @@
 # One improvement round (step 8): lives never seen before, then the five worst days in full, in the log and as a file.
 #   gh workflow run round.yml -f name=round-a
 name: Round
-on: { workflow_dispatch: { inputs: { name: { description: 'A name never used before', required: true } } } }
+on: { workflow_dispatch: { inputs: { name: { description: 'A name never used before', required: true }, group: { description: 'night (fresh lives) or training (to compare two versions)', default: night } } } }
 permissions: { contents: read }
 concurrency: { group: heavy, cancel-in-progress: false }
 env: { NAME: '${{ inputs.name }}' }
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: WORKERS=4 node scripts/lives.ts night ${{ matrix.seed }} 365 "$NAME" zeus
+      - run: WORKERS=4 node scripts/lives.ts ${{ inputs.group || 'night' }} ${{ matrix.seed }} 365 "$NAME" zeus
       - uses: actions/upload-artifact@v7
         with: { name: 'lives-${{ matrix.seed }}', path: '.cache/lives-*.bin', include-hidden-files: true }
   round:

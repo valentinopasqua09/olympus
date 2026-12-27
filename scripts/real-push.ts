@@ -1,11 +1,11 @@
 // One real call from the real app, end to end: the real server, the real Chrome with a throwaway profile, the page closed.
-// Run: node scripts/real-push.ts [address]   (by default the page online). It needs one free place on the server, and gives it back.
+// Run: node scripts/real-push.ts <address of the page>. It needs one free place on the server, and gives it back.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 
-const url = process.argv[2] ?? 'https://valentinopasqua09.github.io/olympus/', WORDS = `throwaway words ${crypto.randomUUID()}`, profile = mkdtempSync(join(tmpdir(), 'olympus-push-'));
+const url = process.argv[2] ?? 'http://localhost:4173/', WORDS = `throwaway words ${crypto.randomUUID()}`, profile = mkdtempSync(join(tmpdir(), 'olympus-push-'));
 const context = await chromium.launchPersistentContext(profile, { channel: 'chrome', headless: false, ignoreDefaultArgs: ['--disable-background-networking'] });
 let linked = false;
 try {
